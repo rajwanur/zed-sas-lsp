@@ -54,6 +54,7 @@ module.exports = grammar({
       $.proc_step,
       $.macro_definition,
       $.global_statement,
+      $.quoted_string,
     ),
 
     // ========================================================================
@@ -72,8 +73,8 @@ module.exports = grammar({
     proc_step: $ => $.identifier,
     macro_definition: $ => $.identifier,
     global_statement: $ => $.identifier,
-    statement: $ => $.identifier,
-    expression: $ => $.identifier,
+    statement: $ => choice($.identifier, $.quoted_string),
+    expression: $ => choice($.identifier, $.quoted_string),
 
     // ========================================================================
     // Comments (PARSE-04)

@@ -1,4 +1,5 @@
 #include "tree_sitter/parser.h"
+#include "tree_sitter/alloc.h"
 
 // External scanner stub for CARDS/DATALINES blocks.
 // Returns false from scan() -- full implementation in Plan 03.
