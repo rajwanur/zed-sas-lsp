@@ -44,9 +44,6 @@ module.exports = grammar({
     // array_statement: after the bracket clause, repeat1($.identifier) before ';'
     // is ambiguous with the next statement starting with an identifier.
     [$.array_statement],
-    // data_step: repeat(body) can be empty, so parser cannot tell if tokens after
-    // the data header ';' belong to the body or are new top-level items.
-    [$.data_step],
     // proc_generic_body: repeat1($.statement) cannot tell whether an identifier
     // starts a new statement inside the proc body or is a new step outside.
     [$.proc_generic_body],
@@ -73,6 +70,8 @@ module.exports = grammar({
       $.proc_step,
       $.macro_definition,
       $.global_statement,
+      $.line_comment,
+      $.macro_comment,
     ),
 
     // ========================================================================
@@ -247,8 +246,8 @@ module.exports = grammar({
     // OUTPUT -- write current observation
     output_statement: $ => seq(alias($._output_keyword, 'output'), optional($.data_reference), ';'),
 
-    // DELETE -- remove current observation
-    delete_statement: $ => seq(alias($._delete_keyword, 'delete'), ';'),
+    // DELETE -- remove current observation (DATA step) or dataset (PROC DATASETS)
+    delete_statement: $ => seq(alias($._delete_keyword, 'delete'), repeat($.identifier), ';'),
 
     // INPUT -- read data lines
     input_statement: $ => seq(alias($._input_keyword, 'input'), repeat1($.identifier), ';'),

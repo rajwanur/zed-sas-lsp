@@ -1,62 +1,134 @@
 ================================================================================
-Double quoted string
+Double quoted string in assignment
 ================================================================================
-"hello world"
+data a;
+  x = "hello world";
+run;
 --------------------------------------------------------------------------------
 (source_file
-  (quoted_string
-    (double_quoted_string)))
+  (data_step
+    name: (data_name
+      (identifier))
+    (assignment_statement
+      target: (identifier)
+      value: (quoted_string
+        (double_quoted_string)))))
 
 ================================================================================
-Single quoted string
+Single quoted string in assignment
 ================================================================================
-'hello world'
+data a;
+  x = 'hello world';
+run;
 --------------------------------------------------------------------------------
 (source_file
-  (quoted_string
-    (single_quoted_string)))
+  (data_step
+    name: (data_name
+      (identifier))
+    (assignment_statement
+      target: (identifier)
+      value: (quoted_string
+        (single_quoted_string)))))
 
 ================================================================================
 Double quoted string with escaped quotes
 ================================================================================
-"he said ""hello"""
+data a;
+  x = "he said ""hello""";
+run;
 --------------------------------------------------------------------------------
 (source_file
-  (quoted_string
-    (double_quoted_string)))
+  (data_step
+    name: (data_name
+      (identifier))
+    (assignment_statement
+      target: (identifier)
+      value: (quoted_string
+        (double_quoted_string)))))
 
 ================================================================================
 Single quoted string with escaped quotes
 ================================================================================
-'don''t'
+data a;
+  x = 'don''t';
+run;
 --------------------------------------------------------------------------------
 (source_file
-  (quoted_string
-    (single_quoted_string)))
+  (data_step
+    name: (data_name
+      (identifier))
+    (assignment_statement
+      target: (identifier)
+      value: (quoted_string
+        (single_quoted_string)))))
 
 ================================================================================
 String containing semicolons
 ================================================================================
-"a;b;c"
+data a;
+  x = "a;b;c";
+run;
 --------------------------------------------------------------------------------
 (source_file
-  (quoted_string
-    (double_quoted_string)))
+  (data_step
+    name: (data_name
+      (identifier))
+    (assignment_statement
+      target: (identifier)
+      value: (quoted_string
+        (double_quoted_string)))))
 
 ================================================================================
 Empty double quoted string
 ================================================================================
-""
+data a;
+  x = "";
+run;
 --------------------------------------------------------------------------------
 (source_file
-  (quoted_string
-    (double_quoted_string)))
+  (data_step
+    name: (data_name
+      (identifier))
+    (assignment_statement
+      target: (identifier)
+      value: (quoted_string
+        (double_quoted_string)))))
 
 ================================================================================
 Empty single quoted string
 ================================================================================
-''
+data a;
+  x = '';
+run;
 --------------------------------------------------------------------------------
 (source_file
-  (quoted_string
-    (single_quoted_string)))
+  (data_step
+    name: (data_name
+      (identifier))
+    (assignment_statement
+      target: (identifier)
+      value: (quoted_string
+        (single_quoted_string)))))
+
+================================================================================
+String in title statement
+================================================================================
+title 'My Report';
+--------------------------------------------------------------------------------
+(source_file
+  (global_statement
+    (title_statement
+      (quoted_string
+        (single_quoted_string)))))
+
+================================================================================
+String in libname statement
+================================================================================
+libname mylib '/tmp/data';
+--------------------------------------------------------------------------------
+(source_file
+  (global_statement
+    (libname_statement
+      name: (identifier)
+      path: (quoted_string
+        (single_quoted_string)))))

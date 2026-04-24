@@ -27,6 +27,14 @@
         {
           "type": "SYMBOL",
           "name": "global_statement"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "line_comment"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "macro_comment"
         }
       ]
     },
@@ -965,6 +973,13 @@
           },
           "named": false,
           "value": "delete"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
         },
         {
           "type": "STRING",
@@ -3295,9 +3310,6 @@
     ],
     [
       "array_statement"
-    ],
-    [
-      "data_step"
     ],
     [
       "proc_generic_body"

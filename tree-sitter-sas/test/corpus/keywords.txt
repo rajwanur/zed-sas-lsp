@@ -1,152 +1,134 @@
 ================================================================================
-Keywords are case insensitive - data lowercase
+Keywords are case insensitive - data
 ================================================================================
-data
+data a; run;
 --------------------------------------------------------------------------------
 (source_file
   (data_step
-    (identifier)))
+    name: (data_name
+      (identifier))))
 
 ================================================================================
-Keywords are case insensitive - DATA uppercase
+Keywords are case insensitive - DATA
 ================================================================================
-DATA
+DATA a; RUN;
 --------------------------------------------------------------------------------
 (source_file
   (data_step
-    (identifier)))
+    name: (data_name
+      (identifier))))
 
 ================================================================================
 Keywords are case insensitive - Data mixed case
 ================================================================================
-Data
+Data a; Run;
 --------------------------------------------------------------------------------
 (source_file
   (data_step
-    (identifier)))
+    name: (data_name
+      (identifier))))
 
 ================================================================================
-Keywords are case insensitive - proc lowercase
+Keywords are case insensitive - proc
 ================================================================================
-proc
+proc print; run;
 --------------------------------------------------------------------------------
 (source_file
-  (data_step
-    (identifier)))
+  (proc_step
+    name: (proc_name
+      (identifier))
+    body: (proc_body
+      (proc_generic_body
+        (bare_statement
+          (identifier))))))
 
 ================================================================================
-Keywords are case insensitive - PROC uppercase
+Keywords are case insensitive - PROC
 ================================================================================
-PROC
+PROC PRINT; RUN;
 --------------------------------------------------------------------------------
 (source_file
-  (data_step
-    (identifier)))
+  (proc_step
+    name: (proc_name
+      (identifier))
+    body: (proc_body
+      (proc_generic_body
+        (bare_statement
+          (identifier))))))
 
 ================================================================================
-Keywords are case insensitive - run lowercase
+Keywords are case insensitive - set
 ================================================================================
-run
+data a; set b; run;
 --------------------------------------------------------------------------------
 (source_file
   (data_step
-    (identifier)))
+    name: (data_name
+      (identifier))
+    (set_statement
+      (data_reference
+        (identifier)))))
 
 ================================================================================
-Keywords are case insensitive - RUN uppercase
+Keywords are case insensitive - SET
 ================================================================================
-RUN
+data a; SET b; run;
 --------------------------------------------------------------------------------
 (source_file
   (data_step
-    (identifier)))
+    name: (data_name
+      (identifier))
+    (set_statement
+      (data_reference
+        (identifier)))))
 
 ================================================================================
-Keywords are case insensitive - do lowercase
+Keywords are case insensitive - where
 ================================================================================
-do
+data a; set b; where x > 1; run;
 --------------------------------------------------------------------------------
 (source_file
   (data_step
-    (identifier)))
+    name: (data_name
+      (identifier))
+    (set_statement
+      (data_reference
+        (identifier)))
+    (where_statement
+      (binary_expression
+        left: (identifier)
+        right: (number)))))
 
 ================================================================================
-Keywords are case insensitive - DO uppercase
+Keywords are case insensitive - if then else
 ================================================================================
-DO
+data a; if x > 1 then y = 2; else y = 3; run;
 --------------------------------------------------------------------------------
 (source_file
   (data_step
-    (identifier)))
+    name: (data_name
+      (identifier))
+    (if_statement
+      condition: (binary_expression
+        left: (identifier)
+        right: (number))
+      consequence: (assignment_statement
+        target: (identifier)
+        value: (number))
+      alternative: (assignment_statement
+        target: (identifier)
+        value: (number)))))
 
 ================================================================================
-Keywords are case insensitive - end lowercase
+Keywords are case insensitive - do end
 ================================================================================
-end
+data a; do i = 1 to 10; end; run;
 --------------------------------------------------------------------------------
 (source_file
   (data_step
-    (identifier)))
-
-================================================================================
-Keywords are case insensitive - END uppercase
-================================================================================
-END
---------------------------------------------------------------------------------
-(source_file
-  (data_step
-    (identifier)))
-
-================================================================================
-Keywords are case insensitive - if lowercase
-================================================================================
-if
---------------------------------------------------------------------------------
-(source_file
-  (data_step
-    (identifier)))
-
-================================================================================
-Keywords are case insensitive - IF uppercase
-================================================================================
-IF
---------------------------------------------------------------------------------
-(source_file
-  (data_step
-    (identifier)))
-
-================================================================================
-Keywords are case insensitive - then lowercase
-================================================================================
-then
---------------------------------------------------------------------------------
-(source_file
-  (data_step
-    (identifier)))
-
-================================================================================
-Keywords are case insensitive - THEN uppercase
-================================================================================
-THEN
---------------------------------------------------------------------------------
-(source_file
-  (data_step
-    (identifier)))
-
-================================================================================
-Keywords are case insensitive - else lowercase
-================================================================================
-else
---------------------------------------------------------------------------------
-(source_file
-  (data_step
-    (identifier)))
-
-================================================================================
-Keywords are case insensitive - ELSE uppercase
-================================================================================
-ELSE
---------------------------------------------------------------------------------
-(source_file
-  (data_step
-    (identifier)))
+    name: (data_name
+      (identifier))
+    (do_block
+      (identifier)
+      (number)
+      (number))))

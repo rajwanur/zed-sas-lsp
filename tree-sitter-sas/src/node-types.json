@@ -508,7 +508,17 @@
   {
     "type": "delete_statement",
     "named": true,
-    "fields": {}
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "do_block",
@@ -1190,6 +1200,14 @@
         },
         {
           "type": "global_statement",
+          "named": true
+        },
+        {
+          "type": "line_comment",
+          "named": true
+        },
+        {
+          "type": "macro_comment",
           "named": true
         },
         {

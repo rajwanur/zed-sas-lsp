@@ -39,3 +39,37 @@ Block comment with semicolons inside
 --------------------------------------------------------------------------------
 (source_file
   (block_comment))
+
+================================================================================
+Line comment inside data step
+================================================================================
+data a;
+  * this is a comment inside a data step;
+  x = 1;
+run;
+--------------------------------------------------------------------------------
+(source_file
+  (data_step
+    name: (data_name
+      (identifier))
+    (line_comment)
+    (assignment_statement
+      target: (identifier)
+      value: (number))))
+
+================================================================================
+Macro comment inside data step
+================================================================================
+data a;
+  %* this is a macro comment;
+  x = 1;
+run;
+--------------------------------------------------------------------------------
+(source_file
+  (data_step
+    name: (data_name
+      (identifier))
+    (macro_comment)
+    (assignment_statement
+      target: (identifier)
+      value: (number))))
