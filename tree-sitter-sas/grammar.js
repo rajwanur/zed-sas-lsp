@@ -34,6 +34,8 @@ module.exports = grammar({
     // Dangling else: "if x then if y then a; else b;" -- the else could bind to
     // either the outer or inner if. GLR explores both paths (PARSE-02, PARSE-03).
     [$.if_statement, $.if_statement],
+    // Dangling else in macro: same ambiguity as base SAS if_statement.
+    [$.macro_if_statement, $.macro_if_statement],
     // assignment_statement vs bare_statement: both start with an identifier.
     // assignment_statement expects '=' after the identifier, but the parser cannot
     // distinguish them without looking ahead past the identifier (and optional .ident).
@@ -47,6 +49,23 @@ module.exports = grammar({
     // proc_generic_body: repeat1($.statement) cannot tell whether an identifier
     // starts a new statement inside the proc body or is a new step outside.
     [$.proc_generic_body],
+    // macro_definition body: statement and macro_statement both contain
+    // macro_statement via the statement supertype, creating LR(1) conflict.
+    [$.macro_definition, $.statement],
+    // macro_do_block body: same statement/macro_statement overlap as macro_definition.
+    [$.macro_do_block, $.statement],
+    // macro_do_block iterative variant: "%do i = expr to expr;" starts with
+    // identifier = which is ambiguous with assignment_statement and bare_statement.
+    [$.macro_do_block, $.assignment_statement, $.bare_statement],
+    // macro_binary_expression vs binary_expression: both can match identifier-operator-identifier
+    // patterns, creating conflicts in contexts where both macro_expression and expression are valid.
+    [$.macro_expression, $.expression],
+    // macro_expression: generic %identifier(...) vs %identifier are ambiguous when
+    // followed by '(' -- GLR explores both paths (with/without arguments).
+    [$.macro_expression],
+    // macro_expression includes $.function_call which can conflict with macro_expression
+    // when identifier( appears (could be function_call or identifier followed by parens).
+    [$.macro_expression, $.function_call],
   ],
 
   // Top-level rules exposed as node types for polymorphic dispatch.
@@ -70,6 +89,9 @@ module.exports = grammar({
       $.proc_step,
       $.macro_definition,
       $.global_statement,
+      $.macro_let_statement,
+      $.macro_global_statement,
+      $.macro_local_statement,
       $.line_comment,
       $.macro_comment,
     ),
@@ -91,7 +113,7 @@ module.exports = grammar({
       field('name', $.data_name),
       repeat(field('option', $.data_set_option)),
       ';',
-      repeat(choice($.statement, $.cards_statement)),
+      repeat(choice($.statement, $.cards_statement, $.cards4_statement)),
       alias($._run_keyword, 'run'),
       ';'
     ),
@@ -145,12 +167,147 @@ module.exports = grammar({
     )),
 
     // ========================================================================
-    // Macro definition -- placeholder until Plan 03 (PARSE-01, PARSE-03)
+    // Macro language (PARSE-01, PARSE-03, PARSE-06) -- D-02: full macro support
     // ========================================================================
 
-    // Keep macro_definition as placeholder until Plan 03 implements full macro language.
-    // Uses % prefix to avoid consuming all identifiers (real macros start with %MACRO).
-    macro_definition: $ => seq('%', $.identifier),
+    macro_definition: $ => seq(
+      alias($._macro_keyword, '%macro'),
+      field('name', $.identifier),
+      optional(field('params', $.macro_parameters)),
+      ';',
+      repeat(choice($.statement, $.macro_statement)),
+      alias($._mend_keyword, '%mend'),
+      optional(field('name', $.identifier)),
+      ';'
+    ),
+
+    macro_parameters: $ => seq(
+      '(',
+      repeat(seq($.macro_parameter, optional(','))),
+      ')',
+    ),
+
+    macro_parameter: $ => seq(
+      field('name', $.identifier),
+      optional(seq('=', field('default', $.macro_parameter_default))),
+    ),
+
+    macro_parameter_default: $ => $.expression,
+
+    // Macro statement supertype -- used inside macro_definition bodies
+    macro_statement: $ => choice(
+      $.macro_definition,
+      $.macro_do_block,
+      $.macro_if_statement,
+      $.macro_let_statement,
+      $.macro_global_statement,
+      $.macro_local_statement,
+      $.macro_function_call,
+    ),
+
+    // %DO block with WHILE/UNTIL/iterative variants
+    macro_do_block: $ => seq(
+      alias($._macro_do_keyword, '%do'),
+      optional(choice(
+        seq('%while', '(', $.macro_expression, ')', ';'),
+        seq('%until', '(', $.macro_expression, ')', ';'),
+        seq($.identifier, '=', $.macro_expression, alias($._to_keyword, 'to'), $.macro_expression, ';'),
+        ';'
+      )),
+      repeat(choice($.statement, $.macro_statement)),
+      alias($._macro_end_keyword, '%end'),
+      ';'
+    ),
+
+    // %IF/%THEN/%ELSE -- macro conditional logic
+    macro_if_statement: $ => seq(
+      alias($._macro_if_keyword, '%if'),
+      field('condition', $.macro_expression),
+      alias($._macro_then_keyword, '%then'),
+      choice(
+        seq('%do', ';', repeat(choice($.statement, $.macro_statement)), alias($._macro_end_keyword, '%end'), ';',
+          optional(seq(alias($._macro_else_keyword, '%else'), choice(
+            seq('%do', ';', repeat(choice($.statement, $.macro_statement)), alias($._macro_end_keyword, '%end'), ';'),
+            $.statement,
+          )))),
+        seq($.statement, optional(seq(alias($._macro_else_keyword, '%else'), choice(
+          seq('%do', ';', repeat(choice($.statement, $.macro_statement)), alias($._macro_end_keyword, '%end'), ';'),
+          $.statement,
+        ))))
+      )
+    ),
+
+    // %LET -- macro variable declaration
+    macro_let_statement: $ => seq(
+      alias($._macro_let_keyword, '%let'),
+      field('name', $.identifier),
+      '=',
+      field('value', $.macro_expression),
+      ';'
+    ),
+
+    // %GLOBAL -- declare global macro variables
+    macro_global_statement: $ => seq(
+      alias($._global_keyword, '%global'),
+      repeat1($.identifier),
+      ';'
+    ),
+
+    // %LOCAL -- declare local macro variables
+    macro_local_statement: $ => seq(
+      alias($._local_keyword, '%local'),
+      repeat1($.identifier),
+      ';'
+    ),
+
+    // Macro expression -- values in macro context
+    macro_expression: $ => choice(
+      $.macro_binary_expression,
+      $.macro_function_call,
+      $.macro_variable_reference,
+      seq('%', $.identifier, optional(seq('(', repeat(seq($.macro_expression, optional(','))), ')'))),
+      $.function_call,
+      seq('(', $.macro_expression, ')'),
+      $.identifier,
+      $.quoted_string,
+      $.number,
+    ),
+
+    // Binary operators in macro expressions
+    macro_binary_expression: $ => choice(
+      prec.left(1, seq(field('left', $.macro_expression), field('operator', choice('=', '^=', '~=', '<=', '>=', '<', '>', 'eq', 'ne', 'gt', 'lt', 'ge', 'le')), field('right', $.macro_expression))),
+      prec.left(2, seq(field('left', $.macro_expression), field('operator', '||'), field('right', $.macro_expression))),
+      prec.left(3, seq(field('left', $.macro_expression), field('operator', '+'), field('right', $.macro_expression))),
+      prec.left(3, seq(field('left', $.macro_expression), field('operator', '-'), field('right', $.macro_expression))),
+      prec.left(4, seq(field('left', $.macro_expression), field('operator', '*'), field('right', $.macro_expression))),
+      prec.left(4, seq(field('left', $.macro_expression), field('operator', '/'), field('right', $.macro_expression))),
+      prec.left(1, seq(field('left', $.macro_expression), field('operator', 'and'), field('right', $.macro_expression))),
+      prec.left(1, seq(field('left', $.macro_expression), field('operator', 'or'), field('right', $.macro_expression))),
+      prec.left(1, seq(field('left', $.macro_expression), field('operator', 'not'), field('right', $.macro_expression))),
+    ),
+
+    // Macro function calls: %SYSFUNC, %SCAN, %EVAL, etc.
+    macro_function_call: $ => seq(
+      field('name', choice(
+        alias($._macro_sysfunc_keyword, '%sysfunc'),
+        alias($._macro_scan_keyword, '%scan'),
+        alias($._macro_substr_keyword, '%substr'),
+        alias($._macro_upcase_keyword, '%upcase'),
+        alias($._macro_lowcase_keyword, '%lowcase'),
+        alias($._macro_length_keyword, '%length'),
+        alias($._macro_index_keyword, '%index'),
+        alias($._macro_eval_keyword, '%eval'),
+        alias($._macro_sysevalf_keyword, '%sysevalf'),
+        alias($._macro_str_keyword, '%str'),
+        alias($._macro_nrstr_keyword, '%nrstr'),
+        alias($._macro_bquote_keyword, '%bquote'),
+        alias($._macro_nrbquote_keyword, '%nrbquote'),
+        alias($._macro_unquote_keyword, '%unquote'),
+      )),
+      '(',
+      repeat(seq($.macro_expression, optional(','))),
+      ')'
+    ),
 
     // ========================================================================
     // Statement supertype -- all SAS statement types
@@ -184,6 +341,7 @@ module.exports = grammar({
       $.goto_statement,
       $.select_statement,
       $.ods_statement,
+      $.macro_statement,
       $.line_comment,
       $.macro_comment,
       $.bare_statement,
@@ -362,10 +520,19 @@ module.exports = grammar({
     ),
 
     // CARDS/DATALINES -- inline data block
+    // The _cards_block external token contains the data lines.
+    // The terminating semicolon on its own line is consumed by the scanner.
     cards_statement: $ => seq(
       choice(alias($._cards_keyword, 'cards'), alias($._datalines_keyword, 'datalines')),
       ';',
       $._cards_block,
+    ),
+
+    // CARDS4/DATALINES4 -- inline data block terminated by ;;;;
+    cards4_statement: $ => seq(
+      choice(alias($._cards4_keyword, 'cards4'), alias($._datalines4_keyword, 'datalines4')),
+      ';',
+      $._cards4_block,
     ),
 
     // ODS -- Output Delivery System

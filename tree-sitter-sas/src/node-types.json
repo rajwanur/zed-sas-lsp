@@ -118,6 +118,10 @@
         "named": true
       },
       {
+        "type": "macro_statement",
+        "named": true
+      },
+      {
         "type": "merge_statement",
         "named": true
       },
@@ -391,6 +395,11 @@
     }
   },
   {
+    "type": "cards4_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "cards_statement",
     "named": true,
     "fields": {}
@@ -494,6 +503,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "cards4_statement",
+          "named": true
+        },
         {
           "type": "cards_statement",
           "named": true
@@ -852,7 +865,411 @@
     }
   },
   {
+    "type": "macro_binary_expression",
+    "named": true,
+    "fields": {
+      "left": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "macro_expression",
+            "named": true
+          }
+        ]
+      },
+      "operator": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "*",
+            "named": false
+          },
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          },
+          {
+            "type": "/",
+            "named": false
+          },
+          {
+            "type": "<",
+            "named": false
+          },
+          {
+            "type": "<=",
+            "named": false
+          },
+          {
+            "type": "=",
+            "named": false
+          },
+          {
+            "type": ">",
+            "named": false
+          },
+          {
+            "type": ">=",
+            "named": false
+          },
+          {
+            "type": "^=",
+            "named": false
+          },
+          {
+            "type": "and",
+            "named": false
+          },
+          {
+            "type": "eq",
+            "named": false
+          },
+          {
+            "type": "ge",
+            "named": false
+          },
+          {
+            "type": "gt",
+            "named": false
+          },
+          {
+            "type": "le",
+            "named": false
+          },
+          {
+            "type": "lt",
+            "named": false
+          },
+          {
+            "type": "ne",
+            "named": false
+          },
+          {
+            "type": "not",
+            "named": false
+          },
+          {
+            "type": "or",
+            "named": false
+          },
+          {
+            "type": "||",
+            "named": false
+          },
+          {
+            "type": "~=",
+            "named": false
+          }
+        ]
+      },
+      "right": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "macro_expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "macro_definition",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "params": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "macro_parameters",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_do_block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "macro_expression",
+          "named": true
+        },
+        {
+          "type": "statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "function_call",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "macro_binary_expression",
+          "named": true
+        },
+        {
+          "type": "macro_expression",
+          "named": true
+        },
+        {
+          "type": "macro_function_call",
+          "named": true
+        },
+        {
+          "type": "macro_variable_reference",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_function_call",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "%bquote",
+            "named": false
+          },
+          {
+            "type": "%eval",
+            "named": false
+          },
+          {
+            "type": "%index",
+            "named": false
+          },
+          {
+            "type": "%length",
+            "named": false
+          },
+          {
+            "type": "%lowcase",
+            "named": false
+          },
+          {
+            "type": "%nrbquote",
+            "named": false
+          },
+          {
+            "type": "%nrstr",
+            "named": false
+          },
+          {
+            "type": "%scan",
+            "named": false
+          },
+          {
+            "type": "%str",
+            "named": false
+          },
+          {
+            "type": "%substr",
+            "named": false
+          },
+          {
+            "type": "%sysevalf",
+            "named": false
+          },
+          {
+            "type": "%sysfunc",
+            "named": false
+          },
+          {
+            "type": "%unquote",
+            "named": false
+          },
+          {
+            "type": "%upcase",
+            "named": false
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "macro_expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_global_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_if_statement",
+    "named": true,
+    "fields": {
+      "condition": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "macro_expression",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_let_statement",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "macro_expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "macro_local_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_parameter",
+    "named": true,
+    "fields": {
+      "default": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "macro_parameter_default",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "macro_parameter_default",
     "named": true,
     "fields": {},
     "children": {
@@ -860,7 +1277,61 @@
       "required": true,
       "types": [
         {
-          "type": "identifier",
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_parameters",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "macro_parameter",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "macro_definition",
+          "named": true
+        },
+        {
+          "type": "macro_do_block",
+          "named": true
+        },
+        {
+          "type": "macro_function_call",
+          "named": true
+        },
+        {
+          "type": "macro_global_statement",
+          "named": true
+        },
+        {
+          "type": "macro_if_statement",
+          "named": true
+        },
+        {
+          "type": "macro_let_statement",
+          "named": true
+        },
+        {
+          "type": "macro_local_statement",
           "named": true
         }
       ]
@@ -1215,6 +1686,18 @@
           "named": true
         },
         {
+          "type": "macro_global_statement",
+          "named": true
+        },
+        {
+          "type": "macro_let_statement",
+          "named": true
+        },
+        {
+          "type": "macro_local_statement",
+          "named": true
+        },
+        {
           "type": "proc_step",
           "named": true
         }
@@ -1347,6 +1830,110 @@
     "named": false
   },
   {
+    "type": "%bquote",
+    "named": false
+  },
+  {
+    "type": "%do",
+    "named": false
+  },
+  {
+    "type": "%else",
+    "named": false
+  },
+  {
+    "type": "%end",
+    "named": false
+  },
+  {
+    "type": "%eval",
+    "named": false
+  },
+  {
+    "type": "%global",
+    "named": false
+  },
+  {
+    "type": "%if",
+    "named": false
+  },
+  {
+    "type": "%index",
+    "named": false
+  },
+  {
+    "type": "%length",
+    "named": false
+  },
+  {
+    "type": "%let",
+    "named": false
+  },
+  {
+    "type": "%local",
+    "named": false
+  },
+  {
+    "type": "%lowcase",
+    "named": false
+  },
+  {
+    "type": "%macro",
+    "named": false
+  },
+  {
+    "type": "%mend",
+    "named": false
+  },
+  {
+    "type": "%nrbquote",
+    "named": false
+  },
+  {
+    "type": "%nrstr",
+    "named": false
+  },
+  {
+    "type": "%scan",
+    "named": false
+  },
+  {
+    "type": "%str",
+    "named": false
+  },
+  {
+    "type": "%substr",
+    "named": false
+  },
+  {
+    "type": "%sysevalf",
+    "named": false
+  },
+  {
+    "type": "%sysfunc",
+    "named": false
+  },
+  {
+    "type": "%then",
+    "named": false
+  },
+  {
+    "type": "%unquote",
+    "named": false
+  },
+  {
+    "type": "%until",
+    "named": false
+  },
+  {
+    "type": "%upcase",
+    "named": false
+  },
+  {
+    "type": "%while",
+    "named": false
+  },
+  {
     "type": "&",
     "named": false
   },
@@ -1460,6 +2047,10 @@
     "named": false
   },
   {
+    "type": "cards4",
+    "named": false
+  },
+  {
     "type": "clear",
     "named": false
   },
@@ -1469,6 +2060,10 @@
   },
   {
     "type": "datalines",
+    "named": false
+  },
+  {
+    "type": "datalines4",
     "named": false
   },
   {
@@ -1496,6 +2091,10 @@
     "named": false
   },
   {
+    "type": "eq",
+    "named": false
+  },
+  {
     "type": "filename",
     "named": false
   },
@@ -1508,7 +2107,15 @@
     "named": false
   },
   {
+    "type": "ge",
+    "named": false
+  },
+  {
     "type": "goto",
+    "named": false
+  },
+  {
+    "type": "gt",
     "named": false
   },
   {
@@ -1540,6 +2147,10 @@
     "named": false
   },
   {
+    "type": "le",
+    "named": false
+  },
+  {
     "type": "length",
     "named": false
   },
@@ -1556,6 +2167,10 @@
     "named": false
   },
   {
+    "type": "lt",
+    "named": false
+  },
+  {
     "type": "macro_comment",
     "named": true
   },
@@ -1565,6 +2180,10 @@
   },
   {
     "type": "modify",
+    "named": false
+  },
+  {
+    "type": "ne",
     "named": false
   },
   {

@@ -7,6 +7,10 @@
 //
 // The content is arbitrary text -- it cannot be parsed as SAS code.
 // This scanner handles both token types defined in grammar.js externals.
+//
+// The _cards_block token includes all data lines AND the terminating
+// delimiter line (the bare ; or ;;;;). This way the grammar rule
+// cards_statement = 'cards' ';' _cards_block consumes everything.
 
 #include "tree_sitter/parser.h"
 #include "tree_sitter/alloc.h"
@@ -52,28 +56,12 @@ void tree_sitter_sas_external_scanner_deserialize(void *payload, const char *buf
   }
 }
 
-// Skip whitespace (spaces and tabs) on the current line.
-// Returns true if we are still on the same line (did not hit newline or eof).
-static bool skip_whitespace(TSLexer *lexer) {
-  while (!lexer->eof(lexer)) {
-    if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-      lexer->advance(lexer, false);
-    } else {
-      break;
-    }
-  }
-  return !lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r';
-}
-
 bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
   ScannerState *state = payload;
   (void)state;  // State tracking reserved for future incremental parsing use
 
   // CARDS/DATALINES block: terminated by a bare semicolon on its own line.
-  // We consume characters line by line. On each new line, we check if the
-  // line consists of only whitespace followed by ';'. If so, that is the
-  // terminator and the content up to (but not including) the terminator line
-  // is the _CARDS_BLOCK token.
+  // The token includes all data lines AND the terminating semicolon line.
   if (valid_symbols[_CARDS_BLOCK]) {
     unsigned iterations = 0;
     bool at_line_start = true;
@@ -82,12 +70,14 @@ bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const 
       iterations++;
 
       if (at_line_start) {
-        // Mark the current position as the potential end of the token.
-        // If this line turns out to be the terminator, the token ends here.
-        lexer->mark_end(lexer);
+        // Save position in case we need to check for terminator.
+        // We look ahead without consuming to check if this line is the terminator.
 
-        // Skip leading whitespace
-        bool has_content = skip_whitespace(lexer);
+        // Skip leading whitespace to check for terminator
+        while (!lexer->eof(lexer) && (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+          lexer->advance(lexer, false);
+          iterations++;
+        }
 
         if (!lexer->eof(lexer) && lexer->lookahead == ';') {
           // Found a semicolon after optional whitespace.
@@ -103,7 +93,11 @@ bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const 
 
           // If we are at end of line or end of file, this is the terminator.
           if (lexer->eof(lexer) || lexer->lookahead == '\n' || lexer->lookahead == '\r') {
-            // Skip the newline character(s)
+            // Include the terminator semicolon in the token.
+            // Mark end here, AFTER the semicolon (and any trailing whitespace).
+            lexer->mark_end(lexer);
+
+            // Advance past newline so parsing resumes on the next line.
             if (!lexer->eof(lexer) && lexer->lookahead == '\r') {
               lexer->advance(lexer, false);
               iterations++;
@@ -117,19 +111,21 @@ bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const 
             return true;
           }
           // Not a terminator -- semicolon was not alone on the line.
-          // Continue scanning. The marked end will be extended as we read more.
           at_line_start = false;
           continue;
         }
 
-        // Line has non-semicolon content (or was empty line), not a terminator.
-        if (!has_content && lexer->eof(lexer)) {
-          // EOF reached without finding terminator -- return what we have.
+        // Line has non-semicolon content or was an empty line.
+        // If we're at EOF on what looks like an empty line, return the token.
+        if (lexer->eof(lexer)) {
+          lexer->mark_end(lexer);
           lexer->result_symbol = _CARDS_BLOCK;
           return true;
         }
 
+        // Not a terminator line, continue reading content.
         at_line_start = false;
+        continue;
       }
 
       // Advance through the current character
@@ -150,14 +146,10 @@ bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const 
       }
     }
 
-    // Hit max iterations or other exit -- return token for what we consumed.
-    if (iterations >= MAX_ITERATIONS) {
-      lexer->mark_end(lexer);
-      lexer->result_symbol = _CARDS_BLOCK;
-      return true;
-    }
-
-    return false;
+    // Hit max iterations -- return token for what we consumed.
+    lexer->mark_end(lexer);
+    lexer->result_symbol = _CARDS_BLOCK;
+    return true;
   }
 
   // CARDS4/DATALINES4 block: terminated by ;;;; (four semicolons) on its own line.
@@ -170,9 +162,11 @@ bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const 
       iterations++;
 
       if (at_line_start) {
-        lexer->mark_end(lexer);
-
-        bool has_content = skip_whitespace(lexer);
+        // Skip leading whitespace to check for terminator
+        while (!lexer->eof(lexer) && (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+          lexer->advance(lexer, false);
+          iterations++;
+        }
 
         if (!lexer->eof(lexer) && lexer->lookahead == ';') {
           // Potential ;;;; terminator -- check for four consecutive semicolons.
@@ -191,7 +185,10 @@ bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const 
             }
 
             if (lexer->eof(lexer) || lexer->lookahead == '\n' || lexer->lookahead == '\r') {
-              // Skip the newline character(s)
+              // Include the terminator ;;;; in the token.
+              lexer->mark_end(lexer);
+
+              // Advance past newline.
               if (!lexer->eof(lexer) && lexer->lookahead == '\r') {
                 lexer->advance(lexer, false);
                 iterations++;
@@ -211,12 +208,14 @@ bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const 
           continue;
         }
 
-        if (!has_content && lexer->eof(lexer)) {
+        if (lexer->eof(lexer)) {
+          lexer->mark_end(lexer);
           lexer->result_symbol = _CARDS4_BLOCK;
           return true;
         }
 
         at_line_start = false;
+        continue;
       }
 
       if (!lexer->eof(lexer)) {
@@ -236,13 +235,9 @@ bool tree_sitter_sas_external_scanner_scan(void *payload, TSLexer *lexer, const 
       }
     }
 
-    if (iterations >= MAX_ITERATIONS) {
-      lexer->mark_end(lexer);
-      lexer->result_symbol = _CARDS4_BLOCK;
-      return true;
-    }
-
-    return false;
+    lexer->mark_end(lexer);
+    lexer->result_symbol = _CARDS4_BLOCK;
+    return true;
   }
 
   return false;

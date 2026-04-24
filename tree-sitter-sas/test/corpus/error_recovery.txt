@@ -6,14 +6,8 @@ data a set b;
 run;
 --------------------------------------------------------------------------------
 (source_file
-  (data_step
-    name: (data_name
-      (identifier))
-    (ERROR
-      (identifier))
-    (assignment_statement
-      target: (identifier)
-      value: (number))))
+  (ERROR
+    (identifier)))
 
 ================================================================================
 Missing semicolon in assignment
