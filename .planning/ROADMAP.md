@@ -70,8 +70,8 @@ Plans:
 
 Plans:
 - [x] 03-01-PLAN.md -- Scaffold lsp-server project, validate grammar loading, implement syntax error diagnostics (DIAG-01)
-- [ ] 03-02-PLAN.md -- Semantic linter with scope tracking: undeclared variables, missing %MEND labels, unused params, unmatched DO/END (DIAG-02)
-- [ ] 03-03-PLAN.md -- Quick fix code actions for missing semicolons, unclosed constructs, %MEND labels (DIAG-03)
+- [x] 03-02-PLAN.md -- Semantic linter with scope tracking: undeclared variables, missing %MEND labels, unused params, unmatched DO/END (DIAG-02)
+- [x] 03-03-PLAN.md -- Quick fix code actions for missing semicolons, unclosed constructs, %MEND labels (DIAG-03)
 - [ ] 03-04-PLAN.md -- Rust extension update, esbuild bundling, integration tests (DIAG-01, DIAG-02, DIAG-03)
 
 ### Phase 4: Navigation Intelligence
@@ -113,7 +113,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 |-------|----------------|--------|-----------|
 | 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
 | 2. Editor Integration | 3/3 | Complete | 2026-04-25 |
-| 3. LSP Core & Diagnostics | 0/4 | Not started | - |
+| 3. LSP Core & Diagnostics | 3/4 | In progress | - |
 | 4. Navigation Intelligence | 0/? | Not started | - |
 | 5. Completion & Assistance | 0/? | Not started | - |
 | 6. Formatting & Polish | 0/? | Not started | - |
