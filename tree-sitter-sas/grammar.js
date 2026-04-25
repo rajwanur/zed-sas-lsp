@@ -964,7 +964,7 @@ module.exports = grammar({
     tabulate_class_statement: $ => seq('class', repeat1($.identifier), ';'),
     tabulate_classlev_statement: $ => seq('classlev', repeat1($.identifier), ';'),
     tabulate_var_statement: $ => seq('var', repeat1($.identifier), ';'),
-    tabulate_table_statement: $ => seq('table', repeat1(choice($.identifier, seq($.identifier, '*', $.identifier), seq('(', repeat1($.identifier), ')'), $.quoted_string, $.expression)), ';'),
+    tabulate_table_statement: $ => seq('table', repeat1(seq(choice($.identifier, seq($.identifier, '*', $.identifier), seq('(', repeat1($.identifier), ')'), $.quoted_string, $.expression), optional(','))), ';'),
     tabulate_keylabel_statement: $ => seq('keylabel', repeat1(seq($.identifier, '=', $.quoted_string)), ';'),
     tabulate_format_statement: $ => seq('format', repeat1(seq($.identifier, $.identifier)), ';'),
 
