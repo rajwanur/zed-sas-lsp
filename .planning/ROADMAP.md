@@ -66,7 +66,13 @@ Plans:
   1. User sees red squiggly underlines for syntax errors (missing semicolons, unclosed constructs) derived from Tree-sitter error nodes (DIAG-01)
   2. User sees semantic warnings for undeclared variables, macro parameter issues, and missing %MEND labels via rule-based linter (DIAG-02)
   3. User can apply quick fixes for common syntax errors via LSP Code Actions (DIAG-03)
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [ ] 03-01-PLAN.md -- Scaffold lsp-server project, validate grammar loading, implement syntax error diagnostics (DIAG-01)
+- [ ] 03-02-PLAN.md -- Semantic linter with scope tracking: undeclared variables, missing %MEND labels, unused params, unmatched DO/END (DIAG-02)
+- [ ] 03-03-PLAN.md -- Quick fix code actions for missing semicolons, unclosed constructs, %MEND labels (DIAG-03)
+- [ ] 03-04-PLAN.md -- Rust extension update, esbuild bundling, integration tests (DIAG-01, DIAG-02, DIAG-03)
 
 ### Phase 4: Navigation Intelligence
 **Goal**: Users can navigate to definitions, find all references, and rename symbols across their workspace -- the primary use case for SAS programmers working with existing codebases
@@ -107,7 +113,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 |-------|----------------|--------|-----------|
 | 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
 | 2. Editor Integration | 3/3 | Complete | 2026-04-25 |
-| 3. LSP Core & Diagnostics | 0/? | Not started | - |
+| 3. LSP Core & Diagnostics | 0/4 | Not started | - |
 | 4. Navigation Intelligence | 0/? | Not started | - |
 | 5. Completion & Assistance | 0/? | Not started | - |
 | 6. Formatting & Polish | 0/? | Not started | - |
