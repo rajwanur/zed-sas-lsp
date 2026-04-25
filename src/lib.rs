@@ -11,10 +11,15 @@ impl zed::Extension for SasExtension {
     fn language_server_command(
         &mut self,
         _language_server_id: &LanguageServerId,
-        _worktree: &Worktree,
+        worktree: &Worktree,
     ) -> Result<zed::Command> {
-        // Phase 3+: Return Node.js LSP server command
-        Err("SAS LSP server not yet available".into())
+        let path = worktree.which("node").ok_or("node not found in PATH")?;
+        let server_path = "lsp-server/dist/server.js";
+        Ok(zed::Command {
+            command: path,
+            args: vec![server_path.to_string(), "--stdio".to_string()],
+            env: Default::default(),
+        })
     }
 }
 
