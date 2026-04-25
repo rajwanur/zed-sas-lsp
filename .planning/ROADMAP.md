@@ -51,7 +51,12 @@ Plans:
   6. User sees document outline listing DATA/PROC steps and macro definitions (PARSE-06)
   7. User sees distinct SQL syntax highlighting inside PROC SQL blocks (PARSE-07)
   8. Vim-mode users can navigate SAS constructs with text object motions (PARSE-08)
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 02-01-PLAN.md -- Extension skeleton (extension.toml, Cargo.toml, src/lib.rs, config.toml), comment toggle, bracket config
+- [ ] 02-02-PLAN.md -- Query files: highlights.scm, brackets.scm, outline.scm
+- [ ] 02-03-PLAN.md -- Query files: indents.scm, injections.scm, textobjects.scm
 
 ### Phase 3: LSP Core & Diagnostics
 **Goal**: Users see real-time diagnostics (syntax errors and semantic warnings) and can apply quick fixes for common mistakes
@@ -101,7 +106,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
-| 2. Editor Integration | 0/? | Not started | - |
+| 2. Editor Integration | 0/3 | Not started | - |
 | 3. LSP Core & Diagnostics | 0/? | Not started | - |
 | 4. Navigation Intelligence | 0/? | Not started | - |
 | 5. Completion & Assistance | 0/? | Not started | - |
