@@ -1,5 +1,5 @@
 import type { Diagnostic, DiagnosticSeverity } from "vscode-languageserver/node.js";
-import type { SyntaxNode } from "web-tree-sitter";
+import type { Node as SyntaxNode } from "web-tree-sitter";
 import { nodeToRange } from "./utils/position.js";
 import { DIAGNOSTIC_CODES } from "./analysis/node-types.js";
 

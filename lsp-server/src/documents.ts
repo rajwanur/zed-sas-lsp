@@ -1,0 +1,74 @@
+import { TextDocuments } from "vscode-languageserver/node.js";
+import { TextDocument } from "vscode-languageserver-textdocument";
+import type { Connection } from "vscode-languageserver/node.js";
+import type { Language, Parser } from "web-tree-sitter";
+import { collectErrors } from "./diagnostics.js";
+import { createDebounceTimer } from "./utils/debounce.js";
+
+let parser: Parser | null = null;
+
+export function setParser(p: Parser): void {
+  parser = p;
+}
+
+/**
+ * Set up document management with debounced diagnostic pipeline.
+ *
+ * Per D-09: Re-parse and re-diagnose on every document change.
+ * Per D-16: Debounce 500ms after last change.
+ * Per D-17: Discard stale diagnostic results when version has moved on.
+ * Per D-15: Use push diagnostics via textDocument/publishDiagnostics.
+ */
+export function setupDocuments(
+  connection: Connection
+): TextDocuments<TextDocument> {
+  const documents = new TextDocuments(TextDocument);
+
+  // Per-document debounce timers
+  const timers = new Map<string, { trigger: () => void; cancel: () => void }>();
+
+  documents.onDidChangeContent((change) => {
+    const uri = change.document.uri;
+    const version = change.document.version;
+
+    // Cancel any existing timer for this document
+    const existing = timers.get(uri);
+    if (existing) existing.cancel();
+
+    // Per D-16: Debounce 500ms after last change
+    const timer = createDebounceTimer(() => {
+      // Per D-17: Re-read current version -- if it has moved on, discard
+      const doc = documents.get(uri);
+      if (!doc || doc.version !== version) return;
+
+      if (!parser) return;
+      const tree = parser.parse(doc.getText());
+
+      // Per D-15: Push diagnostics
+      const diagnostics = collectErrors(tree!.rootNode);
+      connection.sendDiagnostics({
+        uri,
+        version,
+        diagnostics,
+      });
+    }, 500);
+
+    timers.set(uri, timer);
+    timer.trigger();
+  });
+
+  documents.onDidClose((event) => {
+    const timer = timers.get(event.document.uri);
+    if (timer) {
+      timer.cancel();
+      timers.delete(event.document.uri);
+    }
+    // Clear diagnostics for closed document
+    connection.sendDiagnostics({
+      uri: event.document.uri,
+      diagnostics: [],
+    });
+  });
+
+  return documents;
+}

@@ -1,5 +1,5 @@
 import type { Position as LspPosition, Range as LspRange } from "vscode-languageserver/node.js";
-import type { SyntaxNode } from "web-tree-sitter";
+import type { Node as SyntaxNode } from "web-tree-sitter";
 
 export type PositionEncoding = "utf-8" | "utf-16";
 
