@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: Phase 3 context gathered
-last_updated: "2026-04-25T18:47:43.022Z"
-last_activity: 2026-04-25
+status: executing
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-04-26T01:09:32Z"
+last_activity: 2026-04-26 -- Completed Plan 03-01 (LSP scaffold and diagnostics)
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 11
-  completed_plans: 7
-  percent: 64
+  completed_plans: 9
+  percent: 82
 ---
 
 # Project State
@@ -21,39 +21,40 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-24)
 
 **Core value:** SAS programmers can open an existing project in Zed and immediately navigate, understand, and edit their code with real-time syntax highlighting and semantic intelligence.
-**Current focus:** Phase 02-editor-integration — 02
+**Current focus:** Phase 3 (LSP Core & Diagnostics) -- Plan 2 of 4
 
 ## Current Position
 
-Phase: 3
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-04-25
+Phase: 03-lsp-core-diagnostics -- EXECUTING
+Plan: 2 of 4
+Status: Completed Plan 03-01, advancing to Plan 03-02
+Last activity: 2026-04-26 -- Completed 03-01-PLAN.md
 
-Progress: [██████████] 100%
+Progress: [█████████-] 82%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 12
-- Average duration: 18min
-- Total execution time: 1.3 hours
+- Total plans completed: 13
+- Average duration: 17min
+- Total execution time: 1.6 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-grammar-foundation | 4 | 79min | 20min |
-| 02-editor-integration | 1 | 3min | 3min |
-| 02 | 3 | - | - |
+| 02-editor-integration | 3 | 8min | 3min |
+| 03-lsp-core-diagnostics | 1 | 17min | 17min |
 
 **Recent Trend:**
 
-- Last 5 plans: 02-01 (3min), 01-04 (30min), 01-03 (16min), 01-02 (15min), 01-01 (18min)
-- Trend: Accelerating
+- Last 5 plans: 03-01 (17min), 02-03 (1min), 02-02 (4min), 02-01 (3min), 01-04 (30min)
+- Trend: Stable
 
 *Updated after each plan completion*
+| Phase 03-lsp-core-diagnostics P01 | 17min | 3 tasks | 13 files |
 | Phase 02-editor-integration P01 | 3min | 1 tasks | 5 files |
 | Phase 02-editor-integration P02 | 4min | 1 tasks | 3 files |
 | Phase 02 P03 | 1min | 1 tasks | 3 files |
@@ -83,6 +84,10 @@ Recent decisions affecting current work:
 - No @end captures in indents.scm: SAS closing keywords are anonymous nodes without named field structure
 - injections.scm is placeholder: D-07 locks decision to use grammar SQL nodes; highlights.scm handles SQL visual distinction
 - @function.inside captures macro name, @class.inside captures data_name via field wildcards
+- [03-01]: Switched from native tree-sitter@0.25.0 to web-tree-sitter@0.26.8 WASM -- Windows lacks Visual Studio C++ build tools for node-gyp
+- [03-01]: Grammar WASM stored in lsp-server/grammars/ for self-contained deployment
+- [03-01]: publishDiagnostics is a client capability in LSP 3.17, not server -- removed from ServerCapabilities
+- [03-01]: web-tree-sitter exports Node class (not SyntaxNode); all type imports adjusted
 
 ### Pending Todos
 
@@ -103,8 +108,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: --stopped-at
-Stopped at: Phase 3 context gathered
-Resume file: --resume-file
+Last session: Completed 03-01-PLAN.md
+Stopped at: Completed 03-01-PLAN.md
+Resume file: None
 
-**Planned Phase:** 3 (LSP Core & Diagnostics) — 4 plans — 2026-04-25T18:47:43.006Z
+**Planned Phase:** 3 (LSP Core & Diagnostics) -- 4 plans -- 2026-04-25T18:47:43.006Z

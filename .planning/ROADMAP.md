@@ -69,7 +69,7 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 03-01-PLAN.md -- Scaffold lsp-server project, validate grammar loading, implement syntax error diagnostics (DIAG-01)
+- [x] 03-01-PLAN.md -- Scaffold lsp-server project, validate grammar loading, implement syntax error diagnostics (DIAG-01)
 - [ ] 03-02-PLAN.md -- Semantic linter with scope tracking: undeclared variables, missing %MEND labels, unused params, unmatched DO/END (DIAG-02)
 - [ ] 03-03-PLAN.md -- Quick fix code actions for missing semicolons, unclosed constructs, %MEND labels (DIAG-03)
 - [ ] 03-04-PLAN.md -- Rust extension update, esbuild bundling, integration tests (DIAG-01, DIAG-02, DIAG-03)

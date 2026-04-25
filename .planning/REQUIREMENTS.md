@@ -26,7 +26,7 @@
 
 ### Diagnostics
 
-- [ ] **DIAG-01**: User sees red squiggly underlines for syntax errors (missing semicolons, unclosed constructs) from Tree-sitter error nodes
+- [x] **DIAG-01**: User sees red squiggly underlines for syntax errors (missing semicolons, unclosed constructs) from Tree-sitter error nodes
 - [ ] **DIAG-02**: User sees semantic warnings for undeclared variables, macro parameter issues, and missing %MEND labels via rule-based linter
 - [ ] **DIAG-03**: User can apply quick fixes for common syntax errors via LSP Code Actions
 
@@ -83,7 +83,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | PARSE-06 | Phase 2 | Pending |
 | PARSE-07 | Phase 2 | Pending |
 | PARSE-08 | Phase 2 | Pending |
-| DIAG-01 | Phase 3 | Pending |
+| DIAG-01 | Phase 3 | Complete |
 | DIAG-02 | Phase 3 | Pending |
 | DIAG-03 | Phase 3 | Pending |
 | NAV-01 | Phase 4 | Pending |
