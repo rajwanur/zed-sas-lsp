@@ -179,11 +179,10 @@ run;
     name: (proc_name
       (identifier))
     body: (proc_body
-      (proc_generic_body
-        (where_statement
-          (binary_expression
-            left: (identifier)
-            right: (number)))))))
+      (where_statement
+        (binary_expression
+          left: (identifier)
+          right: (number))))))
 
 ================================================================================
 PROC step with QUIT
@@ -197,9 +196,8 @@ quit;
     name: (proc_name
       (identifier))
     body: (proc_body
-      (proc_generic_body
-        (delete_statement
-          (identifier))))))
+      (datasets_delete_statement
+        (identifier)))))
 
 ================================================================================
 Multiple steps in one file
@@ -221,9 +219,8 @@ run;
     name: (proc_name
       (identifier))
     body: (proc_body
-      (proc_generic_body
-        (bare_statement
-          (identifier))))))
+      (bare_statement
+        (identifier)))))
 
 ================================================================================
 LIBNAME statement

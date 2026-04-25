@@ -168,6 +168,46 @@
     ]
   },
   {
+    "type": "append_base_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "append_data_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "append_force_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "append_getsort_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "array_statement",
     "named": true,
     "fields": {},
@@ -405,6 +445,136 @@
     "fields": {}
   },
   {
+    "type": "compare_base_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "compare_compare_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "compare_flag_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "compare_id_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "compare_out_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "compare_var_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "compare_with_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "contents_data_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "contents_flag_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "contents_out_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "data_name",
     "named": true,
     "fields": {
@@ -519,6 +689,140 @@
     }
   },
   {
+    "type": "datasets_change_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "datasets_contents_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "datasets_copy_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "datasets_delete_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "datasets_kill_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "datasets_lib_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "datasets_modify_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "datasets_nolist_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "datasets_repair_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "datasets_save_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "delete_statement",
     "named": true,
     "fields": {},
@@ -566,6 +870,61 @@
         }
       ]
     }
+  },
+  {
+    "type": "export_data_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "export_dbms_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "export_label_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "export_outfile_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "export_replace_statement",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "filename_statement",
@@ -618,6 +977,81 @@
     "fields": {},
     "children": {
       "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "freq_exact_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "freq_output_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "freq_tables_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "freq_test_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "freq_weight_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
       "required": true,
       "types": [
         {
@@ -704,6 +1138,126 @@
     }
   },
   {
+    "type": "gplot_axis_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "gplot_footnote_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "gplot_legend_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "gplot_note_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "gplot_plot2_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "gplot_plot_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "gplot_symbol_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "gplot_title_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "if_statement",
     "named": true,
     "fields": {
@@ -737,6 +1291,121 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "import_datafile_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "import_datarow_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "import_dbms_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "import_getnames_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "import_guessingrows_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "import_out_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "import_range_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "import_replace_statement",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "import_sheet_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -1354,6 +2023,126 @@
     }
   },
   {
+    "type": "means_class_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "means_freq_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "means_id_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "means_output_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "means_types_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "means_var_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "means_ways_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "means_weight_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "merge_statement",
     "named": true,
     "fields": {},
@@ -1385,6 +2174,36 @@
   },
   {
     "type": "ods_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "options_group_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "options_option_statement",
     "named": true,
     "fields": {},
     "children": {
@@ -1459,22 +2278,7 @@
     }
   },
   {
-    "type": "proc_body",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": false,
-      "required": true,
-      "types": [
-        {
-          "type": "proc_generic_body",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "proc_generic_body",
+    "type": "print_id_statement",
     "named": true,
     "fields": {},
     "children": {
@@ -1482,7 +2286,599 @@
       "required": true,
       "types": [
         {
-          "type": "statement",
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "print_pageby_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "print_sum_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "print_var_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "proc_body",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "append_base_statement",
+          "named": true
+        },
+        {
+          "type": "append_data_statement",
+          "named": true
+        },
+        {
+          "type": "append_force_statement",
+          "named": true
+        },
+        {
+          "type": "append_getsort_statement",
+          "named": true
+        },
+        {
+          "type": "bare_statement",
+          "named": true
+        },
+        {
+          "type": "by_statement",
+          "named": true
+        },
+        {
+          "type": "compare_base_statement",
+          "named": true
+        },
+        {
+          "type": "compare_compare_statement",
+          "named": true
+        },
+        {
+          "type": "compare_flag_statement",
+          "named": true
+        },
+        {
+          "type": "compare_id_statement",
+          "named": true
+        },
+        {
+          "type": "compare_out_statement",
+          "named": true
+        },
+        {
+          "type": "compare_var_statement",
+          "named": true
+        },
+        {
+          "type": "compare_with_statement",
+          "named": true
+        },
+        {
+          "type": "contents_data_statement",
+          "named": true
+        },
+        {
+          "type": "contents_flag_statement",
+          "named": true
+        },
+        {
+          "type": "contents_out_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_change_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_contents_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_copy_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_delete_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_kill_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_lib_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_modify_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_nolist_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_repair_statement",
+          "named": true
+        },
+        {
+          "type": "datasets_save_statement",
+          "named": true
+        },
+        {
+          "type": "export_data_statement",
+          "named": true
+        },
+        {
+          "type": "export_dbms_statement",
+          "named": true
+        },
+        {
+          "type": "export_label_statement",
+          "named": true
+        },
+        {
+          "type": "export_outfile_statement",
+          "named": true
+        },
+        {
+          "type": "export_replace_statement",
+          "named": true
+        },
+        {
+          "type": "freq_exact_statement",
+          "named": true
+        },
+        {
+          "type": "freq_output_statement",
+          "named": true
+        },
+        {
+          "type": "freq_tables_statement",
+          "named": true
+        },
+        {
+          "type": "freq_test_statement",
+          "named": true
+        },
+        {
+          "type": "freq_weight_statement",
+          "named": true
+        },
+        {
+          "type": "gplot_axis_statement",
+          "named": true
+        },
+        {
+          "type": "gplot_footnote_statement",
+          "named": true
+        },
+        {
+          "type": "gplot_legend_statement",
+          "named": true
+        },
+        {
+          "type": "gplot_note_statement",
+          "named": true
+        },
+        {
+          "type": "gplot_plot2_statement",
+          "named": true
+        },
+        {
+          "type": "gplot_plot_statement",
+          "named": true
+        },
+        {
+          "type": "gplot_symbol_statement",
+          "named": true
+        },
+        {
+          "type": "gplot_title_statement",
+          "named": true
+        },
+        {
+          "type": "import_datafile_statement",
+          "named": true
+        },
+        {
+          "type": "import_datarow_statement",
+          "named": true
+        },
+        {
+          "type": "import_dbms_statement",
+          "named": true
+        },
+        {
+          "type": "import_getnames_statement",
+          "named": true
+        },
+        {
+          "type": "import_guessingrows_statement",
+          "named": true
+        },
+        {
+          "type": "import_out_statement",
+          "named": true
+        },
+        {
+          "type": "import_range_statement",
+          "named": true
+        },
+        {
+          "type": "import_replace_statement",
+          "named": true
+        },
+        {
+          "type": "import_sheet_statement",
+          "named": true
+        },
+        {
+          "type": "macro_statement",
+          "named": true
+        },
+        {
+          "type": "means_class_statement",
+          "named": true
+        },
+        {
+          "type": "means_freq_statement",
+          "named": true
+        },
+        {
+          "type": "means_id_statement",
+          "named": true
+        },
+        {
+          "type": "means_output_statement",
+          "named": true
+        },
+        {
+          "type": "means_types_statement",
+          "named": true
+        },
+        {
+          "type": "means_var_statement",
+          "named": true
+        },
+        {
+          "type": "means_ways_statement",
+          "named": true
+        },
+        {
+          "type": "means_weight_statement",
+          "named": true
+        },
+        {
+          "type": "options_group_statement",
+          "named": true
+        },
+        {
+          "type": "options_option_statement",
+          "named": true
+        },
+        {
+          "type": "print_id_statement",
+          "named": true
+        },
+        {
+          "type": "print_pageby_statement",
+          "named": true
+        },
+        {
+          "type": "print_sum_statement",
+          "named": true
+        },
+        {
+          "type": "print_var_statement",
+          "named": true
+        },
+        {
+          "type": "reg_add_statement",
+          "named": true
+        },
+        {
+          "type": "reg_delete_statement",
+          "named": true
+        },
+        {
+          "type": "reg_id_statement",
+          "named": true
+        },
+        {
+          "type": "reg_model_statement",
+          "named": true
+        },
+        {
+          "type": "reg_output_statement",
+          "named": true
+        },
+        {
+          "type": "reg_plot_statement",
+          "named": true
+        },
+        {
+          "type": "reg_restrict_statement",
+          "named": true
+        },
+        {
+          "type": "reg_test_statement",
+          "named": true
+        },
+        {
+          "type": "reg_var_statement",
+          "named": true
+        },
+        {
+          "type": "reg_weight_statement",
+          "named": true
+        },
+        {
+          "type": "report_break_statement",
+          "named": true
+        },
+        {
+          "type": "report_column_statement",
+          "named": true
+        },
+        {
+          "type": "report_compute_statement",
+          "named": true
+        },
+        {
+          "type": "report_define_statement",
+          "named": true
+        },
+        {
+          "type": "report_order_statement",
+          "named": true
+        },
+        {
+          "type": "report_rbreak_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_boxplot_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_density_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_footnote_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_hbar_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_histogram_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_inset_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_keylegend_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_refline_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_reg_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_scatter_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_series_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_title_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_vbar_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_xaxis_statement",
+          "named": true
+        },
+        {
+          "type": "sgplot_yaxis_statement",
+          "named": true
+        },
+        {
+          "type": "sql_create_table",
+          "named": true
+        },
+        {
+          "type": "sql_create_view",
+          "named": true
+        },
+        {
+          "type": "sql_disconnect",
+          "named": true
+        },
+        {
+          "type": "sql_drop_statement",
+          "named": true
+        },
+        {
+          "type": "sql_from_clause",
+          "named": true
+        },
+        {
+          "type": "sql_group_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_having_clause",
+          "named": true
+        },
+        {
+          "type": "sql_insert_into",
+          "named": true
+        },
+        {
+          "type": "sql_join_clause",
+          "named": true
+        },
+        {
+          "type": "sql_order_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_reset",
+          "named": true
+        },
+        {
+          "type": "sql_select_statement",
+          "named": true
+        },
+        {
+          "type": "sql_validate",
+          "named": true
+        },
+        {
+          "type": "sql_where_clause",
+          "named": true
+        },
+        {
+          "type": "tabulate_class_statement",
+          "named": true
+        },
+        {
+          "type": "tabulate_classlev_statement",
+          "named": true
+        },
+        {
+          "type": "tabulate_format_statement",
+          "named": true
+        },
+        {
+          "type": "tabulate_keylabel_statement",
+          "named": true
+        },
+        {
+          "type": "tabulate_table_statement",
+          "named": true
+        },
+        {
+          "type": "tabulate_var_statement",
+          "named": true
+        },
+        {
+          "type": "transpose_copy_statement",
+          "named": true
+        },
+        {
+          "type": "transpose_id_statement",
+          "named": true
+        },
+        {
+          "type": "transpose_idlabel_statement",
+          "named": true
+        },
+        {
+          "type": "transpose_var_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_class_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_freq_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_histogram_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_id_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_inset_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_output_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_probplot_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_qqplot_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_var_statement",
+          "named": true
+        },
+        {
+          "type": "univariate_weight_statement",
+          "named": true
+        },
+        {
+          "type": "where_statement",
           "named": true
         }
       ]
@@ -1589,6 +2985,250 @@
     }
   },
   {
+    "type": "reg_add_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_delete_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_id_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_model_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_output_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_plot_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_restrict_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_test_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_var_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "reg_weight_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "report_break_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "report_column_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "report_compute_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "report_define_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "report_order_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "report_rbreak_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "retain_statement",
     "named": true,
     "fields": {},
@@ -1657,6 +3297,231 @@
     }
   },
   {
+    "type": "sgplot_boxplot_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_density_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_footnote_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_hbar_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_histogram_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_inset_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_keylegend_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_refline_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_reg_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_scatter_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_series_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_title_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_vbar_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_xaxis_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sgplot_yaxis_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "source_file",
     "named": true,
     "root": true,
@@ -1705,6 +3570,387 @@
     }
   },
   {
+    "type": "sql_create_table",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "sql_select_statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_create_view",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "sql_select_statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_disconnect",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_drop_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_from_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "sql_join_clause",
+          "named": true
+        },
+        {
+          "type": "sql_table_ref",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_group_by_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_having_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "sql_expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_insert_into",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "sql_select_statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_join_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "sql_table_ref",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_order_by_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_reset",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_select_list",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "sql_expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_select_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "sql_select_list",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_table_ref",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "sql_select_statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_validate",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "sql_select_statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_where_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "sql_expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tabulate_class_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tabulate_classlev_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tabulate_format_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tabulate_keylabel_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tabulate_table_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tabulate_var_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "title_statement",
     "named": true,
     "fields": {},
@@ -1714,6 +3960,66 @@
       "types": [
         {
           "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "transpose_copy_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "transpose_id_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "transpose_idlabel_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "transpose_var_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
           "named": true
         }
       ]
@@ -1755,6 +4061,160 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "univariate_class_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_freq_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_histogram_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_id_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_inset_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_output_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_probplot_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_qqplot_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_var_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "univariate_weight_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -1998,6 +4458,22 @@
     "named": false
   },
   {
+    "type": "ASC",
+    "named": false
+  },
+  {
+    "type": "DESC",
+    "named": false
+  },
+  {
+    "type": "NO",
+    "named": false
+  },
+  {
+    "type": "YES",
+    "named": false
+  },
+  {
     "type": "[",
     "named": false
   },
@@ -2018,6 +4494,14 @@
     "named": false
   },
   {
+    "type": "add",
+    "named": false
+  },
+  {
+    "type": "after",
+    "named": false
+  },
+  {
     "type": "and",
     "named": false
   },
@@ -2026,13 +4510,41 @@
     "named": false
   },
   {
+    "type": "as",
+    "named": false
+  },
+  {
+    "type": "asc",
+    "named": false
+  },
+  {
     "type": "attrib",
+    "named": false
+  },
+  {
+    "type": "axis",
+    "named": false
+  },
+  {
+    "type": "base",
+    "named": false
+  },
+  {
+    "type": "before",
     "named": false
   },
   {
     "type": "block_comment",
     "named": true,
     "extra": true
+  },
+  {
+    "type": "boxplot",
+    "named": false
+  },
+  {
+    "type": "break",
+    "named": false
   },
   {
     "type": "by",
@@ -2051,11 +4563,55 @@
     "named": false
   },
   {
+    "type": "change",
+    "named": false
+  },
+  {
+    "type": "class",
+    "named": false
+  },
+  {
+    "type": "classlev",
+    "named": false
+  },
+  {
     "type": "clear",
     "named": false
   },
   {
+    "type": "column",
+    "named": false
+  },
+  {
+    "type": "compare",
+    "named": false
+  },
+  {
+    "type": "compute",
+    "named": false
+  },
+  {
+    "type": "contents",
+    "named": false
+  },
+  {
+    "type": "copy",
+    "named": false
+  },
+  {
+    "type": "create",
+    "named": false
+  },
+  {
+    "type": "cross",
+    "named": false
+  },
+  {
     "type": "data",
+    "named": false
+  },
+  {
+    "type": "datafile",
     "named": false
   },
   {
@@ -2067,7 +4623,39 @@
     "named": false
   },
   {
+    "type": "datarow",
+    "named": false
+  },
+  {
+    "type": "dbms",
+    "named": false
+  },
+  {
+    "type": "define",
+    "named": false
+  },
+  {
     "type": "delete",
+    "named": false
+  },
+  {
+    "type": "density",
+    "named": false
+  },
+  {
+    "type": "desc",
+    "named": false
+  },
+  {
+    "type": "details",
+    "named": false
+  },
+  {
+    "type": "directory",
+    "named": false
+  },
+  {
+    "type": "disconnect",
     "named": false
   },
   {
@@ -2091,7 +4679,19 @@
     "named": false
   },
   {
+    "type": "endcomp",
+    "named": false
+  },
+  {
     "type": "eq",
+    "named": false
+  },
+  {
+    "type": "exact",
+    "named": false
+  },
+  {
+    "type": "exclude",
     "named": false
   },
   {
@@ -2103,7 +4703,23 @@
     "named": false
   },
   {
+    "type": "force",
+    "named": false
+  },
+  {
     "type": "format",
+    "named": false
+  },
+  {
+    "type": "freq",
+    "named": false
+  },
+  {
+    "type": "from",
+    "named": false
+  },
+  {
+    "type": "full",
     "named": false
   },
   {
@@ -2111,7 +4727,19 @@
     "named": false
   },
   {
+    "type": "getnames",
+    "named": false
+  },
+  {
+    "type": "getsort",
+    "named": false
+  },
+  {
     "type": "goto",
+    "named": false
+  },
+  {
+    "type": "group",
     "named": false
   },
   {
@@ -2119,8 +4747,32 @@
     "named": false
   },
   {
+    "type": "guessingrows",
+    "named": false
+  },
+  {
+    "type": "having",
+    "named": false
+  },
+  {
+    "type": "hbar",
+    "named": false
+  },
+  {
+    "type": "histogram",
+    "named": false
+  },
+  {
+    "type": "id",
+    "named": false
+  },
+  {
     "type": "identifier",
     "named": true
+  },
+  {
+    "type": "idlabel",
+    "named": false
   },
   {
     "type": "if",
@@ -2131,7 +4783,15 @@
     "named": false
   },
   {
+    "type": "index",
+    "named": false
+  },
+  {
     "type": "informat",
+    "named": false
+  },
+  {
+    "type": "inner",
     "named": false
   },
   {
@@ -2139,7 +4799,35 @@
     "named": false
   },
   {
+    "type": "insert",
+    "named": false
+  },
+  {
+    "type": "inset",
+    "named": false
+  },
+  {
+    "type": "into",
+    "named": false
+  },
+  {
+    "type": "join",
+    "named": false
+  },
+  {
     "type": "keep",
+    "named": false
+  },
+  {
+    "type": "keylabel",
+    "named": false
+  },
+  {
+    "type": "keylegend",
+    "named": false
+  },
+  {
+    "type": "kill",
     "named": false
   },
   {
@@ -2151,7 +4839,19 @@
     "named": false
   },
   {
+    "type": "left",
+    "named": false
+  },
+  {
+    "type": "legend",
+    "named": false
+  },
+  {
     "type": "length",
+    "named": false
+  },
+  {
+    "type": "lib",
     "named": false
   },
   {
@@ -2167,6 +4867,10 @@
     "named": false
   },
   {
+    "type": "listall",
+    "named": false
+  },
+  {
     "type": "lt",
     "named": false
   },
@@ -2176,6 +4880,10 @@
   },
   {
     "type": "merge",
+    "named": false
+  },
+  {
+    "type": "model",
     "named": false
   },
   {
@@ -2191,7 +4899,19 @@
     "named": false
   },
   {
+    "type": "nolist",
+    "named": false
+  },
+  {
+    "type": "noprint",
+    "named": false
+  },
+  {
     "type": "not",
+    "named": false
+  },
+  {
+    "type": "note",
     "named": false
   },
   {
@@ -2203,6 +4923,14 @@
     "named": false
   },
   {
+    "type": "on",
+    "named": false
+  },
+  {
+    "type": "option",
+    "named": false
+  },
+  {
     "type": "options",
     "named": false
   },
@@ -2211,11 +4939,59 @@
     "named": false
   },
   {
+    "type": "order",
+    "named": false
+  },
+  {
     "type": "otherwise",
     "named": false
   },
   {
+    "type": "out",
+    "named": false
+  },
+  {
+    "type": "outbase",
+    "named": false
+  },
+  {
+    "type": "outcomp",
+    "named": false
+  },
+  {
+    "type": "outdif",
+    "named": false
+  },
+  {
+    "type": "outfile",
+    "named": false
+  },
+  {
+    "type": "outnoequal",
+    "named": false
+  },
+  {
+    "type": "outpercent",
+    "named": false
+  },
+  {
     "type": "output",
+    "named": false
+  },
+  {
+    "type": "pageby",
+    "named": false
+  },
+  {
+    "type": "plot",
+    "named": false
+  },
+  {
+    "type": "plot2",
+    "named": false
+  },
+  {
+    "type": "probplot",
     "named": false
   },
   {
@@ -2227,7 +5003,47 @@
     "named": false
   },
   {
+    "type": "qqplot",
+    "named": false
+  },
+  {
     "type": "quit",
+    "named": false
+  },
+  {
+    "type": "range",
+    "named": false
+  },
+  {
+    "type": "rbreak",
+    "named": false
+  },
+  {
+    "type": "refline",
+    "named": false
+  },
+  {
+    "type": "reg",
+    "named": false
+  },
+  {
+    "type": "rename",
+    "named": false
+  },
+  {
+    "type": "repair",
+    "named": false
+  },
+  {
+    "type": "replace",
+    "named": false
+  },
+  {
+    "type": "reset",
+    "named": false
+  },
+  {
+    "type": "restrict",
     "named": false
   },
   {
@@ -2239,7 +5055,19 @@
     "named": false
   },
   {
+    "type": "right",
+    "named": false
+  },
+  {
     "type": "run",
+    "named": false
+  },
+  {
+    "type": "save",
+    "named": false
+  },
+  {
+    "type": "scatter",
     "named": false
   },
   {
@@ -2247,12 +5075,44 @@
     "named": false
   },
   {
+    "type": "series",
+    "named": false
+  },
+  {
     "type": "set",
+    "named": false
+  },
+  {
+    "type": "sheet",
+    "named": false
+  },
+  {
+    "type": "short",
     "named": false
   },
   {
     "type": "single_quoted_string",
     "named": true
+  },
+  {
+    "type": "sum",
+    "named": false
+  },
+  {
+    "type": "symbol",
+    "named": false
+  },
+  {
+    "type": "table",
+    "named": false
+  },
+  {
+    "type": "tables",
+    "named": false
+  },
+  {
+    "type": "test",
+    "named": false
   },
   {
     "type": "then",
@@ -2267,11 +5127,43 @@
     "named": false
   },
   {
+    "type": "types",
+    "named": false
+  },
+  {
     "type": "until",
     "named": false
   },
   {
     "type": "update",
+    "named": false
+  },
+  {
+    "type": "validate",
+    "named": false
+  },
+  {
+    "type": "values",
+    "named": false
+  },
+  {
+    "type": "var",
+    "named": false
+  },
+  {
+    "type": "vbar",
+    "named": false
+  },
+  {
+    "type": "view",
+    "named": false
+  },
+  {
+    "type": "ways",
+    "named": false
+  },
+  {
+    "type": "weight",
     "named": false
   },
   {
@@ -2287,7 +5179,27 @@
     "named": false
   },
   {
+    "type": "with",
+    "named": false
+  },
+  {
     "type": "x",
+    "named": false
+  },
+  {
+    "type": "xaxis",
+    "named": false
+  },
+  {
+    "type": "y",
+    "named": false
+  },
+  {
+    "type": "yaxis",
+    "named": false
+  },
+  {
+    "type": "yes",
     "named": false
   },
   {

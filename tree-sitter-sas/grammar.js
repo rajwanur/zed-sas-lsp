@@ -1,5 +1,5 @@
 // Tree-sitter SAS grammar definition
-// Phase 1 Plan 02: Base SAS grammar -- DATA step, PROC step, statements, expressions
+// Phase 1 Plan 04: Complete grammar with 20 dedicated PROC body rules
 
 module.exports = grammar({
   name: 'sas',
@@ -46,9 +46,84 @@ module.exports = grammar({
     // array_statement: after the bracket clause, repeat1($.identifier) before ';'
     // is ambiguous with the next statement starting with an identifier.
     [$.array_statement],
-    // proc_generic_body: repeat1($.statement) cannot tell whether an identifier
+    // proc_body: repeat1(choice(...)) cannot tell whether an identifier
     // starts a new statement inside the proc body or is a new step outside.
-    [$.proc_generic_body],
+    [$.proc_body],
+    // proc_body contains $.statement (via $.where_statement, $.by_statement) which
+    // conflicts with $.statement used directly in the proc_body choice.
+    // (Removed -- tree-sitter reports unnecessary)
+    // tabulate_table_statement contains $.expression which conflicts with standalone
+    // $.expression when parsing "table ident1 ident2 ..." sequences.
+    [$.tabulate_table_statement, $.expression],
+    [$.tabulate_table_statement, $.expression, $.function_call],
+    // Multiple PROC-specific *_id_statement rules start with 'id' + identifier.
+    // All are in proc_body's choice(), creating lookahead conflicts.
+    [$.means_id_statement, $.print_id_statement, $.transpose_id_statement, $.compare_id_statement, $.univariate_id_statement, $.reg_id_statement],
+    // sql_reset: repeat of ident/string creates boundary ambiguity (removed -- tree-sitter reports unnecessary)
+    // transpose_id_statement pair conflict (removed -- tree-sitter reports unnecessary)
+    // Multiple *_output_statement rules start with 'output' and consume identifiers.
+    [$.means_output_statement, $.freq_output_statement, $.univariate_output_statement, $.reg_output_statement],
+    // freq_test_statement: repeat1($.identifier) vs $.expression ambiguity
+    [$.freq_test_statement, $.expression],
+    // contents_flag_statement vs compare_flag_statement: both match 'noprint' etc.
+    [$.contents_flag_statement, $.compare_flag_statement],
+    // import_replace_statement vs export_replace_statement: both match 'replace ;'
+    [$.import_replace_statement, $.export_replace_statement],
+    // univariate_histogram_statement vs sgplot_histogram_statement: both start with 'histogram'
+    [$.univariate_histogram_statement, $.sgplot_histogram_statement],
+    // reg_plot_statement: repeat1 of expression/quoted_string vs standalone expression
+    [$.reg_plot_statement, $.expression],
+    // sgplot_keylegend_statement: repeat of ident/expr after keylegend creates boundary ambiguity
+    [$.sgplot_keylegend_statement],
+    // sql_expression: optional 'as identifier' suffix creates boundary ambiguity
+    [$.sql_expression],
+    // sql_expression vs where_statement: both start with 'where' + expression
+    [$.sql_expression, $.where_statement],
+    // expression supertype: repeat1($.expression) creates boundary ambiguity in many contexts
+    [$.expression],
+    // Multiple *_class_statement rules all match 'class' + identifiers
+    [$.means_class_statement, $.tabulate_class_statement, $.univariate_class_statement],
+    // Multiple *_freq_statement rules match 'freq' + identifier
+    [$.means_freq_statement, $.univariate_freq_statement],
+    // Multiple *_weight_statement rules match 'weight' + identifier
+    [$.means_weight_statement, $.freq_weight_statement, $.univariate_weight_statement, $.reg_weight_statement],
+    // id_statement pair conflicts not covered by the larger group
+    [$.transpose_id_statement, $.reg_id_statement],
+    // Additional id_statement pair conflicts
+    [$.means_id_statement, $.print_id_statement, $.compare_id_statement, $.univariate_id_statement],
+    // output_statement pair conflicts not covered by the larger group
+    [$.freq_output_statement, $.univariate_output_statement, $.reg_output_statement],
+    // Multiple *_var_statement rules all match 'var' + identifiers
+    // (Removed 7-way conflict -- tree-sitter reports unnecessary)
+    [$.tabulate_var_statement, $.print_var_statement, $.transpose_var_statement, $.compare_var_statement, $.univariate_var_statement, $.reg_var_statement],
+    // datasets_delete_statement vs reg_delete_statement: both match 'delete' + identifiers
+    [$.datasets_delete_statement, $.reg_delete_statement],
+    // datasets_modify_statement: repeat after modify body creates boundary ambiguity
+    [$.datasets_modify_statement],
+    // sgplot_inset_statement: repeat of ident/string creates boundary ambiguity
+    [$.sgplot_inset_statement],
+    // univariate_inset_statement vs sgplot_inset_statement: both start with 'inset'
+    [$.univariate_inset_statement, $.sgplot_inset_statement],
+    // gplot_title_statement vs sgplot_title_statement: both match 'title' + expression
+    [$.gplot_title_statement, $.sgplot_title_statement],
+    // gplot_footnote_statement vs sgplot_footnote_statement: both match 'footnote' + expression
+    [$.gplot_footnote_statement, $.sgplot_footnote_statement],
+    // sgplot_refline_statement: repeat of expression creates boundary ambiguity
+    [$.sgplot_refline_statement, $.expression],
+    // Multiple *_out_statement rules match 'out' '=' identifier
+    [$.contents_out_statement, $.import_out_statement, $.compare_out_statement],
+    // report_define_statement: repeat of ident/string/expression creates boundary ambiguity
+    [$.report_define_statement, $.expression],
+    [$.report_define_statement, $.expression, $.function_call],
+    // export_data_statement vs append_data_statement: both match 'data' '=' identifier
+    [$.export_data_statement, $.append_data_statement],
+    // import_dbms_statement vs export_dbms_statement: both match 'dbms' '=' identifier
+    [$.import_dbms_statement, $.export_dbms_statement],
+    // compare_base_statement vs append_base_statement: both match 'base' '=' identifier
+    [$.compare_base_statement, $.append_base_statement],
+    // gplot_plot_statement: repeat1 of expr*expr creates boundary ambiguity
+    [$.gplot_plot_statement, $.expression],
+    [$.gplot_plot_statement, $.expression, $.function_call],
     // macro_definition body: statement and macro_statement both contain
     // macro_statement via the statement supertype, creating LR(1) conflict.
     [$.macro_definition, $.statement],
@@ -156,14 +231,170 @@ module.exports = grammar({
       $.identifier,
     )),
 
-    proc_body: $ => choice(
-      // 20 dedicated PROC bodies will be added in Plan 04
-      // For now, use generic body only
-      $.proc_generic_body,
-    ),
-
-    proc_generic_body: $ => repeat1(choice(
-      $.statement,
+    // PROC body: flat dispatch with all PROC-specific statement rules as unique named types.
+    // Each PROC's statements are prefixed (e.g., sql_select_statement, means_var_statement)
+    // so they produce distinct node types in the parse tree. The proc_body repeat1(choice(...))
+    // pattern means any PROC body can contain any mix of these statements plus shared statements
+    // (by_statement, where_statement, macro_statement) and the bare_statement fallback.
+    // This avoids the GLR explosion that wrapper body types (proc_sql_body, etc.) would cause,
+    // since all wrappers would match the same content. Instead, the unique named types ARE the
+    // individual statement rules, giving downstream consumers distinct node types to target.
+    proc_body: $ => repeat1(choice(
+      // PROC SQL statements (PARSE-07 -- enables SQL injection via unique node types)
+      $.sql_select_statement,
+      $.sql_from_clause,
+      $.sql_where_clause,
+      $.sql_group_by_clause,
+      $.sql_having_clause,
+      $.sql_order_by_clause,
+      $.sql_join_clause,
+      $.sql_create_table,
+      $.sql_create_view,
+      $.sql_drop_statement,
+      $.sql_insert_into,
+      $.sql_disconnect,
+      $.sql_reset,
+      $.sql_validate,
+      // PROC MEANS / SUMMARY statements
+      $.means_var_statement,
+      $.means_class_statement,
+      $.means_freq_statement,
+      $.means_weight_statement,
+      $.means_id_statement,
+      $.means_output_statement,
+      $.means_types_statement,
+      $.means_ways_statement,
+      // PROC FREQ statements
+      $.freq_tables_statement,
+      $.freq_exact_statement,
+      $.freq_weight_statement,
+      $.freq_test_statement,
+      $.freq_output_statement,
+      // PROC REPORT statements
+      $.report_column_statement,
+      $.report_define_statement,
+      $.report_compute_statement,
+      $.report_break_statement,
+      $.report_rbreak_statement,
+      $.report_order_statement,
+      // PROC TABULATE statements
+      $.tabulate_class_statement,
+      $.tabulate_classlev_statement,
+      $.tabulate_var_statement,
+      $.tabulate_table_statement,
+      $.tabulate_keylabel_statement,
+      $.tabulate_format_statement,
+      // PROC PRINT statements
+      $.print_var_statement,
+      $.print_id_statement,
+      $.print_sum_statement,
+      $.print_pageby_statement,
+      // PROC TRANSPOSE statements
+      $.transpose_var_statement,
+      $.transpose_id_statement,
+      $.transpose_idlabel_statement,
+      $.transpose_copy_statement,
+      // PROC CONTENTS statements
+      $.contents_data_statement,
+      $.contents_out_statement,
+      $.contents_flag_statement,
+      // PROC IMPORT statements
+      $.import_datafile_statement,
+      $.import_out_statement,
+      $.import_dbms_statement,
+      $.import_replace_statement,
+      $.import_datarow_statement,
+      $.import_getnames_statement,
+      $.import_sheet_statement,
+      $.import_range_statement,
+      $.import_guessingrows_statement,
+      // PROC EXPORT statements
+      $.export_data_statement,
+      $.export_outfile_statement,
+      $.export_dbms_statement,
+      $.export_replace_statement,
+      $.export_label_statement,
+      // PROC COMPARE statements
+      $.compare_base_statement,
+      $.compare_compare_statement,
+      $.compare_out_statement,
+      $.compare_flag_statement,
+      $.compare_id_statement,
+      $.compare_var_statement,
+      $.compare_with_statement,
+      // PROC DATASETS statements
+      $.datasets_lib_statement,
+      $.datasets_kill_statement,
+      $.datasets_nolist_statement,
+      $.datasets_copy_statement,
+      $.datasets_delete_statement,
+      $.datasets_change_statement,
+      $.datasets_repair_statement,
+      $.datasets_save_statement,
+      $.datasets_contents_statement,
+      $.datasets_modify_statement,
+      // PROC OPTIONS statements
+      $.options_option_statement,
+      $.options_group_statement,
+      // PROC APPEND statements
+      $.append_base_statement,
+      $.append_data_statement,
+      $.append_force_statement,
+      $.append_getsort_statement,
+      // PROC UNIVARIATE statements
+      $.univariate_var_statement,
+      $.univariate_class_statement,
+      $.univariate_freq_statement,
+      $.univariate_weight_statement,
+      $.univariate_id_statement,
+      $.univariate_histogram_statement,
+      $.univariate_probplot_statement,
+      $.univariate_qqplot_statement,
+      $.univariate_output_statement,
+      $.univariate_inset_statement,
+      // PROC REG statements
+      $.reg_model_statement,
+      $.reg_var_statement,
+      $.reg_weight_statement,
+      $.reg_id_statement,
+      $.reg_plot_statement,
+      $.reg_output_statement,
+      $.reg_add_statement,
+      $.reg_delete_statement,
+      $.reg_restrict_statement,
+      $.reg_test_statement,
+      // PROC GPLOT statements
+      $.gplot_plot_statement,
+      $.gplot_plot2_statement,
+      $.gplot_symbol_statement,
+      $.gplot_axis_statement,
+      $.gplot_legend_statement,
+      $.gplot_note_statement,
+      $.gplot_title_statement,
+      $.gplot_footnote_statement,
+      // PROC SGPLOT statements
+      $.sgplot_scatter_statement,
+      $.sgplot_series_statement,
+      $.sgplot_vbar_statement,
+      $.sgplot_hbar_statement,
+      $.sgplot_histogram_statement,
+      $.sgplot_density_statement,
+      $.sgplot_boxplot_statement,
+      $.sgplot_reg_statement,
+      $.sgplot_refline_statement,
+      $.sgplot_xaxis_statement,
+      $.sgplot_yaxis_statement,
+      $.sgplot_keylegend_statement,
+      $.sgplot_inset_statement,
+      $.sgplot_title_statement,
+      $.sgplot_footnote_statement,
+      // Base SAS statements shared across PROCs
+      $.by_statement,
+      $.where_statement,
+      // Macro statements inside PROC bodies
+      $.macro_statement,
+      // Generic fallback for unrecognized PROC sub-statements
+      $.bare_statement,
     )),
 
     // ========================================================================
@@ -543,13 +774,385 @@ module.exports = grammar({
       ';'
     ),
 
-    // Bare statement -- fallback for unrecognized statements (T-01-06: terminates at semicolon).
+    // Bare statement -- fallback for unrecognized statements (T-01-11: terminates at semicolon).
     // Only consumes raw tokens, not $.expression, to avoid ambiguity with statement dispatch.
     bare_statement: $ => seq(
       $.identifier,
       repeat(choice($.identifier, $.quoted_string, $.number, '(', ')', '=', ',', '.', '&', $.identifier)),
       ';'
     ),
+
+    // ========================================================================
+    // PROC SQL sub-language rules (PARSE-07 -- SQL injection support)
+    // These are unique named node types consumed by proc_body's choice().
+    // ========================================================================
+
+    sql_select_statement: $ => seq(
+      alias($._select_keyword, 'select'),
+      $.sql_select_list,
+      ';'
+    ),
+
+    sql_select_list: $ => repeat1(seq(
+      $.sql_expression,
+      optional(seq(alias($._as_keyword, 'as'), $.identifier)),
+      optional(',')
+    )),
+
+    sql_from_clause: $ => seq(
+      alias($._from_keyword, 'from'),
+      $.sql_table_ref,
+      optional($.sql_join_clause),
+      ';'
+    ),
+
+    sql_where_clause: $ => seq(
+      alias($._where_keyword, 'where'),
+      $.sql_expression,
+      ';'
+    ),
+
+    sql_group_by_clause: $ => seq(
+      'group',
+      alias($._by_keyword, 'by'),
+      repeat1(seq($.expression, optional(','))),
+      ';'
+    ),
+
+    sql_having_clause: $ => seq(
+      alias($._having_keyword, 'having'),
+      $.sql_expression,
+      ';'
+    ),
+
+    sql_order_by_clause: $ => seq(
+      'order',
+      alias($._by_keyword, 'by'),
+      repeat1(seq($.expression, optional(choice('asc', 'desc', 'ASC', 'DESC')))),
+      ';'
+    ),
+
+    sql_join_clause: $ => choice(
+      seq(
+        choice(
+          seq('inner', 'join'),
+          seq('left', 'join'),
+          seq('right', 'join'),
+          seq('full', 'join'),
+          seq('cross', 'join'),
+          'join'
+        ),
+        $.sql_table_ref,
+        optional(seq(alias($._on_keyword, 'on'), $.expression))
+      ),
+      seq(
+        alias($._join_keyword, 'join'),
+        $.sql_table_ref,
+        optional(seq(alias($._on_keyword, 'on'), $.expression))
+      ),
+    ),
+
+    sql_table_ref: $ => choice(
+      seq(
+        $.identifier,
+        optional(seq('.', $.identifier)),
+        optional(seq(alias($._as_keyword, 'as'), $.identifier))
+      ),
+      seq(
+        '(',
+        $.sql_select_statement,
+        ')',
+        optional(seq(alias($._as_keyword, 'as'), $.identifier))
+      ),
+    ),
+
+    sql_create_table: $ => seq(
+      'create',
+      alias($._table_keyword, 'table'),
+      $.identifier,
+      optional(seq('.', $.identifier)),
+      choice(
+        seq(alias($._as_keyword, 'as'), $.sql_select_statement),
+        seq('(', repeat(seq($.identifier, optional($.identifier), optional(','))), ')')
+      ),
+      ';'
+    ),
+
+    sql_create_view: $ => seq(
+      'create',
+      'view',
+      $.identifier,
+      optional(seq('.', $.identifier)),
+      alias($._as_keyword, 'as'),
+      $.sql_select_statement,
+      ';'
+    ),
+
+    sql_drop_statement: $ => seq(
+      'drop',
+      choice('table', 'view', 'index'),
+      $.identifier,
+      ';'
+    ),
+
+    sql_insert_into: $ => seq(
+      'insert',
+      'into',
+      $.identifier,
+      optional(seq('.', $.identifier)),
+      choice(
+        seq('values', repeat1(seq('(', repeat(seq($.expression, optional(','))), ')'))),
+        $.sql_select_statement
+      ),
+      ';'
+    ),
+
+    sql_disconnect: $ => seq(
+      'disconnect',
+      $.identifier,
+      ';'
+    ),
+
+    sql_reset: $ => seq(
+      'reset',
+      repeat(choice($.identifier, $.quoted_string)),
+      ';'
+    ),
+
+    sql_validate: $ => seq(
+      'validate',
+      $.sql_select_statement
+    ),
+
+    sql_expression: $ => choice(
+      $.expression,
+      seq($.expression, optional(seq(alias($._as_keyword, 'as'), $.identifier))),
+    ),
+
+    // ========================================================================
+    // PROC MEANS / SUMMARY statements
+    // ========================================================================
+
+    means_var_statement: $ => seq(alias($._var_keyword, 'var'), repeat1($.identifier), ';'),
+    means_class_statement: $ => seq('class', repeat1($.identifier), ';'),
+    means_freq_statement: $ => seq('freq', $.identifier, ';'),
+    means_weight_statement: $ => seq('weight', $.identifier, ';'),
+    means_id_statement: $ => seq('id', repeat1($.identifier), ';'),
+    means_output_statement: $ => seq('output', optional(seq('out', '=', $.identifier)), repeat(choice(seq($.identifier, '=', $.identifier), $.identifier)), ';'),
+    means_types_statement: $ => seq('types', repeat1($.identifier), ';'),
+    means_ways_statement: $ => seq('ways', repeat1($.number), ';'),
+
+    // ========================================================================
+    // PROC FREQ statements
+    // ========================================================================
+
+    freq_tables_statement: $ => seq('tables', repeat1(seq($.identifier, repeat(choice('*', '(')), optional($.identifier))), ';'),
+    freq_exact_statement: $ => seq('exact', repeat1($.identifier), ';'),
+    freq_weight_statement: $ => seq('weight', $.identifier, ';'),
+    freq_test_statement: $ => seq('test', repeat1($.identifier), ';'),
+    freq_output_statement: $ => seq('output', optional(seq('out', '=', $.identifier)), repeat(choice($.identifier, seq($.identifier, '=', $.identifier))), ';'),
+
+    // ========================================================================
+    // PROC REPORT statements
+    // ========================================================================
+
+    report_column_statement: $ => seq('column', repeat1(choice($.identifier, seq('(', repeat1($.identifier), ')'))), ';'),
+    report_define_statement: $ => seq('define', $.identifier, '/', repeat(choice($.identifier, $.quoted_string, $.expression)), ';'),
+    report_compute_statement: $ => seq('compute', $.identifier, optional(choice('before', 'after')), ';', repeat($.statement), 'endcomp', ';'),
+    report_break_statement: $ => seq('break', choice('before', 'after'), $.identifier, '/', repeat1($.identifier), ';'),
+    report_rbreak_statement: $ => seq('rbreak', choice('before', 'after'), '/', repeat1($.identifier), ';'),
+    report_order_statement: $ => seq('order', repeat1($.identifier), ';'),
+
+    // ========================================================================
+    // PROC TABULATE statements
+    // ========================================================================
+
+    tabulate_class_statement: $ => seq('class', repeat1($.identifier), ';'),
+    tabulate_classlev_statement: $ => seq('classlev', repeat1($.identifier), ';'),
+    tabulate_var_statement: $ => seq('var', repeat1($.identifier), ';'),
+    tabulate_table_statement: $ => seq('table', repeat1(choice($.identifier, seq($.identifier, '*', $.identifier), seq('(', repeat1($.identifier), ')'), $.quoted_string, $.expression)), ';'),
+    tabulate_keylabel_statement: $ => seq('keylabel', repeat1(seq($.identifier, '=', $.quoted_string)), ';'),
+    tabulate_format_statement: $ => seq('format', repeat1(seq($.identifier, $.identifier)), ';'),
+
+    // ========================================================================
+    // PROC PRINT statements
+    // ========================================================================
+
+    print_var_statement: $ => seq('var', repeat1($.identifier), ';'),
+    print_id_statement: $ => seq('id', repeat1($.identifier), ';'),
+    print_sum_statement: $ => seq('sum', repeat1($.identifier), ';'),
+    print_pageby_statement: $ => seq('pageby', $.identifier, ';'),
+
+    // ========================================================================
+    // PROC TRANSPOSE statements
+    // ========================================================================
+
+    transpose_var_statement: $ => seq('var', repeat1($.identifier), ';'),
+    transpose_id_statement: $ => seq('id', $.identifier, ';'),
+    transpose_idlabel_statement: $ => seq('idlabel', $.identifier, ';'),
+    transpose_copy_statement: $ => seq('copy', repeat1($.identifier), ';'),
+
+    // ========================================================================
+    // PROC CONTENTS statements
+    // ========================================================================
+
+    contents_data_statement: $ => seq('data', repeat1(seq($.identifier, optional(seq('.', $.identifier)))), ';'),
+    contents_out_statement: $ => seq('out', '=', $.identifier, ';'),
+    contents_flag_statement: $ => choice(
+      seq('noprint', ';'),
+      seq('directory', ';'),
+      seq('details', ';'),
+      seq('short', ';'),
+    ),
+
+    // ========================================================================
+    // PROC IMPORT statements
+    // ========================================================================
+
+    import_datafile_statement: $ => seq('datafile', '=', $.quoted_string, ';'),
+    import_out_statement: $ => seq('out', '=', $.identifier, ';'),
+    import_dbms_statement: $ => seq('dbms', '=', $.identifier, ';'),
+    import_replace_statement: $ => seq('replace', ';'),
+    import_datarow_statement: $ => seq('datarow', '=', $.number, ';'),
+    import_getnames_statement: $ => seq('getnames', '=', choice('yes', 'no', 'YES', 'NO'), ';'),
+    import_sheet_statement: $ => seq('sheet', '=', $.quoted_string, ';'),
+    import_range_statement: $ => seq('range', '=', $.quoted_string, ';'),
+    import_guessingrows_statement: $ => seq('guessingrows', '=', $.number, ';'),
+
+    // ========================================================================
+    // PROC EXPORT statements
+    // ========================================================================
+
+    export_data_statement: $ => seq('data', '=', $.identifier, ';'),
+    export_outfile_statement: $ => seq('outfile', '=', $.quoted_string, ';'),
+    export_dbms_statement: $ => seq('dbms', '=', $.identifier, ';'),
+    export_replace_statement: $ => seq('replace', ';'),
+    export_label_statement: $ => seq('label', ';'),
+
+    // ========================================================================
+    // PROC COMPARE statements
+    // ========================================================================
+
+    compare_base_statement: $ => seq('base', '=', choice($.identifier, seq($.identifier, '.', $.identifier)), ';'),
+    compare_compare_statement: $ => seq('compare', '=', choice($.identifier, seq($.identifier, '.', $.identifier)), ';'),
+    compare_out_statement: $ => seq('out', '=', $.identifier, ';'),
+    compare_flag_statement: $ => choice(
+      seq('outnoequal', ';'),
+      seq('outbase', ';'),
+      seq('outcomp', ';'),
+      seq('outdif', ';'),
+      seq('outpercent', ';'),
+      seq('noprint', ';'),
+      seq('listall', ';'),
+    ),
+    compare_id_statement: $ => seq('id', repeat1($.identifier), ';'),
+    compare_var_statement: $ => seq('var', repeat1($.identifier), ';'),
+    compare_with_statement: $ => seq('with', repeat1($.identifier), ';'),
+
+    // ========================================================================
+    // PROC DATASETS statements
+    // ========================================================================
+
+    datasets_lib_statement: $ => seq('lib', '=', $.identifier, ';'),
+    datasets_kill_statement: $ => seq('kill', ';'),
+    datasets_nolist_statement: $ => seq('nolist', ';'),
+    datasets_copy_statement: $ => seq('copy', optional(seq('out', '=', $.identifier)), ';', repeat(choice(
+      seq('select', repeat1($.identifier), ';'),
+      seq('exclude', repeat1($.identifier), ';'),
+    ))),
+    datasets_delete_statement: $ => seq('delete', repeat1($.identifier), ';'),
+    datasets_change_statement: $ => seq('change', $.identifier, '=', $.identifier, ';'),
+    datasets_repair_statement: $ => seq('repair', $.identifier, ';'),
+    datasets_save_statement: $ => seq('save', repeat1($.identifier), ';'),
+    datasets_contents_statement: $ => seq('contents', optional(seq('data', '=', choice($.identifier, seq($.identifier, '.', $.identifier)))), ';'),
+    datasets_modify_statement: $ => seq('modify', $.identifier, ';', repeat(choice(
+      seq('label', $.identifier, '=', $.quoted_string, ';'),
+      seq('rename', $.identifier, '=', $.identifier, ';'),
+      seq('format', repeat1(choice($.identifier, seq($.identifier, $.identifier))), ';'),
+      seq('index', repeat1(choice($.identifier, seq($.identifier, '=', $.identifier))), ';'),
+    ))),
+
+    // ========================================================================
+    // PROC OPTIONS statements
+    // ========================================================================
+
+    options_option_statement: $ => seq('option', repeat1(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    options_group_statement: $ => seq('group', '=', $.identifier, ';'),
+
+    // ========================================================================
+    // PROC APPEND statements
+    // ========================================================================
+
+    append_base_statement: $ => seq('base', '=', choice($.identifier, seq($.identifier, '.', $.identifier)), ';'),
+    append_data_statement: $ => seq('data', '=', choice($.identifier, seq($.identifier, '.', $.identifier)), ';'),
+    append_force_statement: $ => seq('force', ';'),
+    append_getsort_statement: $ => seq('getsort', ';'),
+
+    // ========================================================================
+    // PROC UNIVARIATE statements
+    // ========================================================================
+
+    univariate_var_statement: $ => seq('var', repeat1($.identifier), ';'),
+    univariate_class_statement: $ => seq('class', repeat1($.identifier), ';'),
+    univariate_freq_statement: $ => seq('freq', $.identifier, ';'),
+    univariate_weight_statement: $ => seq('weight', $.identifier, ';'),
+    univariate_id_statement: $ => seq('id', repeat1($.identifier), ';'),
+    univariate_histogram_statement: $ => seq('histogram', repeat1($.identifier), ';'),
+    univariate_probplot_statement: $ => seq('probplot', repeat1($.identifier), ';'),
+    univariate_qqplot_statement: $ => seq('qqplot', repeat1($.identifier), ';'),
+    univariate_output_statement: $ => seq('output', optional(seq('out', '=', $.identifier)), repeat(choice($.identifier, seq($.identifier, '=', $.identifier))), ';'),
+    univariate_inset_statement: $ => seq('inset', repeat1(choice($.identifier, $.quoted_string)), ';'),
+
+    // ========================================================================
+    // PROC REG statements
+    // ========================================================================
+
+    reg_model_statement: $ => seq('model', $.identifier, '=', repeat1($.identifier), repeat(choice(
+      seq('/', repeat1($.identifier)),
+      ';'
+    )), ';'),
+    reg_var_statement: $ => seq('var', repeat1($.identifier), ';'),
+    reg_weight_statement: $ => seq('weight', $.identifier, ';'),
+    reg_id_statement: $ => seq('id', $.identifier, ';'),
+    reg_plot_statement: $ => seq('plot', repeat1(choice($.expression, $.quoted_string)), ';'),
+    reg_output_statement: $ => seq('output', optional(seq('out', '=', $.identifier)), repeat(choice($.identifier, seq($.identifier, '=', $.identifier))), ';'),
+    reg_add_statement: $ => seq('add', repeat1($.identifier), ';'),
+    reg_delete_statement: $ => seq('delete', repeat1($.identifier), ';'),
+    reg_restrict_statement: $ => seq('restrict', $.expression, ';'),
+    reg_test_statement: $ => seq('test', $.expression, ';'),
+
+    // ========================================================================
+    // PROC GPLOT statements
+    // ========================================================================
+
+    gplot_plot_statement: $ => seq('plot', repeat1(seq($.expression, '*', $.expression, optional(seq('=', $.identifier)))), ';'),
+    gplot_plot2_statement: $ => seq('plot2', repeat1(seq($.expression, '*', $.expression, optional(seq('=', $.identifier)))), ';'),
+    gplot_symbol_statement: $ => seq('symbol', repeat1(choice($.identifier, seq($.identifier, '=', $.expression))), ';'),
+    gplot_axis_statement: $ => seq('axis', repeat1(choice($.identifier, seq($.identifier, '=', $.expression))), ';'),
+    gplot_legend_statement: $ => seq('legend', repeat1(choice($.identifier, seq($.identifier, '=', $.expression))), ';'),
+    gplot_note_statement: $ => seq('note', $.quoted_string, ';'),
+    gplot_title_statement: $ => seq('title', $.expression, ';'),
+    gplot_footnote_statement: $ => seq('footnote', $.expression, ';'),
+
+    // ========================================================================
+    // PROC SGPLOT statements
+    // ========================================================================
+
+    sgplot_scatter_statement: $ => seq('scatter', 'x', '=', $.identifier, 'y', '=', $.identifier, repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_series_statement: $ => seq('series', 'x', '=', $.identifier, 'y', '=', $.identifier, repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_vbar_statement: $ => seq('vbar', $.identifier, repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_hbar_statement: $ => seq('hbar', $.identifier, repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_histogram_statement: $ => seq('histogram', $.identifier, repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_density_statement: $ => seq('density', $.identifier, repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_boxplot_statement: $ => seq('boxplot', 'y', '=', $.identifier, repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_reg_statement: $ => seq('reg', 'x', '=', $.identifier, 'y', '=', $.identifier, repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_refline_statement: $ => seq('refline', repeat1($.expression), repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_xaxis_statement: $ => seq('xaxis', repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_yaxis_statement: $ => seq('yaxis', repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_keylegend_statement: $ => seq('keylegend', optional($.identifier), repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_inset_statement: $ => seq('inset', repeat1(choice($.identifier, $.quoted_string)), repeat(choice(seq($.identifier, '=', $.expression), $.identifier)), ';'),
+    sgplot_title_statement: $ => seq('title', $.expression, ';'),
+    sgplot_footnote_statement: $ => seq('footnote', $.expression, ';'),
 
     // ========================================================================
     // Expression supertype with operator precedence (PARSE-01, T-01-04)
@@ -782,6 +1385,16 @@ module.exports = grammar({
     _macro_bquote_keyword: $ => /%[bB][qQ][uU][oO][tT][eE]/,
     _macro_nrbquote_keyword: $ => /%[nN][rR][bB][qQ][uU][oO][tT][eE]/,
     _macro_unquote_keyword: $ => /%[uU][nN][qQ][uU][oO][tT][eE]/,
+
+    // --- PROC SQL keywords ---
+    _select_keyword: $ => /[sS][eE][lL][eE][cC][tT]/,
+    _from_keyword: $ => /[fF][rR][oO][mM]/,
+    _join_keyword: $ => /[jJ][oO][iI][nN]/,
+    _on_keyword: $ => /[oO][nN]/,
+    _as_keyword: $ => /[aA][sS]/,
+    _having_keyword: $ => /[hH][aA][vV][iI][nN][gG]/,
+    _table_keyword: $ => /[tT][aA][bB][lL][eE]/,
+    _var_keyword: $ => /[vV][aA][rR]/,
 
     // --- Operators and punctuation ---
     _semicolon: $ => ';',

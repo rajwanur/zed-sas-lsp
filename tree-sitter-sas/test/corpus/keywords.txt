@@ -38,9 +38,8 @@ proc print; run;
     name: (proc_name
       (identifier))
     body: (proc_body
-      (proc_generic_body
-        (bare_statement
-          (identifier))))))
+      (bare_statement
+        (identifier)))))
 
 ================================================================================
 Keywords are case insensitive - PROC
@@ -52,9 +51,8 @@ PROC PRINT; RUN;
     name: (proc_name
       (identifier))
     body: (proc_body
-      (proc_generic_body
-        (bare_statement
-          (identifier))))))
+      (bare_statement
+        (identifier)))))
 
 ================================================================================
 Keywords are case insensitive - set
