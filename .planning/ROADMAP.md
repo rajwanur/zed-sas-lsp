@@ -13,7 +13,7 @@ Build a Zed IDE extension providing first-class SAS language support by construc
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Grammar Foundation** - Build tree-sitter-sas grammar for base SAS (DATA/PROC steps, macro language, statements, comments, strings)
-- [ ] **Phase 2: Editor Integration** - Rust extension wrapper and all Tree-sitter query files for syntax highlighting, brackets, folding, outline, indentation, injections, and text objects
+- [x] **Phase 2: Editor Integration** - Rust extension wrapper and all Tree-sitter query files for syntax highlighting, brackets, folding, outline, indentation, injections, and text objects
 - [ ] **Phase 3: LSP Core & Diagnostics** - Node.js/TypeScript LSP server scaffolding with syntax error diagnostics, semantic linter, and code actions
 - [ ] **Phase 4: Navigation Intelligence** - Workspace symbol index, go-to-definition, find references, and rename refactoring
 - [ ] **Phase 5: Completion & Assistance** - Auto-completion for keywords/PROCs/functions, macro variable suggestions, signature help, and dataset name completion
@@ -55,8 +55,8 @@ Plans:
 
 Plans:
 - [x] 02-01-PLAN.md -- Extension skeleton (extension.toml, Cargo.toml, src/lib.rs, config.toml), comment toggle, bracket config
-- [ ] 02-02-PLAN.md -- Query files: highlights.scm, brackets.scm, outline.scm
-- [ ] 02-03-PLAN.md -- Query files: indents.scm, injections.scm, textobjects.scm
+- [x] 02-02-PLAN.md -- Query files: highlights.scm, brackets.scm, outline.scm
+- [x] 02-03-PLAN.md -- Query files: indents.scm, injections.scm, textobjects.scm
 
 ### Phase 3: LSP Core & Diagnostics
 **Goal**: Users see real-time diagnostics (syntax errors and semantic warnings) and can apply quick fixes for common mistakes
@@ -106,7 +106,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
-| 2. Editor Integration | 1/3 | In Progress | - |
+| 2. Editor Integration | 3/3 | Complete | 2026-04-25 |
 | 3. LSP Core & Diagnostics | 0/? | Not started | - |
 | 4. Navigation Intelligence | 0/? | Not started | - |
 | 5. Completion & Assistance | 0/? | Not started | - |

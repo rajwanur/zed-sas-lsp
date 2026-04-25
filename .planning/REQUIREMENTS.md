@@ -15,11 +15,14 @@
 **: User can fold DATA/PROC steps, macro definitions, and DO blocks via AST-based folding ranges
 - [x] **PARSE-04
 **: User can toggle block comments (`/* */`) and line comments (`* ;`) via editor commands
-- [ ] **PARSE-05**: User gets auto-indentation for DO/END and DATA/PROC blocks via indents.scm
+- [x] **PARSE-05
+**: User gets auto-indentation for DO/END and DATA/PROC blocks via indents.scm
 - [x] **PARSE-06
 **: User sees document outline listing DATA/PROC steps and macro definitions via outline.scm
-- [ ] **PARSE-07**: User sees distinct SQL syntax highlighting inside PROC SQL blocks via injections.scm
-- [ ] **PARSE-08**: Vim-mode users can navigate SAS constructs with text object motions via textobjects.scm
+- [x] **PARSE-07
+**: User sees distinct SQL syntax highlighting inside PROC SQL blocks via injections.scm
+- [x] **PARSE-08
+**: Vim-mode users can navigate SAS constructs with text object motions via textobjects.scm
 
 ### Diagnostics
 
