@@ -9,8 +9,10 @@
 
 - [ ] **PARSE-01**: User sees syntax highlighting for SAS keywords, strings, comments, DATA/PROC steps, and macro calls via Tree-sitter highlights.scm
 - [ ] **PARSE-02**: User gets bracket matching and rainbow brackets for parentheses, brackets, and quoted strings via brackets.scm
-- [ ] **PARSE-03**: User can fold DATA/PROC steps, macro definitions, and DO blocks via AST-based folding ranges
-- [ ] **PARSE-04**: User can toggle block comments (`/* */`) and line comments (`* ;`) via editor commands
+- [x] **PARSE-03
+**: User can fold DATA/PROC steps, macro definitions, and DO blocks via AST-based folding ranges
+- [x] **PARSE-04
+**: User can toggle block comments (`/* */`) and line comments (`* ;`) via editor commands
 - [ ] **PARSE-05**: User gets auto-indentation for DO/END and DATA/PROC blocks via indents.scm
 - [ ] **PARSE-06**: User sees document outline listing DATA/PROC steps and macro definitions via outline.scm
 - [ ] **PARSE-07**: User sees distinct SQL syntax highlighting inside PROC SQL blocks via injections.scm
