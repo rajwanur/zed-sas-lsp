@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: executing
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-04-26T01:09:32Z"
-last_activity: 2026-04-26 -- Completed Plan 03-01 (LSP scaffold and diagnostics)
+stopped_at: Completed 03-02-PLAN.md
+last_updated: "2026-04-25T19:22:54.687Z"
+last_activity: 2026-04-25
 progress:
   total_phases: 6
   completed_phases: 2
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-04-24)
 ## Current Position
 
 Phase: 03-lsp-core-diagnostics -- EXECUTING
-Plan: 2 of 4
-Status: Completed Plan 03-01, advancing to Plan 03-02
-Last activity: 2026-04-26 -- Completed 03-01-PLAN.md
+Plan: 3 of 4
+Status: Ready to execute
+Last activity: 2026-04-25
 
-Progress: [█████████-] 82%
+Progress: [████████░░] 82%
 
 ## Performance Metrics
 
@@ -58,6 +58,7 @@ Progress: [█████████-] 82%
 | Phase 02-editor-integration P01 | 3min | 1 tasks | 5 files |
 | Phase 02-editor-integration P02 | 4min | 1 tasks | 3 files |
 | Phase 02 P03 | 1min | 1 tasks | 3 files |
+| Phase 03-lsp-core-diagnostics P02 | 6min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -88,6 +89,8 @@ Recent decisions affecting current work:
 - [03-01]: Grammar WASM stored in lsp-server/grammars/ for self-contained deployment
 - [03-01]: publishDiagnostics is a client capability in LSP 3.17, not server -- removed from ServerCapabilities
 - [03-01]: web-tree-sitter exports Node class (not SyntaxNode); all type imports adjusted
+- Unmatched DO/END detection: DO detected via ERROR node inspection, END detected via bare_statement(identifier) pattern
+- ScopeTracker: case-insensitive lookup with macro-local scope inheritance from parent scope
 
 ### Pending Todos
 
@@ -108,8 +111,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: Completed 03-01-PLAN.md
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-04-25T19:22:54.673Z
+Stopped at: Completed 03-02-PLAN.md
 Resume file: None
 
 **Planned Phase:** 3 (LSP Core & Diagnostics) -- 4 plans -- 2026-04-25T18:47:43.006Z

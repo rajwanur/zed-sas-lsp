@@ -27,7 +27,8 @@
 ### Diagnostics
 
 - [x] **DIAG-01**: User sees red squiggly underlines for syntax errors (missing semicolons, unclosed constructs) from Tree-sitter error nodes
-- [ ] **DIAG-02**: User sees semantic warnings for undeclared variables, macro parameter issues, and missing %MEND labels via rule-based linter
+- [x] **DIAG-02
+**: User sees semantic warnings for undeclared variables, macro parameter issues, and missing %MEND labels via rule-based linter
 - [ ] **DIAG-03**: User can apply quick fixes for common syntax errors via LSP Code Actions
 
 ### Navigation
