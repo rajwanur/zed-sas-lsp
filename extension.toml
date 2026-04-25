@@ -1,0 +1,10 @@
+id = "zed-sas"
+name = "SAS Language Support"
+description = "Syntax highlighting, code navigation, and intelligence for SAS programs"
+version = "0.1.0"
+schema_version = 1
+authors = ["Rajwanur Rahman"]
+
+[grammars.sas]
+repository = "https://github.com/rajwanur/tree-sitter-sas"
+commit = "83a5d1e74d7241487f5f97a7dcbe7e59510164b9"
