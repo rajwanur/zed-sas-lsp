@@ -12,11 +12,11 @@ SAS programmers can open an existing project in Zed and immediately navigate, un
 
 ### Validated
 
-(None yet — ship to validate)
+- [x] Incremental SAS parsing via custom Tree-sitter grammar with error recovery — Validated in Phase 1: 135 tests pass, 436 node types, all base SAS + macro + 20 PROCs parsed
 
 ### Active
 
-- [ ] Incremental SAS parsing via custom Tree-sitter grammar with error recovery
+- [ ] Syntax highlighting for SAS keywords, strings, comments, DATA steps, PROC steps, and macro calls
 - [ ] Syntax highlighting for SAS keywords, strings, comments, DATA steps, PROC steps, and macro calls
 - [ ] Code folding and bracket matching based on AST
 - [ ] Context-aware auto-completion for SAS keywords, built-in functions, and common PROC arguments
@@ -85,4 +85,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-24 after initialization*
+*Last updated: 2026-04-25 after Phase 1 completion*
