@@ -3,6 +3,7 @@ import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Connection } from "vscode-languageserver/node.js";
 import type { Language, Parser } from "web-tree-sitter";
 import { collectErrors } from "./diagnostics.js";
+import { lintSemantic } from "./semantic-linter.js";
 import { createDebounceTimer } from "./utils/debounce.js";
 
 let parser: Parser | null = null;
@@ -44,8 +45,10 @@ export function setupDocuments(
       if (!parser) return;
       const tree = parser.parse(doc.getText());
 
-      // Per D-15: Push diagnostics
-      const diagnostics = collectErrors(tree!.rootNode);
+      // Per D-15: Push diagnostics (syntax errors + semantic warnings)
+      const syntaxDiags = collectErrors(tree!.rootNode);
+      const semanticDiags = lintSemantic(tree!.rootNode);
+      const diagnostics = [...syntaxDiags, ...semanticDiags];
       connection.sendDiagnostics({
         uri,
         version,
