@@ -384,30 +384,6 @@
           },
           {
             "type": "SYMBOL",
-            "name": "sql_from_clause"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "sql_where_clause"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "sql_group_by_clause"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "sql_having_clause"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "sql_order_by_clause"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "sql_join_clause"
-          },
-          {
-            "type": "SYMBOL",
             "name": "sql_create_table"
           },
           {
@@ -3754,6 +3730,19 @@
       "type": "SEQ",
       "members": [
         {
+          "type": "SYMBOL",
+          "name": "_sql_select_query"
+        },
+        {
+          "type": "STRING",
+          "value": ";"
+        }
+      ]
+    },
+    "_sql_select_query": {
+      "type": "SEQ",
+      "members": [
+        {
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
@@ -3767,8 +3756,71 @@
           "name": "sql_select_list"
         },
         {
-          "type": "STRING",
-          "value": ";"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "sql_from_clause"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "sql_where_clause"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SYMBOL",
+            "name": "sql_join_clause"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "sql_group_by_clause"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "sql_having_clause"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "sql_order_by_clause"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
     },
@@ -3837,22 +3889,6 @@
         {
           "type": "SYMBOL",
           "name": "sql_table_ref"
-        },
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SYMBOL",
-              "name": "sql_join_clause"
-            },
-            {
-              "type": "BLANK"
-            }
-          ]
-        },
-        {
-          "type": "STRING",
-          "value": ";"
         }
       ]
     },
@@ -3871,10 +3907,6 @@
         {
           "type": "SYMBOL",
           "name": "sql_expression"
-        },
-        {
-          "type": "STRING",
-          "value": ";"
         }
       ]
     },
@@ -3917,10 +3949,6 @@
               }
             ]
           }
-        },
-        {
-          "type": "STRING",
-          "value": ";"
         }
       ]
     },
@@ -3939,10 +3967,6 @@
         {
           "type": "SYMBOL",
           "name": "sql_expression"
-        },
-        {
-          "type": "STRING",
-          "value": ";"
         }
       ]
     },
@@ -4002,86 +4026,21 @@
               }
             ]
           }
-        },
-        {
-          "type": "STRING",
-          "value": ";"
         }
       ]
     },
     "sql_join_clause": {
-      "type": "CHOICE",
+      "type": "SEQ",
       "members": [
         {
-          "type": "SEQ",
+          "type": "CHOICE",
           "members": [
             {
-              "type": "CHOICE",
+              "type": "SEQ",
               "members": [
                 {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "inner"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "join"
-                    }
-                  ]
-                },
-                {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "left"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "join"
-                    }
-                  ]
-                },
-                {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "right"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "join"
-                    }
-                  ]
-                },
-                {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "full"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "join"
-                    }
-                  ]
-                },
-                {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": "cross"
-                    },
-                    {
-                      "type": "STRING",
-                      "value": "join"
-                    }
-                  ]
+                  "type": "STRING",
+                  "value": "inner"
                 },
                 {
                   "type": "STRING",
@@ -4090,40 +4049,57 @@
               ]
             },
             {
-              "type": "SYMBOL",
-              "name": "sql_table_ref"
-            },
-            {
-              "type": "CHOICE",
+              "type": "SEQ",
               "members": [
                 {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "ALIAS",
-                      "content": {
-                        "type": "SYMBOL",
-                        "name": "_on_keyword"
-                      },
-                      "named": false,
-                      "value": "on"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "expression"
-                    }
-                  ]
+                  "type": "STRING",
+                  "value": "left"
                 },
                 {
-                  "type": "BLANK"
+                  "type": "STRING",
+                  "value": "join"
                 }
               ]
-            }
-          ]
-        },
-        {
-          "type": "SEQ",
-          "members": [
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "right"
+                },
+                {
+                  "type": "STRING",
+                  "value": "join"
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "full"
+                },
+                {
+                  "type": "STRING",
+                  "value": "join"
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "cross"
+                },
+                {
+                  "type": "STRING",
+                  "value": "join"
+                }
+              ]
+            },
             {
               "type": "ALIAS",
               "content": {
@@ -4132,36 +4108,36 @@
               },
               "named": false,
               "value": "join"
-            },
+            }
+          ]
+        },
+        {
+          "type": "SYMBOL",
+          "name": "sql_table_ref"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
             {
-              "type": "SYMBOL",
-              "name": "sql_table_ref"
-            },
-            {
-              "type": "CHOICE",
+              "type": "SEQ",
               "members": [
                 {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "ALIAS",
-                      "content": {
-                        "type": "SYMBOL",
-                        "name": "_on_keyword"
-                      },
-                      "named": false,
-                      "value": "on"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "expression"
-                    }
-                  ]
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_on_keyword"
+                  },
+                  "named": false,
+                  "value": "on"
                 },
                 {
-                  "type": "BLANK"
+                  "type": "SYMBOL",
+                  "name": "expression"
                 }
               ]
+            },
+            {
+              "type": "BLANK"
             }
           ]
         }
@@ -4235,7 +4211,7 @@
             },
             {
               "type": "SYMBOL",
-              "name": "sql_select_statement"
+              "name": "_sql_select_query"
             },
             {
               "type": "STRING",
@@ -4329,7 +4305,7 @@
                 },
                 {
                   "type": "SYMBOL",
-                  "name": "sql_select_statement"
+                  "name": "_sql_select_query"
                 }
               ]
             },
@@ -4437,7 +4413,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "sql_select_statement"
+          "name": "_sql_select_query"
         },
         {
           "type": "STRING",
@@ -4568,8 +4544,17 @@
               ]
             },
             {
-              "type": "SYMBOL",
-              "name": "sql_select_statement"
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_sql_select_query"
+                },
+                {
+                  "type": "STRING",
+                  "value": ";"
+                }
+              ]
             }
           ]
         },
@@ -4634,7 +4619,11 @@
         },
         {
           "type": "SYMBOL",
-          "name": "sql_select_statement"
+          "name": "_sql_select_query"
+        },
+        {
+          "type": "STRING",
+          "value": ";"
         }
       ]
     },
@@ -4644,6 +4633,10 @@
         {
           "type": "SYMBOL",
           "name": "expression"
+        },
+        {
+          "type": "STRING",
+          "value": "*"
         },
         {
           "type": "SEQ",
@@ -9963,10 +9956,6 @@
     ],
     [
       "sql_expression"
-    ],
-    [
-      "sql_expression",
-      "where_statement"
     ],
     [
       "expression"

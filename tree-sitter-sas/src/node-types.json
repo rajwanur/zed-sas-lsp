@@ -2758,27 +2758,7 @@
           "named": true
         },
         {
-          "type": "sql_from_clause",
-          "named": true
-        },
-        {
-          "type": "sql_group_by_clause",
-          "named": true
-        },
-        {
-          "type": "sql_having_clause",
-          "named": true
-        },
-        {
           "type": "sql_insert_into",
-          "named": true
-        },
-        {
-          "type": "sql_join_clause",
-          "named": true
-        },
-        {
-          "type": "sql_order_by_clause",
           "named": true
         },
         {
@@ -2791,10 +2771,6 @@
         },
         {
           "type": "sql_validate",
-          "named": true
-        },
-        {
-          "type": "sql_where_clause",
           "named": true
         },
         {
@@ -3582,7 +3558,31 @@
           "named": true
         },
         {
-          "type": "sql_select_statement",
+          "type": "sql_from_clause",
+          "named": true
+        },
+        {
+          "type": "sql_group_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_having_clause",
+          "named": true
+        },
+        {
+          "type": "sql_join_clause",
+          "named": true
+        },
+        {
+          "type": "sql_order_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_select_list",
+          "named": true
+        },
+        {
+          "type": "sql_where_clause",
           "named": true
         }
       ]
@@ -3601,7 +3601,31 @@
           "named": true
         },
         {
-          "type": "sql_select_statement",
+          "type": "sql_from_clause",
+          "named": true
+        },
+        {
+          "type": "sql_group_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_having_clause",
+          "named": true
+        },
+        {
+          "type": "sql_join_clause",
+          "named": true
+        },
+        {
+          "type": "sql_order_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_select_list",
+          "named": true
+        },
+        {
+          "type": "sql_where_clause",
           "named": true
         }
       ]
@@ -3643,7 +3667,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "expression",
@@ -3657,13 +3681,9 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": true,
       "types": [
-        {
-          "type": "sql_join_clause",
-          "named": true
-        },
         {
           "type": "sql_table_ref",
           "named": true
@@ -3714,7 +3734,31 @@
           "named": true
         },
         {
-          "type": "sql_select_statement",
+          "type": "sql_from_clause",
+          "named": true
+        },
+        {
+          "type": "sql_group_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_having_clause",
+          "named": true
+        },
+        {
+          "type": "sql_join_clause",
+          "named": true
+        },
+        {
+          "type": "sql_order_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_select_list",
+          "named": true
+        },
+        {
+          "type": "sql_where_clause",
           "named": true
         }
       ]
@@ -3797,11 +3841,35 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
+          "type": "sql_from_clause",
+          "named": true
+        },
+        {
+          "type": "sql_group_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_having_clause",
+          "named": true
+        },
+        {
+          "type": "sql_join_clause",
+          "named": true
+        },
+        {
+          "type": "sql_order_by_clause",
+          "named": true
+        },
+        {
           "type": "sql_select_list",
+          "named": true
+        },
+        {
+          "type": "sql_where_clause",
           "named": true
         }
       ]
@@ -3820,7 +3888,31 @@
           "named": true
         },
         {
-          "type": "sql_select_statement",
+          "type": "sql_from_clause",
+          "named": true
+        },
+        {
+          "type": "sql_group_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_having_clause",
+          "named": true
+        },
+        {
+          "type": "sql_join_clause",
+          "named": true
+        },
+        {
+          "type": "sql_order_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_select_list",
+          "named": true
+        },
+        {
+          "type": "sql_where_clause",
           "named": true
         }
       ]
@@ -3831,11 +3923,35 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
-          "type": "sql_select_statement",
+          "type": "sql_from_clause",
+          "named": true
+        },
+        {
+          "type": "sql_group_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_having_clause",
+          "named": true
+        },
+        {
+          "type": "sql_join_clause",
+          "named": true
+        },
+        {
+          "type": "sql_order_by_clause",
+          "named": true
+        },
+        {
+          "type": "sql_select_list",
+          "named": true
+        },
+        {
+          "type": "sql_where_clause",
           "named": true
         }
       ]

@@ -77,8 +77,6 @@ module.exports = grammar({
     [$.sgplot_keylegend_statement],
     // sql_expression: optional 'as identifier' suffix creates boundary ambiguity
     [$.sql_expression],
-    // sql_expression vs where_statement: both start with 'where' + expression
-    [$.sql_expression, $.where_statement],
     // expression supertype: repeat1($.expression) creates boundary ambiguity in many contexts
     [$.expression],
     // Multiple *_class_statement rules all match 'class' + identifiers
@@ -241,13 +239,8 @@ module.exports = grammar({
     // individual statement rules, giving downstream consumers distinct node types to target.
     proc_body: $ => repeat1(choice(
       // PROC SQL statements (PARSE-07 -- enables SQL injection via unique node types)
+      // sql_select_statement includes FROM/WHERE/JOIN/GROUP BY/HAVING/ORDER BY as sub-clauses
       $.sql_select_statement,
-      $.sql_from_clause,
-      $.sql_where_clause,
-      $.sql_group_by_clause,
-      $.sql_having_clause,
-      $.sql_order_by_clause,
-      $.sql_join_clause,
       $.sql_create_table,
       $.sql_create_view,
       $.sql_drop_statement,
@@ -787,10 +780,22 @@ module.exports = grammar({
     // These are unique named node types consumed by proc_body's choice().
     // ========================================================================
 
+    // SELECT statement: complete query with optional FROM/WHERE/JOIN/GROUP BY/HAVING/ORDER BY.
+    // In PROC SQL, SELECT ... FROM ... WHERE ... is ONE statement ending with a single ';'.
     sql_select_statement: $ => seq(
+      $._sql_select_query,
+      ';'
+    ),
+
+    _sql_select_query: $ => seq(
       alias($._select_keyword, 'select'),
       $.sql_select_list,
-      ';'
+      optional($.sql_from_clause),
+      optional($.sql_where_clause),
+      repeat($.sql_join_clause),
+      optional($.sql_group_by_clause),
+      optional($.sql_having_clause),
+      optional($.sql_order_by_clause),
     ),
 
     sql_select_list: $ => repeat1(seq(
@@ -802,54 +807,41 @@ module.exports = grammar({
     sql_from_clause: $ => seq(
       alias($._from_keyword, 'from'),
       $.sql_table_ref,
-      optional($.sql_join_clause),
-      ';'
     ),
 
     sql_where_clause: $ => seq(
       alias($._where_keyword, 'where'),
       $.sql_expression,
-      ';'
     ),
 
     sql_group_by_clause: $ => seq(
       'group',
       alias($._by_keyword, 'by'),
       repeat1(seq($.expression, optional(','))),
-      ';'
     ),
 
     sql_having_clause: $ => seq(
       alias($._having_keyword, 'having'),
       $.sql_expression,
-      ';'
     ),
 
     sql_order_by_clause: $ => seq(
       'order',
       alias($._by_keyword, 'by'),
       repeat1(seq($.expression, optional(choice('asc', 'desc', 'ASC', 'DESC')))),
-      ';'
     ),
 
-    sql_join_clause: $ => choice(
-      seq(
-        choice(
-          seq('inner', 'join'),
-          seq('left', 'join'),
-          seq('right', 'join'),
-          seq('full', 'join'),
-          seq('cross', 'join'),
-          'join'
-        ),
-        $.sql_table_ref,
-        optional(seq(alias($._on_keyword, 'on'), $.expression))
-      ),
-      seq(
+    sql_join_clause: $ => seq(
+      choice(
+        seq('inner', 'join'),
+        seq('left', 'join'),
+        seq('right', 'join'),
+        seq('full', 'join'),
+        seq('cross', 'join'),
         alias($._join_keyword, 'join'),
-        $.sql_table_ref,
-        optional(seq(alias($._on_keyword, 'on'), $.expression))
       ),
+      $.sql_table_ref,
+      optional(seq(alias($._on_keyword, 'on'), $.expression))
     ),
 
     sql_table_ref: $ => choice(
@@ -860,7 +852,7 @@ module.exports = grammar({
       ),
       seq(
         '(',
-        $.sql_select_statement,
+        $._sql_select_query,
         ')',
         optional(seq(alias($._as_keyword, 'as'), $.identifier))
       ),
@@ -872,7 +864,7 @@ module.exports = grammar({
       $.identifier,
       optional(seq('.', $.identifier)),
       choice(
-        seq(alias($._as_keyword, 'as'), $.sql_select_statement),
+        seq(alias($._as_keyword, 'as'), $._sql_select_query),
         seq('(', repeat(seq($.identifier, optional($.identifier), optional(','))), ')')
       ),
       ';'
@@ -884,7 +876,7 @@ module.exports = grammar({
       $.identifier,
       optional(seq('.', $.identifier)),
       alias($._as_keyword, 'as'),
-      $.sql_select_statement,
+      $._sql_select_query,
       ';'
     ),
 
@@ -902,7 +894,7 @@ module.exports = grammar({
       optional(seq('.', $.identifier)),
       choice(
         seq('values', repeat1(seq('(', repeat(seq($.expression, optional(','))), ')'))),
-        $.sql_select_statement
+        seq($._sql_select_query, ';')
       ),
       ';'
     ),
@@ -921,11 +913,13 @@ module.exports = grammar({
 
     sql_validate: $ => seq(
       'validate',
-      $.sql_select_statement
+      $._sql_select_query,
+      ';'
     ),
 
     sql_expression: $ => choice(
       $.expression,
+      '*',  // SELECT * wildcard
       seq($.expression, optional(seq(alias($._as_keyword, 'as'), $.identifier))),
     ),
 
