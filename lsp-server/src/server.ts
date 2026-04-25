@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { setEncoding } from "./utils/position.js";
 import { setupDocuments, setParser } from "./documents.js";
+import { handleCodeAction } from "./code-actions.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GRAMMAR_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -36,6 +37,7 @@ connection.onInitialize(async (params: InitializeParams) => {
   const result: InitializeResult = {
     capabilities: {
       textDocumentSync: TextDocumentSyncKind.Incremental,
+      codeActionProvider: true,
     },
   };
   return result;
@@ -44,5 +46,8 @@ connection.onInitialize(async (params: InitializeParams) => {
 // Wire up documents with debounced diagnostic pipeline
 const documents = setupDocuments(connection);
 documents.listen(connection);
+
+// Per D-13/D-14: Register code action handler for DIAG-03 quick fixes
+connection.onCodeAction((params) => handleCodeAction(params));
 
 connection.listen();
