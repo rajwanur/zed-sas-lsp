@@ -684,20 +684,17 @@ await build({
 
 ## Open Questions
 
-1. **Grammar loading mechanism for LSP server**
-   - What we know: tree-sitter npm 0.25.0 exists; tree-sitter-sas/bindings/node/ is empty; tree-sitter-cli 0.26.8 generated the parser
-   - What's unclear: Whether 0.25.0 native bindings can load a grammar compiled by 0.26.8 CLI; whether node-gyp compilation of tree-sitter-sas will work on Windows; whether web-tree-sitter 0.26.8 is a viable alternative
-   - Recommendation: Test grammar loading early (Wave 0 task). If native bindings fail, fall back to web-tree-sitter 0.26.8 which loads WASM and avoids native compilation entirely.
+1. **Grammar loading mechanism for LSP server -- RESOLVED**
+   - Original question: Whether 0.25.0 native bindings can load a grammar compiled by 0.26.8 CLI; whether node-gyp compilation of tree-sitter-sas will work on Windows; whether web-tree-sitter 0.26.8 is a viable alternative
+   - Resolution: Plan 03-01 Task 1 includes explicit grammar loading validation with native-first strategy and web-tree-sitter fallback. The task runs `npx tree-sitter-cli generate` to compile the grammar, then tests loading. If native bindings fail (ABI mismatch or Windows node-gyp issues), the task falls back to web-tree-sitter 0.26.8 (WASM) which avoids native compilation entirely. The test file `grammar-loading.test.ts` validates both paths. Package.json is updated after validation to reflect whichever binding works.
 
-2. **Diagnostic code granularity**
-   - What we know: CONTEXT.md specifies diagnostic codes should follow a naming convention; specific codes for missing semicolon, undeclared variable, etc.
-   - What's unclear: How many distinct MISSING node types the grammar produces and whether we can reliably map them to specific codes (missing semicolon vs missing RUN vs missing END)
-   - Recommendation: Start with generic codes and refine based on grammar testing. The MISSING node's `type` field may indicate what was expected.
+2. **Diagnostic code granularity -- RESOLVED**
+   - Original question: How many distinct MISSING node types the grammar produces and whether we can reliably map them to specific codes
+   - Resolution: Plan 03-01 Task 2 implements `deriveDiagnosticCode()` and `deriveErrorMessage()` in diagnostics.ts, using the MISSING node's `type` field to map to specific codes. The implementation handles known types (`";"` -> MISSING_SEMICOLON, `"end"` -> MISSING_END, `"run"` -> MISSING_RUN, `"quit"` -> MISSING_QUIT) with UNCLOSED_CONSTRUCT as the generic fallback for unrecognized MISSING nodes. This matches the diagnostic code convention established in NODE_TYPES.ts. The test file `diagnostics.test.ts` validates the mapping with concrete cases.
 
-3. **%MEND label matching across nested macros**
-   - What we know: macro_definition can be nested; grammar has macro_definition inside macro_statement
-   - What's unclear: Whether the linter should validate %MEND labels only for top-level macros or also nested ones
-   - Recommendation: Validate at all nesting levels; the grammar structure makes this feasible via recursive traversal.
+3. **%MEND label matching across nested macros -- RESOLVED**
+   - Original question: Whether the linter should validate %MEND labels only for top-level macros or also nested ones
+   - Resolution: Plan 03-02 Task 2 implements %MEND label validation via `findNodesByType(rootNode, NODE_TYPES.macro_definition)`, which finds ALL macro_definition nodes at every nesting level. The linter processes each one independently, checking that the closing identifier matches the opening identifier. This naturally handles nested macros because `findNodesByType` walks the entire tree. Each macro's scope is computed independently with a fresh ScopeTracker that inherits from the parent scope.
 
 ## Environment Availability
 
