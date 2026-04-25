@@ -14,19 +14,19 @@ SAS programmers can open an existing project in Zed and immediately navigate, un
 
 - [x] Incremental SAS parsing via custom Tree-sitter grammar with error recovery — Validated in Phase 1: 135 tests pass, 436 node types, all base SAS + macro + 20 PROCs parsed
 - [x] Syntax highlighting, bracket matching, code folding, document outline, auto-indentation, SQL highlighting, vim text objects — Validated in Phase 2: 6 query files, extension skeleton, all 8 PARSE requirements met
+- [x] Tree-sitter parse errors translated to LSP diagnostics — Validated in Phase 3: collectErrors() with ERROR/MISSING node walking, cascading suppression, 45 tests pass
+- [x] Rule-based linter for semantic warnings (undeclared variables, macro issues, styling) — Validated in Phase 3: 4 rules (undeclared vars, %MEND labels, unused params, unmatched DO/END), Warning severity
+- [x] Code Actions (quick fixes) for common syntax errors — Validated in Phase 3: 7 quick fix mappings (semicolon, constructs, %MEND label), codeActionProvider wired
 
 ### Active
 
 - [ ] Context-aware auto-completion for SAS keywords, built-in functions, and common PROC arguments
 - [ ] Macro variable suggestions (triggered by `&`) and library/dataset name suggestions
 - [ ] Signature help for built-in functions and procedures
-- [ ] Tree-sitter parse errors translated to LSP diagnostics
-- [ ] Rule-based linter for semantic warnings (undeclared variables, macro issues, styling)
 - [ ] Workspace-wide symbol index for user-defined macros, dataset names, and labels
 - [ ] Go to Definition and Find References for indexed symbols
 - [ ] Rename Symbol across workspace
 - [ ] Basic document formatting (statement alignment, DO/END block indentation)
-- [ ] Code Actions (quick fixes) for common syntax errors
 
 ### Out of Scope
 
