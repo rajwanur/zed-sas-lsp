@@ -12,7 +12,7 @@ Build a Zed IDE extension providing first-class SAS language support by construc
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Grammar Foundation** - Build tree-sitter-sas grammar for base SAS (DATA/PROC steps, macro language, statements, comments, strings)
+- [x] **Phase 1: Grammar Foundation** - Build tree-sitter-sas grammar for base SAS (DATA/PROC steps, macro language, statements, comments, strings)
 - [ ] **Phase 2: Editor Integration** - Rust extension wrapper and all Tree-sitter query files for syntax highlighting, brackets, folding, outline, indentation, injections, and text objects
 - [ ] **Phase 3: LSP Core & Diagnostics** - Node.js/TypeScript LSP server scaffolding with syntax error diagnostics, semantic linter, and code actions
 - [ ] **Phase 4: Navigation Intelligence** - Workspace symbol index, go-to-definition, find references, and rename refactoring
@@ -30,7 +30,13 @@ Decimal phases appear between their surrounding integers in numeric order.
   2. Grammar parses SAS macro language constructs (%MACRO/%MEND, &variable references, %IF/%THEN/%ELSE) correctly
   3. Grammar handles SAS-specific edge cases: semicolon-terminated statements, quoted strings with special escaping, CARDS/DATALINES freeform data blocks, and case-insensitive keywords
   4. Grammar produces meaningful error nodes on invalid syntax (missing semicolons, unclosed constructs) that can drive diagnostics
-**Plans**: TBD
+**Plans**: 4 plans
+
+Plans:
+- [x] 01-01-PLAN.md -- Scaffold tree-sitter-sas project, tokenizer with case-insensitive keywords, comments, strings
+- [x] 01-02-PLAN.md -- Base SAS grammar: DATA steps, PROC steps, statements, expressions, global statements
+- [x] 01-03-PLAN.md -- External scanner for CARDS/DATALINES, macro language grammar, edge cases
+- [x] 01-04-PLAN.md -- Dedicated PROC bodies (20 PROCs), real-world test corpus, validation
 
 ### Phase 2: Editor Integration
 **Goal**: Users see rich syntax highlighting, bracket matching, code folding, document outline, auto-indentation, SQL injection highlighting, and vim text-object motions when opening SAS files in Zed
@@ -94,7 +100,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Grammar Foundation | 0/? | Not started | - |
+| 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
 | 2. Editor Integration | 0/? | Not started | - |
 | 3. LSP Core & Diagnostics | 0/? | Not started | - |
 | 4. Navigation Intelligence | 0/? | Not started | - |
