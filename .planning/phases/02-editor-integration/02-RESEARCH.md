@@ -662,27 +662,12 @@ zed-extension-api = "0.7"
 | A6 | outline.scm @context capture displays the statement type text (e.g., "libname_statement") | Code Examples / outline.scm | Global statement outline entries may display incorrectly; may need @name instead of @context |
 | A7 | Zed resolves multiple captures on the same node right-to-left (last capture wins) | Common Pitfalls / Pitfall 3 | Highlighting priority may be inverted for nodes with multiple captures |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **extension.toml `rev` vs `commit` field**
-   - What we know: Official Zed docs show `rev` in examples. Java extension uses `commit`. Multiple web searches returned zero results. Could not fetch other extension repos for comparison.
-   - What's unclear: Which field does the current Zed version actually accept?
-   - Recommendation: Planner should include a task to test both fields during the extension skeleton setup. Use whichever Zed accepts.
-
-2. **SAS line comment toggle mechanism**
-   - What we know: SAS line comments (`*text;`) are semicolon-terminated. Zed's `line_comments` expects prefix strings. Block comments (`/* */`) work fine.
-   - What's unclear: Whether Zed has any mechanism for non-prefix line comment toggling. Whether omitting `line_comments` from config.toml causes problems.
-   - Recommendation: Register block comments in config.toml. Omit line_comments (or set to empty). Let the grammar handle line_comment highlighting via highlights.scm. Accept that line comment toggle works only for `/* */` blocks. This is a known limitation.
-
-3. **injections.scm necessity for PROC SQL**
-   - What we know: Decision D-07 uses grammar's own SQL nodes. D-08 maps SQL clauses to @type capture in highlights.scm. Standard injections.scm switches to a different grammar, but we use the same grammar.
-   - What's unclear: Whether injections.scm provides value when using the same grammar (no grammar switch). Whether the @type captures in highlights.scm alone provide sufficient SQL visual distinction.
-   - Recommendation: Implement SQL highlighting entirely in highlights.scm (mapping SQL nodes to @type per D-08). Create injections.scm as a placeholder or skip it. The planner can decide to include it for future extensibility or omit it if highlights.scm alone suffices.
-
-4. **proc_body children structure for SQL injection selector**
-   - What we know: proc_step has field `body` -> proc_body. proc_body has children including sql_select_statement, sql_create_table, etc.
-   - What's unclear: The exact nesting depth between proc_body and SQL statement nodes. Need to verify with `tree-sitter parse` on a PROC SQL example.
-   - Recommendation: Test with `tree-sitter parse` on a PROC SQL file to confirm the exact AST structure before writing injection selectors.
+1. **extension.toml `rev` vs `commit` field** — RESOLVED: Use `commit` per Java extension reference implementation. Plan 01 specifies this. If Zed rejects `commit`, change to `rev`.
+2. **SAS line comment toggle mechanism** — RESOLVED: Omit `line_comments` from config.toml. Zed only supports prefix strings. Block comments (`/* */`) registered via `block_comment`. Line comments remain highlighted via grammar's `line_comment` node in highlights.scm. Documented limitation.
+3. **injections.scm necessity for PROC SQL** — RESOLVED: Create injections.scm as placeholder. SQL highlighting delivered via highlights.scm @type captures per D-07/D-08.
+4. **proc_body children structure** — RESOLVED: Plan 03 includes `tree-sitter parse` verification step on PROC SQL sample.
 
 ## Environment Availability
 
