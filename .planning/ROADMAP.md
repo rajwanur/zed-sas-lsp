@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Grammar Foundation** - Build tree-sitter-sas grammar for base SAS (DATA/PROC steps, macro language, statements, comments, strings)
 - [x] **Phase 2: Editor Integration** - Rust extension wrapper and all Tree-sitter query files for syntax highlighting, brackets, folding, outline, indentation, injections, and text objects
-- [ ] **Phase 3: LSP Core & Diagnostics** - Node.js/TypeScript LSP server scaffolding with syntax error diagnostics, semantic linter, and code actions
+- [x] **Phase 3: LSP Core & Diagnostics** - Node.js/TypeScript LSP server scaffolding with syntax error diagnostics, semantic linter, and code actions
 - [ ] **Phase 4: Navigation Intelligence** - Workspace symbol index, go-to-definition, find references, and rename refactoring
 - [ ] **Phase 5: Completion & Assistance** - Auto-completion for keywords/PROCs/functions, macro variable suggestions, signature help, and dataset name completion
 - [ ] **Phase 6: Formatting & Polish** - Document formatting with DO/END indentation and statement alignment
@@ -72,7 +72,7 @@ Plans:
 - [x] 03-01-PLAN.md -- Scaffold lsp-server project, validate grammar loading, implement syntax error diagnostics (DIAG-01)
 - [x] 03-02-PLAN.md -- Semantic linter with scope tracking: undeclared variables, missing %MEND labels, unused params, unmatched DO/END (DIAG-02)
 - [x] 03-03-PLAN.md -- Quick fix code actions for missing semicolons, unclosed constructs, %MEND labels (DIAG-03)
-- [ ] 03-04-PLAN.md -- Rust extension update, esbuild bundling, integration tests (DIAG-01, DIAG-02, DIAG-03)
+- [x] 03-04-PLAN.md -- Rust extension update, esbuild bundling, integration tests (DIAG-01, DIAG-02, DIAG-03)
 
 ### Phase 4: Navigation Intelligence
 **Goal**: Users can navigate to definitions, find all references, and rename symbols across their workspace -- the primary use case for SAS programmers working with existing codebases
@@ -113,7 +113,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 |-------|----------------|--------|-----------|
 | 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
 | 2. Editor Integration | 3/3 | Complete | 2026-04-25 |
-| 3. LSP Core & Diagnostics | 3/4 | In progress | - |
+| 3. LSP Core & Diagnostics | 4/4 | Complete | 2026-04-26 |
 | 4. Navigation Intelligence | 0/? | Not started | - |
 | 5. Completion & Assistance | 0/? | Not started | - |
 | 6. Formatting & Polish | 0/? | Not started | - |
