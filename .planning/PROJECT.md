@@ -13,12 +13,10 @@ SAS programmers can open an existing project in Zed and immediately navigate, un
 ### Validated
 
 - [x] Incremental SAS parsing via custom Tree-sitter grammar with error recovery — Validated in Phase 1: 135 tests pass, 436 node types, all base SAS + macro + 20 PROCs parsed
+- [x] Syntax highlighting, bracket matching, code folding, document outline, auto-indentation, SQL highlighting, vim text objects — Validated in Phase 2: 6 query files, extension skeleton, all 8 PARSE requirements met
 
 ### Active
 
-- [ ] Syntax highlighting for SAS keywords, strings, comments, DATA steps, PROC steps, and macro calls
-- [ ] Syntax highlighting for SAS keywords, strings, comments, DATA steps, PROC steps, and macro calls
-- [ ] Code folding and bracket matching based on AST
 - [ ] Context-aware auto-completion for SAS keywords, built-in functions, and common PROC arguments
 - [ ] Macro variable suggestions (triggered by `&`) and library/dataset name suggestions
 - [ ] Signature help for built-in functions and procedures
@@ -27,8 +25,6 @@ SAS programmers can open an existing project in Zed and immediately navigate, un
 - [ ] Workspace-wide symbol index for user-defined macros, dataset names, and labels
 - [ ] Go to Definition and Find References for indexed symbols
 - [ ] Rename Symbol across workspace
-- [ ] Document Outline (DATA/PROC steps, macro definitions) via outline.scm
-- [ ] Auto-indentation via indents.scm
 - [ ] Basic document formatting (statement alignment, DO/END block indentation)
 - [ ] Code Actions (quick fixes) for common syntax errors
 
@@ -63,7 +59,7 @@ SAS programmers can open an existing project in Zed and immediately navigate, un
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | Node.js/TypeScript for LSP | Rich LSP SDK ecosystem, cross-platform, easier to maintain than native | — Pending |
-| Tree-sitter for parsing | Zed mandates Tree-sitter; also provides incremental parsing and error recovery | — Pending |
+| Tree-sitter for parsing | Zed mandates Tree-sitter; also provides incremental parsing and error recovery | — Validated Phase 1 |
 | Best-effort macro handling | Full macro expansion is undecidable; treat dynamic generations as opaque text | — Pending |
 | Prioritize navigation over completion | Primary users work with existing projects, not writing from scratch | — Pending |
 
@@ -85,4 +81,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-25 after Phase 1 completion*
+*Last updated: 2026-04-25 after Phase 2 completion*
