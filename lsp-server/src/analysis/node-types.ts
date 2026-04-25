@@ -1,0 +1,89 @@
+/**
+ * Centralized grammar node type constants for the SAS tree-sitter grammar.
+ * Per Anti-Pattern 4: ALL grammar node type strings must be referenced from here,
+ * never hardcoded as string literals elsewhere.
+ */
+
+export const NODE_TYPES = {
+  // Top-level structures
+  source_file: "source_file",
+  data_step: "data_step",
+  proc_step: "proc_step",
+
+  // Macro language
+  macro_definition: "macro_definition",
+  macro_parameters: "macro_parameters",
+  macro_parameter: "macro_parameter",
+  macro_parameter_default: "macro_parameter_default",
+  macro_let_statement: "macro_let_statement",
+  macro_variable_reference: "macro_variable_reference",
+  macro_do_block: "macro_do_block",
+  macro_global_statement: "macro_global_statement",
+  macro_local_statement: "macro_local_statement",
+  macro_statement: "macro_statement",
+  macro_if_statement: "macro_if_statement",
+  macro_expression: "macro_expression",
+  macro_function_call: "macro_function_call",
+  macro_comment: "macro_comment",
+
+  // DATA step
+  do_block: "do_block",
+  statement: "statement",
+  assignment_statement: "assignment_statement",
+  if_statement: "if_statement",
+  set_statement: "set_statement",
+  merge_statement: "merge_statement",
+  identifier: "identifier",
+  expression: "expression",
+  function_call: "function_call",
+  quoted_string: "quoted_string",
+  number: "number",
+
+  // PROC step
+  proc_body: "proc_body",
+  proc_name: "proc_name",
+  proc_options: "proc_options",
+
+  // Global statements
+  global_statement: "global_statement",
+  libname_statement: "libname_statement",
+  filename_statement: "filename_statement",
+  options_statement: "options_statement",
+  title_statement: "title_statement",
+  footnote_statement: "footnote_statement",
+
+  // Comments
+  line_comment: "line_comment",
+  block_comment: "block_comment",
+
+  // Data references
+  data_name: "data_name",
+  data_reference: "data_reference",
+  data_set_option: "data_set_option",
+} as const;
+
+export type NodeType = (typeof NODE_TYPES)[keyof typeof NODE_TYPES];
+
+/**
+ * Diagnostic codes following sas.{category}.{specific} convention.
+ * Used for code action linkage and diagnostic categorization.
+ */
+export const DIAGNOSTIC_CODES = {
+  // Syntax errors (from tree-sitter ERROR/MISSING nodes)
+  SYNTAX_ERROR: "sas.syntax.error",
+  MISSING_SEMICOLON: "sas.syntax.missing-semicolon",
+  MISSING_RUN: "sas.syntax.missing-run",
+  MISSING_QUIT: "sas.syntax.missing-quit",
+  MISSING_END: "sas.syntax.missing-end",
+  MISSING_MACRO_END: "sas.syntax.missing-mend",
+  UNCLOSED_CONSTRUCT: "sas.syntax.unclosed-construct",
+
+  // Semantic warnings (from rule-based linter)
+  UNDECLARED_VARIABLE: "sas.semantic.undeclared-variable",
+  MISSING_MEND_LABEL: "sas.semantic.missing-mend-label",
+  UNUSED_PARAM: "sas.semantic.unused-param",
+  UNMATCHED_DO: "sas.semantic.unmatched-do",
+  UNMATCHED_END: "sas.semantic.unmatched-end",
+} as const;
+
+export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[keyof typeof DIAGNOSTIC_CODES];
