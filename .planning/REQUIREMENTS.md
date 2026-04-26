@@ -46,7 +46,8 @@
 
 ### Formatting
 
-- [ ] **FMT-01**: User can format a SAS document with proper DO/END indentation and statement alignment
+- [x] **FMT-01
+**: User can format a SAS document with proper DO/END indentation and statement alignment
 
 ## v2 Requirements
 
