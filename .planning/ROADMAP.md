@@ -86,7 +86,7 @@ Plans:
 
 Plans:
 - [x] 04-01-PLAN.md -- SymbolIndex class with extraction, lookup, and reference scanning; extend node-types.ts and ast-helpers.ts
-- [ ] 04-02-PLAN.md -- Navigation handlers (definition, references, rename, prepareRename) and comprehensive tests
+- [x] 04-02-PLAN.md -- Navigation handlers (definition, references, rename, prepareRename) and comprehensive tests
 - [ ] 04-03-PLAN.md -- Server wiring: capabilities, handler registration, workspace scanning, document lifecycle integration
 
 ### Phase 5: Completion & Assistance
@@ -119,6 +119,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
 | 2. Editor Integration | 3/3 | Complete | 2026-04-25 |
 | 3. LSP Core & Diagnostics | 4/4 | Complete | 2026-04-26 |
-| 4. Navigation Intelligence | 1/3 | In Progress | - |
+| 4. Navigation Intelligence | 2/3 | In Progress | - |
 | 5. Completion & Assistance | 0/? | Not started | - |
 | 6. Formatting & Polish | 0/? | Not started | - |

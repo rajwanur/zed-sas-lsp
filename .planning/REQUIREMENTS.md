@@ -33,9 +33,9 @@
 
 ### Navigation
 
-- [ ] **NAV-01**: User can navigate to definition of macros (`%MACRO`) and global variables (`%LET`) across the workspace
-- [ ] **NAV-02**: User can find all references to a macro or variable across the workspace
-- [ ] **NAV-03**: User can rename a macro or variable symbol across the entire workspace
+- [x] **NAV-01**: User can navigate to definition of macros (`%MACRO`) and global variables (`%LET`) across the workspace
+- [x] **NAV-02**: User can find all references to a macro or variable across the workspace
+- [x] **NAV-03**: User can rename a macro or variable symbol across the entire workspace
 
 ### Completion
 
@@ -87,9 +87,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DIAG-01 | Phase 3 | Complete |
 | DIAG-02 | Phase 3 | Complete |
 | DIAG-03 | Phase 3 | Complete |
-| NAV-01 | Phase 4 | Pending |
-| NAV-02 | Phase 4 | Pending |
-| NAV-03 | Phase 4 | Pending |
+| NAV-01 | Phase 4 | Complete |
+| NAV-02 | Phase 4 | Complete |
+| NAV-03 | Phase 4 | Complete |
 | COMP-01 | Phase 5 | Pending |
 | COMP-02 | Phase 5 | Pending |
 | COMP-03 | Phase 5 | Pending |
