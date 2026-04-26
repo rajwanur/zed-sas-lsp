@@ -23,10 +23,13 @@ SAS programmers can open an existing project in Zed and immediately navigate, un
 - [ ] Context-aware auto-completion for SAS keywords, built-in functions, and common PROC arguments
 - [ ] Macro variable suggestions (triggered by `&`) and library/dataset name suggestions
 - [ ] Signature help for built-in functions and procedures
-- [ ] Workspace-wide symbol index for user-defined macros, dataset names, and labels
-- [ ] Go to Definition and Find References for indexed symbols
-- [ ] Rename Symbol across workspace
 - [ ] Basic document formatting (statement alignment, DO/END block indentation)
+
+### Validated
+
+- [x] Workspace-wide symbol index for user-defined macros, dataset names, and labels — Validated in Phase 4: SymbolIndex class with case-insensitive Map, workspace scanning, incremental updates
+- [x] Go to Definition and Find References for indexed symbols — Validated in Phase 4: handleDefinition, handleReferences with AST+text hybrid approach
+- [x] Rename Symbol across workspace — Validated in Phase 4: handleRename with WorkspaceEdit, handlePrepareRename with &SYS* rejection
 
 ### Out of Scope
 
@@ -81,4 +84,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-04-25 after Phase 2 completion*
+*Last updated: 2026-04-26 after Phase 4 completion*
