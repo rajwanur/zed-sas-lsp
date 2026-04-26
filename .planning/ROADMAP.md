@@ -101,9 +101,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 05-01-PLAN.md -- Static SAS catalogs (keywords, PROCs, functions, auto vars) and SymbolIndex extension for datasets/libraries
-- [ ] 05-02-PLAN.md -- Completion handler (trigger routing + resolve) and signature help handler with tests
-- [ ] 05-03-PLAN.md -- Server wiring: capabilities declaration, handler registration, integration tests
+- [x] 05-01-PLAN.md -- Static SAS catalogs (keywords, PROCs, functions, auto vars) and SymbolIndex extension for datasets/libraries
+- [x] 05-02-PLAN.md -- Completion handler (trigger routing + resolve) and signature help handler with tests
+- [x] 05-03-PLAN.md -- Server wiring: capabilities declaration, handler registration, integration tests
 
 ### Phase 6: Formatting & Polish
 **Goal**: Users can format SAS documents with proper DO/END indentation and statement alignment
