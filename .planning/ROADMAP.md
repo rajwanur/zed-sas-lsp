@@ -87,7 +87,7 @@ Plans:
 Plans:
 - [x] 04-01-PLAN.md -- SymbolIndex class with extraction, lookup, and reference scanning; extend node-types.ts and ast-helpers.ts
 - [x] 04-02-PLAN.md -- Navigation handlers (definition, references, rename, prepareRename) and comprehensive tests
-- [ ] 04-03-PLAN.md -- Server wiring: capabilities, handler registration, workspace scanning, document lifecycle integration
+- [x] 04-03-PLAN.md -- Server wiring: capabilities, handler registration, workspace scanning, document lifecycle integration
 
 ### Phase 5: Completion & Assistance
 **Goal**: Users get context-aware auto-completion, macro variable suggestions, function signature help, and dataset name suggestions while writing SAS code
