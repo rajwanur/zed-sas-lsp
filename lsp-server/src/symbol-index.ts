@@ -6,10 +6,10 @@ import { findNodesByType, extractParamNames } from "./analysis/ast-helpers.js";
 
 export interface SymbolEntry {
   name: string;           // original case for display
-  kind: SymbolKind;       // "macro" | "variable" | "parameter"
+  kind: SymbolKind;       // "macro" | "variable" | "parameter" | "dataset" | "library"
   uri: string;            // file URI
   range: Range;           // definition location (just the name node)
-  scope: string;          // "global" | "macro:<name>" for parameters
+  scope: string;          // "global" | "macro:<name>" for parameters | library name for datasets | "work" for unqualified datasets
 }
 
 export class SymbolIndex {
@@ -86,6 +86,28 @@ export class SymbolIndex {
       if (kind === SYMBOL_KINDS.MACRO) {
         // Text-based macro call scanning (ERROR node workaround)
         locations.push(...findMacroCallSites(text, name, uri));
+      } else if (kind === SYMBOL_KINDS.DATASET || kind === SYMBOL_KINDS.LIBRARY) {
+        // AST-based scanning for dataset/library references in data_name nodes
+        const root = parseText(text);
+        if (!root) continue;
+        const dataNameNodes = findNodesByType(root, NODE_TYPES.data_name);
+        for (const dn of dataNameNodes) {
+          // Check qualified name: library.dataset
+          const libraryField = dn.childForFieldName("library");
+          const datasetField = dn.childForFieldName("dataset");
+          if (datasetField && datasetField.text.toLowerCase() === lowerName) {
+            locations.push({ uri, range: nodeToRange(datasetField) });
+          } else if (libraryField && libraryField.text.toLowerCase() === lowerName) {
+            locations.push({ uri, range: nodeToRange(libraryField) });
+          } else {
+            // Simple identifier in data_name
+            const firstChild = dn.children[0];
+            if (firstChild && firstChild.type === NODE_TYPES.identifier
+                && firstChild.text.toLowerCase() === lowerName) {
+              locations.push({ uri, range: nodeToRange(firstChild) });
+            }
+          }
+        }
       } else {
         // AST-based scanning for variables and parameters
         const root = parseText(text);
@@ -173,6 +195,59 @@ function extractSymbols(rootNode: SyntaxNode, uri: string): SymbolEntry[] {
           scope: "global",
         });
       }
+    }
+  }
+
+  // 3. Extract DATA step names (DATASET kind)
+  const dataSteps = findNodesByType(rootNode, NODE_TYPES.data_step);
+  for (const ds of dataSteps) {
+    const dataNameNode = ds.childForFieldName("name");
+    if (!dataNameNode) continue;
+
+    // Check for qualified name: library.dataset
+    const libraryField = dataNameNode.childForFieldName("library");
+    const datasetField = dataNameNode.childForFieldName("dataset");
+
+    if (libraryField && datasetField) {
+      // Qualified: libref.datasetname
+      entries.push({
+        name: datasetField.text,
+        kind: SYMBOL_KINDS.DATASET,
+        uri,
+        range: nodeToRange(datasetField),
+        scope: libraryField.text.toLowerCase(),
+      });
+    } else {
+      // Simple identifier or _NULL_: get first child
+      const firstChild = dataNameNode.children[0];
+      if (firstChild && firstChild.type === NODE_TYPES.identifier) {
+        const nameText = firstChild.text;
+        // Skip _NULL_ data steps
+        if (nameText.toUpperCase() !== "_NULL_") {
+          entries.push({
+            name: nameText,
+            kind: SYMBOL_KINDS.DATASET,
+            uri,
+            range: nodeToRange(firstChild),
+            scope: "work",
+          });
+        }
+      }
+    }
+  }
+
+  // 4. Extract LIBNAME declarations (LIBRARY kind)
+  const libnameStmts = findNodesByType(rootNode, NODE_TYPES.libname_statement);
+  for (const stmt of libnameStmts) {
+    const nameNode = stmt.childForFieldName("name");
+    if (nameNode) {
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.LIBRARY,
+        uri,
+        range: nodeToRange(nameNode),
+        scope: "global",
+      });
     }
   }
 
