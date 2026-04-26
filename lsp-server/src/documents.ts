@@ -5,8 +5,10 @@ import type { Language, Parser } from "web-tree-sitter";
 import { collectErrors } from "./diagnostics.js";
 import { lintSemantic } from "./semantic-linter.js";
 import { createDebounceTimer } from "./utils/debounce.js";
+import type { SymbolIndex } from "./symbol-index.js";
 
 let parser: Parser | null = null;
+let symbolIndex: SymbolIndex | null = null;
 
 export function setParser(p: Parser): void {
   parser = p;
@@ -21,8 +23,10 @@ export function setParser(p: Parser): void {
  * Per D-15: Use push diagnostics via textDocument/publishDiagnostics.
  */
 export function setupDocuments(
-  connection: Connection
+  connection: Connection,
+  index: SymbolIndex
 ): TextDocuments<TextDocument> {
+  symbolIndex = index;
   const documents = new TextDocuments(TextDocument);
 
   // Per-document debounce timers
@@ -54,10 +58,24 @@ export function setupDocuments(
         version,
         diagnostics,
       });
+
+      // Per D-06: Update symbol index on document change
+      if (symbolIndex) {
+        symbolIndex.updateFile(uri, tree!.rootNode);
+      }
     }, 500);
 
     timers.set(uri, timer);
     timer.trigger();
+  });
+
+  // Per D-06: Index symbols when document opens
+  documents.onDidOpen((event) => {
+    if (!parser) return;
+    const tree = parser.parse(event.document.getText());
+    if (tree && symbolIndex) {
+      symbolIndex.updateFile(event.document.uri, tree.rootNode);
+    }
   });
 
   documents.onDidClose((event) => {
@@ -71,6 +89,11 @@ export function setupDocuments(
       uri: event.document.uri,
       diagnostics: [],
     });
+
+    // Per D-06: Remove symbols when document closes
+    if (symbolIndex) {
+      symbolIndex.removeFile(event.document.uri);
+    }
   });
 
   return documents;
