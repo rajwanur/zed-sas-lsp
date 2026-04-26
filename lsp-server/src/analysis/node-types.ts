@@ -30,6 +30,8 @@ export const NODE_TYPES = {
   do_block: "do_block",
   statement: "statement",
   assignment_statement: "assignment_statement",
+  cards_statement: "cards_statement",
+  cards4_statement: "cards4_statement",
   if_statement: "if_statement",
   set_statement: "set_statement",
   merge_statement: "merge_statement",
