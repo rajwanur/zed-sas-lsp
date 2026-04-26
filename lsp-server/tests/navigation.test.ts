@@ -26,7 +26,25 @@ describe("Navigation Handlers", () => {
         const text = files.get(uri);
         if (text === undefined) return undefined;
         return {
-          getText: () => text,
+          getText: (range?: { start: { line: number; character: number }; end: { line: number; character: number } }) => {
+            if (!range) return text;
+            const lines = text.split("\n");
+            const startLine = range.start.line;
+            const endLine = range.end.line;
+            const result: string[] = [];
+            for (let i = startLine; i <= endLine && i < lines.length; i++) {
+              let line = lines[i];
+              if (i === startLine && i === endLine) {
+                line = line.substring(range.start.character, range.end.character);
+              } else if (i === startLine) {
+                line = line.substring(range.start.character);
+              } else if (i === endLine) {
+                line = line.substring(0, range.end.character);
+              }
+              result.push(line);
+            }
+            return result.join("\n");
+          },
           uri,
           version: 1,
         };
