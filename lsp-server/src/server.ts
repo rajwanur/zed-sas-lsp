@@ -20,6 +20,7 @@ import {
 } from "./navigation.js";
 import { handleCompletion, handleResolve } from "./completion.js";
 import { handleSignatureHelp } from "./signature-help.js";
+import { handleFormat } from "./formatting.js";
 import { URI } from "vscode-uri";
 import fs from "node:fs/promises";
 
@@ -73,6 +74,7 @@ connection.onInitialize(async (params: InitializeParams) => {
       signatureHelpProvider: {
         triggerCharacters: ["("],
       },
+      documentFormattingProvider: true,
     },
   };
   return result;
@@ -121,6 +123,11 @@ connection.onCompletionResolve((item) =>
 );
 connection.onSignatureHelp((params) =>
   handleSignatureHelp(params, documents, parser!)
+);
+
+// Formatting handler (FMT-01)
+connection.onDocumentFormatting((params) =>
+  handleFormat(params, documents, parser!)
 );
 
 /**

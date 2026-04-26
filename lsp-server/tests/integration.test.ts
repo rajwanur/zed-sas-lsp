@@ -5,6 +5,7 @@ import { lintSemantic } from "../src/semantic-linter.js";
 import { handleCodeAction } from "../src/code-actions.js";
 import { handleCompletion, handleResolve } from "../src/completion.js";
 import { handleSignatureHelp } from "../src/signature-help.js";
+import { handleFormat } from "../src/formatting.js";
 import { SymbolIndex } from "../src/symbol-index.js";
 import { CodeActionKind, CompletionTriggerKind, CompletionItemKind } from "vscode-languageserver/node.js";
 import { fileURLToPath } from "node:url";
@@ -270,5 +271,95 @@ describe("Signature Help Integration", () => {
     );
 
     expect(result).toBeNull();
+  });
+});
+
+describe("Formatting Integration", () => {
+  let parser: Parser;
+
+  beforeAll(async () => {
+    await Parser.init();
+    parser = new Parser();
+    const language = await Language.load(WASM_PATH);
+    parser.setLanguage(language);
+  });
+
+  function createMockDocuments(code: string) {
+    const files = new Map<string, string>();
+    files.set("file:///test.sas", code);
+    return {
+      get: (uri: string) => {
+        const text = files.get(uri);
+        if (text === undefined) return undefined;
+        return { getText: () => text, uri, version: 1 };
+      },
+    } as any;
+  }
+
+  function applyEdits(text: string, edits: { range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }[]): string {
+    const lines = text.split("\n");
+    for (const edit of [...edits].sort((a, b) => {
+      if (a.range.start.line !== b.range.start.line) return b.range.start.line - a.range.start.line;
+      return b.range.start.character - a.range.start.character;
+    })) {
+      const line = edit.range.start.line;
+      const before = lines[line].substring(0, edit.range.start.character);
+      const after = lines[line].substring(edit.range.end.character);
+      lines[line] = before + edit.newText + after;
+    }
+    return lines.join("\n");
+  }
+
+  it("formats simple DATA step with indentation", () => {
+    const code = "data a;\nx=1;\nrun;";
+    const documents = createMockDocuments(code);
+
+    const edits = handleFormat(
+      { textDocument: { uri: "file:///test.sas" }, options: { tabSize: 2, insertSpaces: true } } as any,
+      documents,
+      parser
+    );
+
+    expect(edits).not.toBeNull();
+    const result = applyEdits(code, edits!);
+    expect(result).toContain("  x=1;");
+  });
+
+  it("formats nested DO block", () => {
+    const code = "data a;\ndo i=1 to 5;\nx=i;\nend;\nrun;";
+    const documents = createMockDocuments(code);
+
+    const edits = handleFormat(
+      { textDocument: { uri: "file:///test.sas" }, options: { tabSize: 2, insertSpaces: true } } as any,
+      documents,
+      parser
+    );
+
+    expect(edits).not.toBeNull();
+    const result = applyEdits(code, edits!);
+    const resultLines = result.split("\n");
+    expect(resultLines[0]).toBe("data a;");
+    expect(resultLines[1]).toBe("  do i=1 to 5;");
+    expect(resultLines[2]).toBe("    x=i;");
+    expect(resultLines[3]).toBe("  end;");
+    expect(resultLines[4]).toBe("run;");
+  });
+
+  it("respects tabSize from FormattingOptions", () => {
+    const code = "data a;\ndo i=1 to 5;\nx=i;\nend;\nrun;";
+    const documents = createMockDocuments(code);
+
+    const edits = handleFormat(
+      { textDocument: { uri: "file:///test.sas" }, options: { tabSize: 4, insertSpaces: true } } as any,
+      documents,
+      parser
+    );
+
+    expect(edits).not.toBeNull();
+    const result = applyEdits(code, edits!);
+    const resultLines = result.split("\n");
+    expect(resultLines[1]).toBe("    do i=1 to 5;");
+    expect(resultLines[2]).toBe("        x=i;");
+    expect(resultLines[3]).toBe("    end;");
   });
 });
