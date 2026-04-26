@@ -263,6 +263,76 @@ describe("SymbolIndex", () => {
       expect(nonDefLocations.length).toBe(0);
     });
 
+    it("extracts dataset entry from DATA step with simple name", () => {
+      const { index } = parseAndIndex("data mydata; x=1; run;\n");
+      const results = index.lookup("mydata");
+      const dataset = results.find(e => e.kind === SYMBOL_KINDS.DATASET);
+      expect(dataset).toBeDefined();
+      expect(dataset!.name).toBe("mydata");
+      expect(dataset!.kind).toBe("dataset");
+      expect(dataset!.scope).toBe("work");
+    });
+
+    it("extracts library entry from LIBNAME statement", () => {
+      const { index } = parseAndIndex("libname mylib '/path';\n");
+      const results = index.lookup("mylib");
+      const library = results.find(e => e.kind === SYMBOL_KINDS.LIBRARY);
+      expect(library).toBeDefined();
+      expect(library!.name).toBe("mylib");
+      expect(library!.kind).toBe("library");
+      expect(library!.scope).toBe("global");
+    });
+
+    it("extracts dataset with library scope from qualified data name", () => {
+      const { index } = parseAndIndex("data mylib.customers; x=1; run;\n");
+      const results = index.lookup("customers");
+      const dataset = results.find(e => e.kind === SYMBOL_KINDS.DATASET);
+      expect(dataset).toBeDefined();
+      expect(dataset!.name).toBe("customers");
+      expect(dataset!.kind).toBe("dataset");
+      expect(dataset!.scope).toBe("mylib");
+    });
+
+    it("skips _NULL_ data step entries", () => {
+      const { index } = parseAndIndex("data _NULL_; x=1; run;\n");
+      const nullResults = index.lookup("_null_");
+      const dataset = nullResults.find(e => e.kind === SYMBOL_KINDS.DATASET);
+      expect(dataset).toBeUndefined();
+    });
+
+    it("only extracts DATA step names, not SET targets", () => {
+      const { index } = parseAndIndex("data work.results; set mylib.customers; run;\n");
+      // Should have "results" dataset with scope "work"
+      const results = index.lookup("results");
+      const dataset = results.find(e => e.kind === SYMBOL_KINDS.DATASET);
+      expect(dataset).toBeDefined();
+      expect(dataset!.name).toBe("results");
+      expect(dataset!.scope).toBe("work");
+      // Should NOT have "customers" as a dataset (it's a SET target, not a DATA step name)
+      const custResults = index.lookup("customers");
+      const custDataset = custResults.find(e => e.kind === SYMBOL_KINDS.DATASET);
+      expect(custDataset).toBeUndefined();
+    });
+
+    it("existing macro/variable extraction still works after dataset/library additions", () => {
+      const code = "%macro mymacro;\n  x = 1;\n%mend mymacro;\n%let myvar = 42;\ndata mydata; x=1; run;\nlibname mylib '/path';\n";
+      const { index } = parseAndIndex(code);
+      // Macro still works
+      const macro = index.lookup("mymacro").find(e => e.kind === SYMBOL_KINDS.MACRO);
+      expect(macro).toBeDefined();
+      expect(macro!.name).toBe("mymacro");
+      // Variable still works
+      const variable = index.lookup("myvar").find(e => e.kind === SYMBOL_KINDS.VARIABLE);
+      expect(variable).toBeDefined();
+      expect(variable!.name).toBe("myvar");
+      // New dataset works
+      const dataset = index.lookup("mydata").find(e => e.kind === SYMBOL_KINDS.DATASET);
+      expect(dataset).toBeDefined();
+      // New library works
+      const library = index.lookup("mylib").find(e => e.kind === SYMBOL_KINDS.LIBRARY);
+      expect(library).toBeDefined();
+    });
+
     it("multi-file workspace: symbols from different URIs coexist", () => {
       const codeA = "%macro fileAMacro;\n%mend fileAMacro;\n";
       const codeB = "%let fileBVar = 1;\n";
