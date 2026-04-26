@@ -22,7 +22,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 ## Phase Details
 
 ### Phase 1: Grammar Foundation
-**Goal**: A complete Tree-sitter grammar for SAS that produces valid parse trees for base SAS (DATA/PROC steps, macro language, statements, comments, strings, CARDS/DATALINES blocks), enabling all downstream Tree-sitter query features
+**Goal**: A complete Tree-sitter grammar for SAS that produces valid parse trees for base SAS (DATA steps, PROC steps, macro language, statements, comments, strings, CARDS/DATALINES blocks), enabling all downstream Tree-sitter query features
 **Depends on**: Nothing (first phase)
 **Requirements**: (Infrastructure -- no direct user-facing requirements; enables PARSE-01 through PARSE-08, DIAG-01)
 **Success Criteria** (what must be TRUE):
@@ -82,7 +82,12 @@ Plans:
   1. User can navigate to definition of macros (%MACRO) and global variables (%LET) across the workspace (NAV-01)
   2. User can find all references to a macro or variable across the workspace (NAV-02)
   3. User can rename a macro or variable symbol across the entire workspace (NAV-03)
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 04-01-PLAN.md -- SymbolIndex class with extraction, lookup, and reference scanning; extend node-types.ts and ast-helpers.ts
+- [ ] 04-02-PLAN.md -- Navigation handlers (definition, references, rename, prepareRename) and comprehensive tests
+- [ ] 04-03-PLAN.md -- Server wiring: capabilities, handler registration, workspace scanning, document lifecycle integration
 
 ### Phase 5: Completion & Assistance
 **Goal**: Users get context-aware auto-completion, macro variable suggestions, function signature help, and dataset name suggestions while writing SAS code
@@ -114,6 +119,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
 | 2. Editor Integration | 3/3 | Complete | 2026-04-25 |
 | 3. LSP Core & Diagnostics | 4/4 | Complete | 2026-04-26 |
-| 4. Navigation Intelligence | 0/? | Not started | - |
+| 4. Navigation Intelligence | 0/3 | Not started | - |
 | 5. Completion & Assistance | 0/? | Not started | - |
 | 6. Formatting & Polish | 0/? | Not started | - |
