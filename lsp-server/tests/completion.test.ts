@@ -1,0 +1,302 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import { Parser, Language } from "web-tree-sitter";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+import { SymbolIndex } from "../src/symbol-index.js";
+import { handleCompletion, handleResolve } from "../src/completion.js";
+import { SAS_KEYWORDS, PROC_CATALOG, FUNCTION_CATALOG, AUTO_MACRO_VARS } from "../src/catalogs.js";
+import { CompletionItemKind, CompletionTriggerKind } from "vscode-languageserver/node.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
+
+describe("Completion Handler", () => {
+  let parser: Parser;
+
+  beforeAll(async () => {
+    await Parser.init();
+    parser = new Parser();
+    const language = await Language.load(WASM_PATH);
+    parser.setLanguage(language);
+  });
+
+  function createMockDocuments(files: Map<string, string>) {
+    return {
+      get: (uri: string) => {
+        const text = files.get(uri);
+        if (text === undefined) return undefined;
+        return {
+          getText: (range?: { start: { line: number; character: number }; end: { line: number; character: number } }) => {
+            if (!range) return text;
+            const lines = text.split("\n");
+            const startLine = range.start.line;
+            const endLine = range.end.line;
+            const result: string[] = [];
+            for (let i = startLine; i <= endLine && i < lines.length; i++) {
+              let line = lines[i];
+              if (i === startLine && i === endLine) {
+                line = line.substring(range.start.character, range.end.character);
+              } else if (i === startLine) {
+                line = line.substring(range.start.character);
+              } else if (i === endLine) {
+                line = line.substring(0, range.end.character);
+              }
+              result.push(line);
+            }
+            return result.join("\n");
+          },
+          uri,
+          version: 1,
+        };
+      },
+    } as any;
+  }
+
+  function buildIndex(files: Map<string, string>): SymbolIndex {
+    const index = new SymbolIndex();
+    for (const [uri, code] of files) {
+      const tree = parser.parse(code);
+      index.updateFile(uri, tree!.rootNode);
+    }
+    return index;
+  }
+
+  describe("Default trigger (COMP-01): keywords, PROCs, functions", () => {
+    it("returns keyword items with CompletionItemKind.Keyword", () => {
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", "data mydata; x = 1; run;\n");
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 1 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      const keywords = result!.filter(i => i.kind === CompletionItemKind.Keyword);
+      expect(keywords.length).toBeGreaterThan(0);
+      expect(keywords.some(k => k.label === "DATA")).toBe(true);
+    });
+
+    it("returns PROC items with CompletionItemKind.Class", () => {
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", "data mydata; x = 1; run;\n");
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 1 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      const procs = result!.filter(i => i.kind === CompletionItemKind.Class);
+      expect(procs.length).toBeGreaterThan(0);
+      expect(procs.some(p => p.label === "MEANS")).toBe(true);
+    });
+
+    it("returns function items with CompletionItemKind.Function", () => {
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", "data mydata; x = 1; run;\n");
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 1 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      const funcs = result!.filter(i => i.kind === CompletionItemKind.Function);
+      expect(funcs.length).toBeGreaterThan(0);
+      expect(funcs.some(f => f.label === "SUBSTR")).toBe(true);
+    });
+  });
+
+  describe("& trigger (COMP-02): macro variables", () => {
+    it("returns workspace %LET variables from SymbolIndex", () => {
+      const code = "%let myvar = 1;\n";
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", code);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 5 }, context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "&" } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      const vars = result!.filter(i => i.label === "myvar");
+      expect(vars.length).toBe(1);
+      expect(vars[0].kind).toBe(CompletionItemKind.Variable);
+    });
+
+    it("returns AUTO_MACRO_VARS entries", () => {
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", "data a; run;\n");
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 1 }, context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "&" } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      expect(result!.some(i => i.label === "SYSDATE")).toBe(true);
+      expect(result!.some(i => i.detail === "(automatic)")).toBe(true);
+    });
+
+    it("macro variable items show name without &, kind=Variable, detail shows location or (automatic)", () => {
+      const code = "%let myvar = 1;\n";
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", code);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 5 }, context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "&" } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      const myvar = result!.find(i => i.label === "myvar");
+      expect(myvar).toBeDefined();
+      expect(myvar!.label).not.toContain("&");
+      expect(myvar!.kind).toBe(CompletionItemKind.Variable);
+      expect(myvar!.detail).toContain("test.sas");
+    });
+  });
+
+  describe("( trigger: returns null", () => {
+    it("returns null for ( trigger character", () => {
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", "data a; run;\n");
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 5 }, context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "(" } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).toBeNull();
+    });
+  });
+
+  describe(". trigger (COMP-04): dataset completions", () => {
+    it("returns datasets scoped to library when library ref matches", () => {
+      const code = "libname mylib '/path';\ndata mylib.customers; x=1; run;\n";
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", code);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      // Simulate typing "mylib." at end of line
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 17 }, context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "." } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      expect(result!.some(i => i.label === "customers")).toBe(true);
+    });
+
+    it("returns all workspace datasets as fallback for unknown library", () => {
+      const code = "libname mylib '/path';\ndata mylib.customers; x=1; run;\n";
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", code);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      // Simulate typing "unknown." at a position where no library match exists
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 8 }, context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "." } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      // Should fall back to all datasets
+      expect(result!.some(i => i.label === "customers")).toBe(true);
+    });
+  });
+
+  describe("Completion item data field (round-trip)", () => {
+    it("each completion item has data field with type and name", () => {
+      const files = new Map<string, string>();
+      files.set("file:///test.sas", "data a; run;\n");
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 1 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      for (const item of result!) {
+        expect(item.data).toBeDefined();
+        expect((item.data as any).type).toBeDefined();
+        expect((item.data as any).name).toBeDefined();
+      }
+    });
+  });
+
+  describe("handleResolve", () => {
+    it("resolves function item: adds detail and documentation", () => {
+      const item = handleResolve({
+        label: "SUBSTR",
+        kind: CompletionItemKind.Function,
+        data: { type: "function", name: "SUBSTR" },
+      });
+
+      expect(item.detail).toBeDefined();
+      expect(item.documentation).toBeDefined();
+      expect(item.detail).toContain("substring");
+    });
+
+    it("resolves proc item: adds detail", () => {
+      const item = handleResolve({
+        label: "MEANS",
+        kind: CompletionItemKind.Class,
+        data: { type: "proc", name: "MEANS" },
+      });
+
+      expect(item.detail).toBeDefined();
+      expect(item.detail).toContain("descriptive statistics");
+    });
+
+    it("falls back to label-based lookup when data is missing", () => {
+      const item = handleResolve({
+        label: "SUBSTR",
+        kind: CompletionItemKind.Function,
+      });
+
+      expect(item.detail).toBeDefined();
+      expect(item.documentation).toBeDefined();
+    });
+  });
+});
