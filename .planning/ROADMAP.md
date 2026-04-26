@@ -98,7 +98,12 @@ Plans:
   2. User sees workspace macro variable suggestions when typing & (both %LET-defined and automatic &SYS* variables) (COMP-02)
   3. User sees parameter hints (signature help) for built-in functions when typing ( (COMP-03)
   4. User sees known dataset name suggestions when typing . after a library reference (COMP-04)
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] 05-01-PLAN.md -- Static SAS catalogs (keywords, PROCs, functions, auto vars) and SymbolIndex extension for datasets/libraries
+- [ ] 05-02-PLAN.md -- Completion handler (trigger routing + resolve) and signature help handler with tests
+- [ ] 05-03-PLAN.md -- Server wiring: capabilities declaration, handler registration, integration tests
 
 ### Phase 6: Formatting & Polish
 **Goal**: Users can format SAS documents with proper DO/END indentation and statement alignment
@@ -119,6 +124,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 1. Grammar Foundation | 4/4 | Complete | 2026-04-25 |
 | 2. Editor Integration | 3/3 | Complete | 2026-04-25 |
 | 3. LSP Core & Diagnostics | 4/4 | Complete | 2026-04-26 |
-| 4. Navigation Intelligence | 2/3 | In Progress | - |
-| 5. Completion & Assistance | 0/? | Not started | - |
+| 4. Navigation Intelligence | 3/3 | Complete | 2026-04-26 |
+| 5. Completion & Assistance | 0/3 | Not started | - |
 | 6. Formatting & Polish | 0/? | Not started | - |
