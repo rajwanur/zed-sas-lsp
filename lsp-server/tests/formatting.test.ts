@@ -245,11 +245,11 @@ describe("Formatting (FMT-01)", () => {
     const { TextDocuments } = require("vscode-languageserver/node.js");
     const { TextDocument } = require("vscode-languageserver-textdocument");
     const documents = new TextDocuments(TextDocument);
-    documents.listen({
-      on: () => {},
-      sendRequest: () => {},
-      sendNotification: () => {},
-    } as any);
+    // Mock connection using Proxy to handle any method call
+    const mockConnection = new Proxy({} as any, {
+      get: () => () => {},
+    });
+    documents.listen(mockConnection);
     const result = handleFormat(
       {
         textDocument: { uri: "file:///nonexistent.sas" },
