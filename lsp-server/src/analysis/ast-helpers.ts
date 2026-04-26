@@ -50,3 +50,46 @@ export function findReferencedVars(bodyNodes: SyntaxNode[]): Set<string> {
   }
   return vars;
 }
+
+/**
+ * Find the deepest node at a given position (row, column).
+ * Walks down the tree, descending into the child that contains the position,
+ * until reaching a leaf node.
+ */
+export function findNodeAtPosition(rootNode: SyntaxNode, row: number, column: number): SyntaxNode | null {
+  let node: SyntaxNode | null = rootNode;
+
+  while (node) {
+    // Check if this node contains the position
+    const startRow = node.startPosition.row;
+    const startCol = node.startPosition.column;
+    const endRow = node.endPosition.row;
+    const endCol = node.endPosition.column;
+
+    // Position is before or after this node
+    if (row < startRow || row > endRow) return null;
+    if (row === startRow && column < startCol) return null;
+    if (row === endRow && column > endCol) return null;
+
+    // Try to descend into a child that contains the position
+    let foundChild = false;
+    for (const child of node.children) {
+      const childStartRow = child.startPosition.row;
+      const childStartCol = child.startPosition.column;
+      const childEndRow = child.endPosition.row;
+      const childEndCol = child.endPosition.column;
+
+      if (row < childStartRow || row > childEndRow) continue;
+      if (row === childStartRow && column < childStartCol) continue;
+      if (row === childEndRow && column > childEndCol) continue;
+
+      node = child;
+      foundChild = true;
+      break;
+    }
+
+    if (!foundChild) return node;
+  }
+
+  return null;
+}

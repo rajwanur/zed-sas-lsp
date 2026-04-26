@@ -87,3 +87,11 @@ export const DIAGNOSTIC_CODES = {
 } as const;
 
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[keyof typeof DIAGNOSTIC_CODES];
+
+export const SYMBOL_KINDS = {
+  MACRO: "macro",
+  VARIABLE: "variable",
+  PARAMETER: "parameter",
+} as const;
+
+export type SymbolKind = (typeof SYMBOL_KINDS)[keyof typeof SYMBOL_KINDS];
