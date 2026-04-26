@@ -7,4 +7,4 @@ authors = ["Rajwanur Rahman"]
 
 [grammars.sas]
 repository = "https://github.com/rajwanur/tree-sitter-sas"
-commit = "83a5d1e74d7241487f5f97a7dcbe7e59510164b9"
+commit = "77fa7222dbc3b7fa88635f895ea55fc72e702b48"
