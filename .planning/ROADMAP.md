@@ -111,7 +111,11 @@ Plans:
 **Requirements**: FMT-01
 **Success Criteria** (what must be TRUE):
   1. User can format a SAS document with proper DO/END indentation and statement alignment (FMT-01)
-**Plans**: TBD
+**Plans**: 2 plans
+
+Plans:
+- [ ] 06-01-PLAN.md -- Core formatting engine: AST-based indentation, equals-sign alignment, CARDS protection, comprehensive tests
+- [ ] 06-02-PLAN.md -- Server wiring: documentFormattingProvider capability, handler registration, integration tests
 
 ## Progress
 
@@ -126,4 +130,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 3. LSP Core & Diagnostics | 4/4 | Complete | 2026-04-26 |
 | 4. Navigation Intelligence | 3/3 | Complete | 2026-04-26 |
 | 5. Completion & Assistance | 0/3 | Not started | - |
-| 6. Formatting & Polish | 0/? | Not started | - |
+| 6. Formatting & Polish | 0/2 | Not started | - |
