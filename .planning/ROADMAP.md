@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: LSP Core & Diagnostics** - Node.js/TypeScript LSP server scaffolding with syntax error diagnostics, semantic linter, and code actions
 - [ ] **Phase 4: Navigation Intelligence** - Workspace symbol index, go-to-definition, find references, and rename refactoring
 - [ ] **Phase 5: Completion & Assistance** - Auto-completion for keywords/PROCs/functions, macro variable suggestions, signature help, and dataset name completion
-- [ ] **Phase 6: Formatting & Polish** - Document formatting with DO/END indentation and statement alignment
+- [x] **Phase 6: Formatting & Polish** - Document formatting with DO/END indentation and statement alignment
 
 ## Phase Details
 
@@ -115,7 +115,7 @@ Plans:
 
 Plans:
 - [x] 06-01-PLAN.md -- Core formatting engine: AST-based indentation, equals-sign alignment, CARDS protection, comprehensive tests
-- [ ] 06-02-PLAN.md -- Server wiring: documentFormattingProvider capability, handler registration, integration tests
+- [x] 06-02-PLAN.md -- Server wiring: documentFormattingProvider capability, handler registration, integration tests
 
 ## Progress
 
@@ -130,4 +130,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 3. LSP Core & Diagnostics | 4/4 | Complete | 2026-04-26 |
 | 4. Navigation Intelligence | 3/3 | Complete | 2026-04-26 |
 | 5. Completion & Assistance | 3/3 | Complete | 2026-04-26 |
-| 6. Formatting & Polish | 1/2 | In Progress | - |
+| 6. Formatting & Polish | 2/2 | Complete | 2026-04-26 |
