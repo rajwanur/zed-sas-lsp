@@ -18,6 +18,8 @@ import {
   handleRename,
   handlePrepareRename,
 } from "./navigation.js";
+import { handleCompletion, handleResolve } from "./completion.js";
+import { handleSignatureHelp } from "./signature-help.js";
 import { URI } from "vscode-uri";
 import fs from "node:fs/promises";
 
@@ -64,6 +66,13 @@ connection.onInitialize(async (params: InitializeParams) => {
       renameProvider: {
         prepareProvider: true,
       },
+      completionProvider: {
+        triggerCharacters: ["&", "(", "."],
+        resolveProvider: true,
+      },
+      signatureHelpProvider: {
+        triggerCharacters: ["("],
+      },
     },
   };
   return result;
@@ -101,6 +110,17 @@ connection.onRenameRequest((params) =>
 );
 connection.onPrepareRename((params) =>
   handlePrepareRename(params, symbolIndex, documents, parser!)
+);
+
+// Completion and signature help handlers
+connection.onCompletion((params) =>
+  handleCompletion(params, symbolIndex, documents, parser!)
+);
+connection.onCompletionResolve((item) =>
+  handleResolve(item)
+);
+connection.onSignatureHelp((params) =>
+  handleSignatureHelp(params, documents, parser!)
 );
 
 /**

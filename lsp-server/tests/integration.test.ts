@@ -3,7 +3,10 @@ import { Parser, Language } from "web-tree-sitter";
 import { collectErrors } from "../src/diagnostics.js";
 import { lintSemantic } from "../src/semantic-linter.js";
 import { handleCodeAction } from "../src/code-actions.js";
-import { CodeActionKind } from "vscode-languageserver/node.js";
+import { handleCompletion, handleResolve } from "../src/completion.js";
+import { handleSignatureHelp } from "../src/signature-help.js";
+import { SymbolIndex } from "../src/symbol-index.js";
+import { CodeActionKind, CompletionTriggerKind, CompletionItemKind } from "vscode-languageserver/node.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -117,5 +120,155 @@ describe("Integration: Full diagnostic pipeline", () => {
       context: { diagnostics: [fakeDiag as any] },
     });
     expect(actions).toHaveLength(0);
+  });
+});
+
+describe("Completion Integration", () => {
+  let parser: Parser;
+
+  beforeAll(async () => {
+    await Parser.init();
+    parser = new Parser();
+    const language = await Language.load(WASM_PATH);
+    parser.setLanguage(language);
+  });
+
+  function createMockDocuments(files: Map<string, string>) {
+    return {
+      get: (uri: string) => {
+        const text = files.get(uri);
+        if (text === undefined) return undefined;
+        return {
+          getText: (range?: { start: { line: number; character: number }; end: { line: number; character: number } }) => {
+            if (!range) return text;
+            const lines = text.split("\n");
+            const startLine = range.start.line;
+            const endLine = range.end.line;
+            const result: string[] = [];
+            for (let i = startLine; i <= endLine && i < lines.length; i++) {
+              let line = lines[i];
+              if (i === startLine && i === endLine) {
+                line = line.substring(range.start.character, range.end.character);
+              } else if (i === startLine) {
+                line = line.substring(range.start.character);
+              } else if (i === endLine) {
+                line = line.substring(0, range.end.character);
+              }
+              result.push(line);
+            }
+            return result.join("\n");
+          },
+          uri,
+          version: 1,
+        };
+      },
+    } as any;
+  }
+
+  it("default trigger returns keywords, PROCs, and functions", () => {
+    const code = "data mydata; x = 1; run;\n";
+    const files = new Map<string, string>();
+    files.set("file:///test.sas", code);
+    const documents = createMockDocuments(files);
+    const index = new SymbolIndex();
+    const tree = parser.parse(code);
+    index.updateFile("file:///test.sas", tree!.rootNode);
+
+    const result = handleCompletion(
+      { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 1 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+      index,
+      documents,
+      parser
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.some(i => i.label === "DATA" && i.kind === CompletionItemKind.Keyword)).toBe(true);
+    expect(result!.some(i => i.label === "MEANS" && i.kind === CompletionItemKind.Class)).toBe(true);
+    expect(result!.some(i => i.label === "SUBSTR" && i.kind === CompletionItemKind.Function)).toBe(true);
+  });
+
+  it("& trigger returns workspace variables and auto vars", () => {
+    const code = "%let myvar = 1;\n";
+    const files = new Map<string, string>();
+    files.set("file:///test.sas", code);
+    const documents = createMockDocuments(files);
+    const index = new SymbolIndex();
+    const tree = parser.parse(code);
+    index.updateFile("file:///test.sas", tree!.rootNode);
+
+    const result = handleCompletion(
+      { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 5 }, context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "&" } },
+      index,
+      documents,
+      parser
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.some(i => i.label === "myvar")).toBe(true);
+    expect(result!.some(i => i.label === "SYSDATE")).toBe(true);
+  });
+
+  it("resolve adds detail and documentation to function item", () => {
+    const item = handleResolve({
+      label: "SUBSTR",
+      kind: CompletionItemKind.Function,
+      data: { type: "function", name: "SUBSTR" },
+    });
+
+    expect(item.detail).toBeDefined();
+    expect(item.documentation).toBeDefined();
+  });
+});
+
+describe("Signature Help Integration", () => {
+  let parser: Parser;
+
+  beforeAll(async () => {
+    await Parser.init();
+    parser = new Parser();
+    const language = await Language.load(WASM_PATH);
+    parser.setLanguage(language);
+  });
+
+  function createMockDocuments(files: Map<string, string>) {
+    return {
+      get: (uri: string) => {
+        const text = files.get(uri);
+        if (text === undefined) return undefined;
+        return { getText: () => text, uri, version: 1 };
+      },
+    } as any;
+  }
+
+  it("returns SignatureHelp with SUBSTR signature", () => {
+    const code = "data _null_;\n  x = substr(\nrun;\n";
+    const files = new Map<string, string>();
+    files.set("file:///test.sas", code);
+    const documents = createMockDocuments(files);
+
+    const result = handleSignatureHelp(
+      { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 14 } },
+      documents,
+      parser
+    );
+
+    expect(result).not.toBeNull();
+    expect(result!.signatures[0].label).toContain("SUBSTR");
+    expect(result!.activeParameter).toBe(0);
+  });
+
+  it("returns null for unknown function", () => {
+    const code = "data _null_;\n  x = unknown(\nrun;\n";
+    const files = new Map<string, string>();
+    files.set("file:///test.sas", code);
+    const documents = createMockDocuments(files);
+
+    const result = handleSignatureHelp(
+      { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 14 } },
+      documents,
+      parser
+    );
+
+    expect(result).toBeNull();
   });
 });
