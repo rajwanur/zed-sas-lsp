@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
-status: planning
-stopped_at: Phase 4 context gathered
-last_updated: "2026-04-26T05:01:03.001Z"
-last_activity: 2026-04-25
+status: executing
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-04-26T05:07:56Z"
+last_activity: 2026-04-26 -- Completed 04-01 Symbol Index
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 14
-  completed_plans: 11
-  percent: 79
+  completed_plans: 12
+  percent: 86
 ---
 
 # Project State
@@ -21,16 +21,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-04-24)
 
 **Core value:** SAS programmers can open an existing project in Zed and immediately navigate, understand, and edit their code with real-time syntax highlighting and semantic intelligence.
-**Current focus:** Phase 3 (LSP Core & Diagnostics) -- COMPLETE
+**Current focus:** Phase 04 (Navigation Intelligence)
 
 ## Current Position
 
-Phase: 4
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-04-25
+Phase: 04 (Navigation Intelligence) — EXECUTING
+Plan: 2 of 3
+Status: Completed 04-01 Symbol Index
+Last activity: 2026-04-26 -- Completed 04-01 Symbol Index
 
-Progress: [██████████] 100%
+Progress: [█████████░] 86%
 
 ## Performance Metrics
 
@@ -62,6 +62,7 @@ Progress: [██████████] 100%
 | Phase 03-lsp-core-diagnostics P02 | 6min | 2 tasks | 5 files |
 | Phase 03-lsp-core-diagnostics P03 | 2min | 1 tasks | 3 files |
 | Phase 03-lsp-core-diagnostics P04 | 2min | 1 tasks | 3 files |
+| Phase 04-navigation-intelligence P01 | 5min | 2 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -99,6 +100,9 @@ Recent decisions affecting current work:
 - [03-03]: UNCLOSED_CONSTRUCT code uses RUN; as best guess since generic code cannot determine specific construct type
 - [03-04]: esbuild format set to ESM because server.ts uses import.meta.url for __dirname resolution
 - [03-04]: web-tree-sitter listed in esbuild external array since WASM module cannot be bundled
+- [04-01]: Text-based regex scanning for macro call sites (user calls parse as ERROR nodes)
+- [04-01]: Built-in SAS keyword exclusion set prevents false positives in macro call detection
+- [04-01]: escapeRegex() sanitizes user-provided names before RegExp construction (T-04-01 DoS mitigation)
 
 ### Pending Todos
 
@@ -119,8 +123,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: --stopped-at
-Stopped at: Phase 4 context gathered
-Resume file: --resume-file
+Last session: Completed 04-01 Symbol Index
+Stopped at: Completed 04-01-PLAN.md
+Resume file: .planning/phases/04-navigation-intelligence/04-02-PLAN.md
 
 **Planned Phase:** 04 (Navigation Intelligence) — 3 plans — 2026-04-26T05:01:02.985Z
