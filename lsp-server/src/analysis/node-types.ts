@@ -92,6 +92,8 @@ export const SYMBOL_KINDS = {
   MACRO: "macro",
   VARIABLE: "variable",
   PARAMETER: "parameter",
+  DATASET: "dataset",
+  LIBRARY: "library",
 } as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[keyof typeof SYMBOL_KINDS];
