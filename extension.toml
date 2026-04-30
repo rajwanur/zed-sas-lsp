@@ -5,6 +5,14 @@ version = "0.1.0"
 schema_version = 1
 authors = ["Rajwanur Rahman"]
 
+[lib]
+kind = "Rust"
+version = "0.7.0"
+
+[language_servers.sas-language-server]
+name = "SAS Language Server"
+languages = ["SAS"]
+
 [grammars.sas]
 repository = "https://github.com/rajwanur/tree-sitter-sas"
-commit = "77fa7222dbc3b7fa88635f895ea55fc72e702b48"
+commit = "75847179cac1568d837eba8fc808af4262d60744"
