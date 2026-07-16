@@ -2,7 +2,7 @@ name = "SAS"
 grammar = "sas"
 path_suffixes = ["sas"]
 block_comment = ["/* ", " */"]
-word_characters = "_"
+word_characters = ["_"]
 tab_size = 4
 autoclose_before = ";, )"
 
