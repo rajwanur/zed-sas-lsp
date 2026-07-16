@@ -81,6 +81,27 @@
 ; DEFINE usage keywords (display/group/analysis/across/order/computed)
 (report_usage_keyword) @keyword
 
+; --- PROC MEANS / FREQ / UNIVARIATE statement keywords ---
+; Keyed off keyword literals (not node types) because GLR conflict resolution
+; routes some statements to differently-named nodes (e.g. 'var' -> tabulate_var_statement,
+; 'histogram' -> sgplot_histogram_statement). The keyword token is always present
+; regardless of which statement rule wins, so literal keying is robust.
+"var" @keyword
+"class" @keyword
+"freq" @keyword
+"weight" @keyword
+"id" @keyword
+"types" @keyword
+"ways" @keyword
+"tables" @keyword
+"exact" @keyword
+"test" @keyword
+"histogram" @keyword
+"probplot" @keyword
+"qqplot" @keyword
+"cdfplot" @keyword
+"inset" @keyword
+
 ; --- Function calls (base SAS) ---
 (function_call
   name: (identifier) @function)
