@@ -1,0 +1,19 @@
+# --- Rust / Zed extension build output ---
+/target/
+# Compiled extension artifact at repo root (output of cargo build --target wasm32-wasip2)
+/extension.wasm
+
+# --- Nested grammar worktree (separate repo at github.com/rajwanur/tree-sitter-sas) ---
+/grammars/
+
+# --- Node.js (lsp-server has its own .gitignore for node_modules/ and dist/) ---
+node_modules/
+
+# --- Local agent / editor tooling (machine-specific, not shared) ---
+/.agent/
+/.agents/
+/.claude/
+/.gemini/
+/.gsd/
+/.zcode/
+/.superpowers/
