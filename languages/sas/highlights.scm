@@ -69,6 +69,18 @@
 "data" @keyword
 "proc" @keyword
 
+; --- PROC REPORT keywords (column/define/compute/endcomp/break/rbreak/order/line) ---
+"column" @keyword
+"define" @keyword
+"compute" @keyword
+"endcomp" @keyword
+"break" @keyword
+"rbreak" @keyword
+"order" @keyword
+"line" @keyword
+; DEFINE usage keywords (display/group/analysis/across/order/computed)
+(report_usage_keyword) @keyword
+
 ; --- Function calls (base SAS) ---
 (function_call
   name: (identifier) @function)
