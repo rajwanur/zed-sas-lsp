@@ -114,16 +114,23 @@
 (ods_statement) @keyword
 
 ; --- Macro language constructs (D-02: @preproc for visual distinction) ---
+; These container captures tint the whole macro block. The individual % keyword
+; tokens are captured as @keyword in the macro-keywords section at the end of
+; this file, which takes precedence at their exact token ranges (Zed resolves
+; overlapping captures last-wins) so the keywords stand out against the tint.
 (macro_definition) @preproc
 (macro_do_block) @preproc
 (macro_let_statement) @preproc
 (macro_global_statement) @preproc
 (macro_if_statement) @preproc
 (macro_local_statement) @preproc
+(macro_call_statement) @preproc
+(macro_put_statement) @preproc
 
 ; --- Macro functions (distinct from base SAS functions) ---
-(macro_function_call
-  name: _ @function)
+; The individual %function keyword tokens are captured by the explicit literal
+; captures in the macro-keywords section at the end of this file (which fire on
+; every built-in macro function regardless of whether the name field binds).
 
 ; --- Macro variable references (D-01: @constant) ---
 (macro_variable_reference) @constant
@@ -149,3 +156,44 @@
 
 ; --- Global statement keywords (highlight the container) ---
 (global_statement) @keyword
+
+; --- Macro keywords (SAS macro language: %macro/%mend/%do/%end/...) ---
+; These are anonymous (un-named) nodes in the grammar, matched by literal -- the
+; same pattern as the base-SAS control-flow keywords above. Placed last so they
+; win over the @preproc container captures at each keyword's exact token range,
+; making the macro keywords visually distinct from the tinted macro body.
+"%macro" @keyword
+"%mend" @keyword
+"%do" @keyword
+"%end" @keyword
+"%to" @keyword
+"%by" @keyword
+"%while" @keyword
+"%until" @keyword
+"%if" @keyword
+"%then" @keyword
+"%else" @keyword
+"%let" @keyword
+"%global" @keyword
+"%local" @keyword
+"%put" @keyword
+
+; --- Macro function names (%sysfunc/%scan/%eval/...) ---
+; Anonymous keyword tokens for SAS built-in macro functions. Captured as
+; @function to match the named-node capture in macro_function_call above, so
+; all macro function references -- whether the named field binds or the bare
+; keyword appears -- share the function color.
+"%sysfunc" @function
+"%scan" @function
+"%substr" @function
+"%upcase" @function
+"%lowcase" @function
+"%length" @function
+"%index" @function
+"%eval" @function
+"%sysevalf" @function
+"%str" @function
+"%nrstr" @function
+"%bquote" @function
+"%nrbquote" @function
+"%unquote" @function
