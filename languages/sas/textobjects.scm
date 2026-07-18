@@ -13,15 +13,18 @@
   name: (_) @class.inside
   (statement)*)
 
-; DO blocks -> block
-(do_block) @block.around
+; DO blocks -> class (Zed recognizes class/function/comment; "block" is not a
+; recognized textobject prefix and emits WARN logs. DO blocks are scoping
+; constructs like DATA steps, so class.around/inside is the closest recognized
+; category — vim cac/cic selects the nearest enclosing scope.)
+(do_block) @class.around
 (do_block
-  (statement)* @block.inside)
+  (statement)* @class.inside)
 
-; %DO blocks -> block
-(macro_do_block) @block.around
+; %DO blocks -> class (same rationale as DO blocks above)
+(macro_do_block) @class.around
 (macro_do_block
-  (statement)* @block.inside)
+  (statement)* @class.inside)
 
 ; Comments -> comment
 (block_comment) @comment.around
