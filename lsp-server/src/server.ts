@@ -21,6 +21,7 @@ import {
 import { handleCompletion, handleResolve } from "./completion.js";
 import { handleSignatureHelp } from "./signature-help.js";
 import { handleFormat } from "./formatting.js";
+import { handleHover } from "./hover.js";
 import { URI } from "vscode-uri";
 import fs from "node:fs/promises";
 
@@ -74,6 +75,7 @@ connection.onInitialize(async (params: InitializeParams) => {
       signatureHelpProvider: {
         triggerCharacters: ["("],
       },
+      hoverProvider: true,
       documentFormattingProvider: true,
     },
   };
@@ -128,6 +130,11 @@ connection.onSignatureHelp((params) =>
 // Formatting handler (FMT-01)
 connection.onDocumentFormatting((params) =>
   handleFormat(params, documents, parser!)
+);
+
+// Hover handler (Phase 2, 2A — rich documentation)
+connection.onHover((params) =>
+  handleHover(params, symbolIndex, documents, parser!)
 );
 
 /**
