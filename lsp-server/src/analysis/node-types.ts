@@ -86,6 +86,11 @@ export const DIAGNOSTIC_CODES = {
   UNUSED_PARAM: "sas.semantic.unused-param",
   UNMATCHED_DO: "sas.semantic.unmatched-do",
   UNMATCHED_END: "sas.semantic.unmatched-end",
+  // Phase 2 (2C) — new semantic rules
+  UNBALANCED_PROC_RUN: "sas.semantic.unbalanced-proc-run",
+  DEPRECATED_SYNTAX: "sas.semantic.deprecated-syntax",
+  NAMING_CONVENTION: "sas.semantic.naming-convention",
+  UNREACHABLE_AFTER_RUN: "sas.semantic.unreachable-after-run",
 } as const;
 
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[keyof typeof DIAGNOSTIC_CODES];

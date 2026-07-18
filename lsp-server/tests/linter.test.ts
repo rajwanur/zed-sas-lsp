@@ -94,7 +94,7 @@ describe("Semantic Linter Rules (DIAG-02)", () => {
 
   function getLinterDiagnostics(code: string) {
     const tree = parser.parse(code);
-    return lintSemantic(tree!.rootNode);
+    return lintSemantic(tree!.rootNode, code);
   }
 
   describe("Undeclared variable detection", () => {
@@ -169,6 +169,68 @@ describe("Semantic Linter Rules (DIAG-02)", () => {
       const diags = getLinterDiagnostics(code);
       expect(diags.length).toBeGreaterThan(0);
       expect(diags.every(d => d.severity === 2)).toBe(true);
+    });
+  });
+
+  describe("Unbalanced PROC/RUN/QUIT (Phase 2 — 2C)", () => {
+    it("flags a PROC step with no RUN; or QUIT;", () => {
+      const diags = getLinterDiagnostics("proc means data=x;\n  var age;\n");
+      expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(true);
+    });
+
+    it("does NOT flag a PROC step terminated with RUN;", () => {
+      const diags = getLinterDiagnostics("proc means data=x;\n  var age;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(false);
+    });
+
+    it("does NOT flag PROC SQL terminated with QUIT;", () => {
+      const diags = getLinterDiagnostics("proc sql;\n  select * from x;\nquit;\n");
+      expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(false);
+    });
+  });
+
+  describe("Deprecated/footgun syntax (Phase 2 — 2C)", () => {
+    it("flags options obs=0", () => {
+      const diags = getLinterDiagnostics("options obs=0;\n");
+      expect(diags.some(d => d.code === "sas.semantic.deprecated-syntax")).toBe(true);
+    });
+
+    it("does NOT flag options obs=1 (a normal value)", () => {
+      const diags = getLinterDiagnostics("options obs=1;\n");
+      expect(diags.some(d => d.code === "sas.semantic.deprecated-syntax")).toBe(false);
+    });
+  });
+
+  describe("Naming-convention checks (Phase 2 — 2C)", () => {
+    it("flags a reserved word used as a dataset name", () => {
+      // _N_ as a dataset name is a reserved-word collision.
+      const diags = getLinterDiagnostics("data _n_;\n  x = 1;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.naming-convention")).toBe(true);
+    });
+
+    it("flags a reserved word used as a variable name", () => {
+      const diags = getLinterDiagnostics("data a;\n  _error_ = 1;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.naming-convention")).toBe(true);
+    });
+
+    it("does NOT flag ordinary names", () => {
+      const diags = getLinterDiagnostics("data work.patients;\n  age = 18;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.naming-convention")).toBe(false);
+    });
+  });
+
+  describe("Unreachable code after run; (Phase 2 — 2C)", () => {
+    it("flags statements after run; within a step", () => {
+      // A statement that the grammar keeps inside the step after the run token
+      // is unreachable. Construct a case the parser keeps within the step.
+      // (Most real-world cases: a stray assignment after run; before the next step.)
+      const diags = getLinterDiagnostics("data a;\n  x = 1;\nrun;\n  y = 2;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.unreachable-after-run")).toBe(true);
+    });
+
+    it("does NOT flag code when run; is the last statement", () => {
+      const diags = getLinterDiagnostics("data a;\n  x = 1;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.unreachable-after-run")).toBe(false);
     });
   });
 

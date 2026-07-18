@@ -291,6 +291,194 @@ const unmatchedBlocksRule: LintRule = {
 };
 
 /**
+ * Rule 5 (Phase 2 — 2C): unbalanced PROC/RUN/QUIT.
+ *
+ * Flags a `proc_step` that has no closing `run;` or `quit;` as a direct
+ * child. Generalizes the unmatched-DO rule to PROC steps. Common in clinical
+ * code where a step is accidentally left unterminated.
+ */
+const unbalancedProcRunRule: LintRule = {
+  id: "unbalanced-proc-run",
+  run: (tree) => {
+    const diagnostics: Diagnostic[] = [];
+    const procs = findNodesByType(tree, NODE_TYPES.proc_step);
+    for (const proc of procs) {
+      // A properly terminated PROC has `run` or `quit` as a direct child.
+      const terminated = proc.children.some(
+        c => c.type === "run" || c.type === "quit",
+      );
+      if (!terminated) {
+        // Range the diagnostic on the proc_name if present (more precise than
+        // the whole step), else the proc_step itself.
+        const nameNode = proc.childForFieldName("name");
+        const range = nameNode ? nodeToRange(nameNode) : nodeToRange(proc);
+        diagnostics.push({
+          severity: WARNING,
+          range,
+          message: "PROC step has no terminating RUN; or QUIT;",
+          source: "sas",
+          code: DIAGNOSTIC_CODES.UNBALANCED_PROC_RUN,
+        });
+      }
+    }
+    return diagnostics;
+  },
+};
+
+/**
+ * Rule 6 (Phase 2 — 2C): deprecated/footgun syntax.
+ *
+ * A small curated list of known SAS footguns, matched by AST + text:
+ *   - `options obs=0;` — silently drops observations; almost always a mistake.
+ *   - More entries can be appended to the FOOTGUNS list as needed.
+ */
+const FOOTGUNS: Array<{ regex: RegExp; message: string }> = [
+  {
+    // Match `obs=0` as a top-level option (not obs=0 inside a dataset option).
+    regex: /\boptions\b[^;]*\bobs\s*=\s*0\b/i,
+    message: "options obs=0 silently drops all observations; likely unintended",
+  },
+];
+
+const deprecatedSyntaxRule: LintRule = {
+  id: "deprecated-syntax",
+  run: (tree, text) => {
+    const diagnostics: Diagnostic[] = [];
+    const optionsStmts = findNodesByType(tree, NODE_TYPES.options_statement);
+    for (const stmt of optionsStmts) {
+      // Re-derive the statement text from the document text by range.
+      const start = stmt.startIndex;
+      const end = stmt.endIndex;
+      const stmtText = text.slice(start, end);
+      for (const fg of FOOTGUNS) {
+        if (fg.regex.test(stmtText)) {
+          diagnostics.push({
+            severity: WARNING,
+            range: nodeToRange(stmt),
+            message: fg.message,
+            source: "sas",
+            code: DIAGNOSTIC_CODES.DEPRECATED_SYNTAX,
+          });
+        }
+      }
+    }
+    return diagnostics;
+  },
+};
+
+/**
+ * SAS reserved words that should not be used as dataset/variable names.
+ * (Curated short list — the full set is large; this covers the most common
+ * collisions that cause silent bugs.)
+ */
+const RESERVED_NAMES = new Set([
+  "_ALL_", "_CHARACTER_", "_NUMERIC_", "_N_", "_ERROR_",
+  "AND", "OR", "NOT", "EQ", "NE", "GT", "LT", "GE", "LE",
+  "IN", "NOTIN",
+]);
+
+/** SAS name length limit (names + variable names). */
+const SAS_NAME_MAX_LENGTH = 32;
+
+/**
+ * Rule 7 (Phase 2 — 2C): naming-convention checks.
+ *
+ * Flags dataset and variable names that are either reserved words or exceed
+ * the SAS 32-character name limit. Checks `data_name` (datasets) and
+ * `assignment_statement` targets (variables). Style-oriented (Warning).
+ */
+const namingConventionRule: LintRule = {
+  id: "naming-convention",
+  run: (tree) => {
+    const diagnostics: Diagnostic[] = [];
+
+    // Dataset names: check the dataset identifier inside data_name nodes.
+    const dataNames = findNodesByType(tree, NODE_TYPES.data_name);
+    for (const dn of dataNames) {
+      // data_name has a `dataset` field (and optional `library`).
+      const dsNode = dn.childForFieldName("dataset");
+      const name = dsNode?.text ?? dn.text;
+      checkName(name, dn, "Dataset", diagnostics);
+    }
+
+    // Variable names: the assignment target identifier.
+    const assigns = findNodesByType(tree, NODE_TYPES.assignment_statement);
+    for (const a of assigns) {
+      const target = a.children[0];
+      if (target?.type === NODE_TYPES.identifier) {
+        checkName(target.text, target, "Variable", diagnostics);
+      }
+    }
+    return diagnostics;
+  },
+};
+
+function checkName(
+  name: string,
+  node: SyntaxNode,
+  kind: string,
+  diagnostics: Diagnostic[],
+): void {
+  const upper = name.toUpperCase();
+  if (RESERVED_NAMES.has(upper)) {
+    diagnostics.push({
+      severity: WARNING,
+      range: nodeToRange(node),
+      message: `${kind} name '${name}' is a reserved word and may cause ambiguity`,
+      source: "sas",
+      code: DIAGNOSTIC_CODES.NAMING_CONVENTION,
+    });
+  } else if (name.length > SAS_NAME_MAX_LENGTH) {
+    diagnostics.push({
+      severity: WARNING,
+      range: nodeToRange(node),
+      message: `${kind} name '${name}' exceeds the ${SAS_NAME_MAX_LENGTH}-character SAS limit`,
+      source: "sas",
+      code: DIAGNOSTIC_CODES.NAMING_CONVENTION,
+    });
+  }
+}
+
+/**
+ * Rule 8 (Phase 2 — 2C): unreachable code after run;/quit;.
+ *
+ * The SAS grammar kicks statements after a terminating `run;`/`quit;` out of
+ * the step — they parse as ERROR nodes (or a bare run_statement) at the top
+ * level. This rule flags an ERROR node that immediately follows a terminated
+ * data_step/proc_step, since such statements are unreachable (the step has
+ * ended). The diagnostics pipeline already surfaces the ERROR as a syntax
+ * error; this rule adds the semantic "why": the code is after a terminator.
+ */
+const unreachableAfterRunRule: LintRule = {
+  id: "unreachable-after-run",
+  run: (tree) => {
+    const diagnostics: Diagnostic[] = [];
+    const children = tree.children;
+    for (let i = 1; i < children.length; i++) {
+      const prev = children[i - 1];
+      const curr = children[i];
+      // Previous sibling is a terminated step (data_step/proc_step ending in
+      // run/quit); current sibling is an ERROR node => unreachable code.
+      const prevIsTerminatedStep =
+        (prev.type === NODE_TYPES.data_step || prev.type === NODE_TYPES.proc_step) &&
+        prev.children.some(c => c.type === "run" || c.type === "quit");
+      if (prevIsTerminatedStep && curr.type === "ERROR") {
+        // Use the ERROR node's first child as the precise range, if any.
+        const target = curr.children[0] ?? curr;
+        diagnostics.push({
+          severity: WARNING,
+          range: nodeToRange(target),
+          message: "Statement appears after a terminated step (run;/quit;) and is unreachable",
+          source: "sas",
+          code: DIAGNOSTIC_CODES.UNREACHABLE_AFTER_RUN,
+        });
+      }
+    }
+    return diagnostics;
+  },
+};
+
+/**
  * The full rule registry. New rules append here.
  */
 export const RULES: LintRule[] = [
@@ -298,6 +486,10 @@ export const RULES: LintRule[] = [
   missingMendLabelRule,
   unusedParamRule,
   unmatchedBlocksRule,
+  unbalancedProcRunRule,
+  deprecatedSyntaxRule,
+  namingConventionRule,
+  unreachableAfterRunRule,
 ];
 
 /**
