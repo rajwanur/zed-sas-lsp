@@ -13,8 +13,10 @@ import {
   PROC_CATALOG,
   FUNCTION_CATALOG,
   AUTO_MACRO_VARS,
-  type FunctionEntry,
 } from "./catalogs.js";
+// Phase 2: formatFunctionDoc extracted to the shared doc-renderer module so
+// hover (2A) can reuse it. The FunctionEntry type is no longer needed here.
+import { formatFunctionDoc } from "./doc-renderer.js";
 
 /**
  * Per COMP-01, COMP-02, COMP-04: Completion handler that routes by trigger character.
@@ -242,13 +244,6 @@ function extractLibraryRefBeforeDot(lineText: string, dotChar: number): string |
     i--;
   }
   return id.length > 0 ? id : null;
-}
-
-function formatFunctionDoc(entry: FunctionEntry): string {
-  const params = entry.params
-    .map(p => `${p.name}: ${p.type}${p.required ? "" : " (optional)"}`)
-    .join("\n");
-  return `${entry.description}\n\nParameters:\n${params}\n\nReturns: ${entry.returnType}`;
 }
 
 /**

@@ -96,6 +96,15 @@ export const SYMBOL_KINDS = {
   PARAMETER: "parameter",
   DATASET: "dataset",
   LIBRARY: "library",
+  // Phase 2 additions — cursor-symbol kinds for hover/completion classification.
+  // These are not stored in SymbolIndex (only the 5 above are); they classify
+  // the token under the cursor for lookup against the catalog data layer.
+  PROC: "proc",
+  FUNCTION: "function",
+  MACRO_FUNCTION: "macro-function",
+  KEYWORD: "keyword",
+  STATEMENT: "statement",
+  FORMAT: "format",
 } as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[keyof typeof SYMBOL_KINDS];

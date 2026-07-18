@@ -12,149 +12,17 @@ import type { Node as SyntaxNode, Parser } from "web-tree-sitter";
 import type { TextDocuments, TextDocument } from "vscode-languageserver/node.js";
 import { SymbolIndex, type SymbolEntry } from "./symbol-index.js";
 import { NODE_TYPES, SYMBOL_KINDS, type SymbolKind } from "./analysis/node-types.js";
-import { findNodeAtPosition, findNodesByType } from "./analysis/ast-helpers.js";
+import { findNodesByType } from "./analysis/ast-helpers.js";
 import { nodeToRange } from "./utils/position.js";
-
-/**
- * Represents the symbol identified under the cursor position.
- */
-interface CursorSymbol {
-  name: string;       // the symbol name (without & or %)
-  kind: SymbolKind;   // macro, variable, or parameter
-  range: Range;       // range of the symbol at cursor
-}
-
-/**
- * Identify what symbol is under the cursor position.
- *
- * Strategy (D-10):
- * 1. Parse the document at cursor position
- * 2. Find the deepest AST node at that position
- * 3. Check node type:
- *    - macro_variable_reference: the &varname under cursor -> variable or parameter
- *    - identifier in various contexts -> macro name
- * 4. For macro calls (%mymacro), the text parses as ERROR nodes,
- *    so fall back to text-based detection: check if the character
- *    before the cursor is '%' and the following text matches a known macro name.
- */
-function identifyCursorSymbol(
-  position: { line: number; character: number },
-  document: TextDocument,
-  rootNode: SyntaxNode,
-  symbolIndex: SymbolIndex
-): CursorSymbol | null {
-  const row = position.line;
-  const col = position.character;
-
-  // Try AST-based identification first
-  let node = findNodeAtPosition(rootNode, row, col);
-  if (node) {
-    // If we landed on an anonymous node (e.g., '&'), walk up to the first named ancestor
-    if (!node.isNamed && node.parent) {
-      node = node.parent;
-    }
-    // Case 1: macro_variable_reference node (well-formed &varname)
-    if (node.type === NODE_TYPES.macro_variable_reference) {
-      const nameNode = node.childForFieldName("name");
-      if (nameNode) {
-        const name = nameNode.text;
-        // Check if it's a known variable or parameter
-        const entries = symbolIndex.lookup(name);
-        const varEntry = entries.find(e => e.kind === SYMBOL_KINDS.VARIABLE || e.kind === SYMBOL_KINDS.PARAMETER);
-        if (varEntry) {
-          return {
-            name,
-            kind: varEntry.kind,
-            range: nodeToRange(node),
-          };
-        }
-        // Unknown variable -- still navigable if we can find it
-        return {
-          name,
-          kind: SYMBOL_KINDS.VARIABLE,
-          range: nodeToRange(node),
-        };
-      }
-    }
-
-    // Case 2: identifier inside macro_parameters -> parameter
-    if (node.type === NODE_TYPES.identifier) {
-      const parent = node.parent;
-
-      // identifier in macro_definition name field -> macro definition
-      if (parent?.type === NODE_TYPES.macro_definition) {
-        return {
-          name: node.text,
-          kind: SYMBOL_KINDS.MACRO,
-          range: nodeToRange(node),
-        };
-      }
-
-      // identifier in macro_parameter name field -> parameter
-      if (parent?.type === NODE_TYPES.macro_parameter) {
-        return {
-          name: node.text,
-          kind: SYMBOL_KINDS.PARAMETER,
-          range: nodeToRange(node),
-        };
-      }
-
-      // identifier in macro_let_statement name field -> variable definition
-      if (parent?.type === NODE_TYPES.macro_let_statement) {
-        return {
-          name: node.text,
-          kind: SYMBOL_KINDS.VARIABLE,
-          range: nodeToRange(node),
-        };
-      }
-
-      // identifier that is a macro call site (check against index)
-      const entries = symbolIndex.lookup(node.text);
-      const macroEntry = entries.find(e => e.kind === SYMBOL_KINDS.MACRO);
-      if (macroEntry) {
-        return {
-          name: node.text,
-          kind: SYMBOL_KINDS.MACRO,
-          range: nodeToRange(node),
-        };
-      }
-    }
-  }
-
-  // Case 3: Text-based macro call detection (ERROR node workaround)
-  // Check if cursor is on a %macroname pattern in the text
-  const lineText = document.getText({
-    start: { line: row, character: 0 },
-    end: { line: row, character: col + 100 }, // look ahead
-  });
-
-  // Find %name pattern that includes the cursor position
-  const macroPattern = /%([a-zA-Z_][a-zA-Z0-9_]*)/g;
-  let match;
-  while ((match = macroPattern.exec(lineText)) !== null) {
-    const matchStart = match.index;
-    const matchEnd = match.index + match[0].length;
-    // The '%' is at matchStart, name starts at matchStart+1
-    const nameStart = matchStart + 1;
-    if (col >= nameStart && col < matchEnd) {
-      const macroName = match[1];
-      const entries = symbolIndex.lookup(macroName);
-      const macroEntry = entries.find(e => e.kind === SYMBOL_KINDS.MACRO);
-      if (macroEntry) {
-        return {
-          name: macroName,
-          kind: SYMBOL_KINDS.MACRO,
-          range: {
-            start: { line: row, character: matchStart },
-            end: { line: row, character: matchEnd },
-          },
-        };
-      }
-    }
-  }
-
-  return null;
-}
+// Phase 2: cursor-symbol identification extracted to a shared module so hover
+// (2A) and zone completion (2B) can reuse it. Navigation uses
+// `identifyNavigationSymbol`, which filters to the navigable kinds
+// (macro/variable/parameter) — preserving the pre-Phase-2 semantics now that
+// the shared `identifyCursorSymbol` classifies more token kinds for hover.
+import {
+  identifyNavigationSymbol,
+  type CursorSymbol,
+} from "./analysis/cursor-symbol.js";
 
 /**
  * Per D-08: textDocument/definition handler.
@@ -173,7 +41,7 @@ export function handleDefinition(
   const tree = parser.parse(doc.getText());
   if (!tree) return null;
 
-  const cursor = identifyCursorSymbol(params.position, doc, tree.rootNode, symbolIndex);
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
   if (!cursor) return null;
 
   // Find matching definitions
@@ -204,7 +72,7 @@ export function handleReferences(
   const tree = parser.parse(doc.getText());
   if (!tree) return null;
 
-  const cursor = identifyCursorSymbol(params.position, doc, tree.rootNode, symbolIndex);
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
   if (!cursor) return null;
 
   const getText = (uri: string) => {
@@ -239,7 +107,7 @@ export function handleRename(
   const tree = parser.parse(doc.getText());
   if (!tree) return null;
 
-  const cursor = identifyCursorSymbol(params.position, doc, tree.rootNode, symbolIndex);
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
   if (!cursor) return null;
 
   const newName = params.newName;
@@ -316,7 +184,7 @@ export function handlePrepareRename(
   const tree = parser.parse(doc.getText());
   if (!tree) return null;
 
-  const cursor = identifyCursorSymbol(params.position, doc, tree.rootNode, symbolIndex);
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
   if (!cursor) return null;
 
   // Per D-20: Reject automatic &SYS* variables

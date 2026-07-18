@@ -93,3 +93,27 @@ export function findNodeAtPosition(rootNode: SyntaxNode, row: number, column: nu
 
   return null;
 }
+
+/**
+ * Return the ancestor chain of the deepest node at (row, column), ordered
+ * nearest-first: `[deepestNode, parent, grandparent, ... root]`.
+ *
+ * Phase 2 (2B zone classification) walks this chain to find the nearest
+ * zone-defining ancestor (data_step / proc_step / macro_definition / etc.).
+ * Uses `findNodeAtPosition` then walks `.parent`.
+ */
+export function getAncestorsAtPosition(
+  rootNode: SyntaxNode,
+  row: number,
+  column: number,
+): SyntaxNode[] {
+  const deepest = findNodeAtPosition(rootNode, row, column);
+  if (!deepest) return [];
+  const chain: SyntaxNode[] = [deepest];
+  let current: SyntaxNode | null = deepest.parent;
+  while (current) {
+    chain.push(current);
+    current = current.parent;
+  }
+  return chain;
+}

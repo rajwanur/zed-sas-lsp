@@ -107,13 +107,13 @@ export interface PubsdataStatement {
 }
 
 /** A `pubsdata/Procedures/en/*.json` file (single object, not a list). */
-interface PubsdataProcedureFile {
+export interface PubsdataProcedureFile {
   name?: string;
   statements?: PubsdataStatement[];
 }
 
 /** A `pubsdata/Functions/en/base.json|macro.json` (bare array). */
-interface PubsdataFunction {
+export interface PubsdataFunction {
   name?: string;
   description?: string;
   syntax?: { help?: string; arguments?: PubsdataArg[] };
