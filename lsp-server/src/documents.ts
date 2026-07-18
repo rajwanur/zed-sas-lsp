@@ -47,11 +47,13 @@ export function setupDocuments(
       if (!doc || doc.version !== version) return;
 
       if (!parser) return;
-      const tree = parser.parse(doc.getText());
+      const sourceText = doc.getText();
+      const tree = parser.parse(sourceText);
 
-      // Per D-15: Push diagnostics (syntax errors + semantic warnings)
+      // Per D-15: Push diagnostics (syntax errors + semantic warnings).
+      // Phase 2 (2C): pass the raw text so lint rules can do regex-level checks.
       const syntaxDiags = collectErrors(tree!.rootNode);
-      const semanticDiags = lintSemantic(tree!.rootNode);
+      const semanticDiags = lintSemantic(tree!.rootNode, sourceText);
       const diagnostics = [...syntaxDiags, ...semanticDiags];
       connection.sendDiagnostics({
         uri,
