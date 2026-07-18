@@ -1,34 +1,52 @@
 /**
- * Static SAS data catalogs for completion and signature help.
- * Per D-03: Hardcoded TypeScript constants. No external data files or API calls.
- * Per D-02: Function catalog entries have label+kind for initial completion;
- *   detail+documentation are added by resolve handler in Plan 02.
+ * SAS data catalogs for completion and signature help.
+ *
+ * Phase 1: this module is now a thin consumer of `catalog-provider.ts`, which
+ * loads the adopted JSON assets (from `sassoftware/vscode-sas-extension`
+ * v1.20.0, Apache-2.0 — see `src/data/README.md`) and merges them with the
+ * MIC-curated overlay defined below.
+ *
+ * Public API is unchanged from the original D-03 design: the same exported
+ * names (`ParamInfo`, `FunctionEntry`, `ProcEntry`, `SAS_KEYWORDS`,
+ * `PROC_CATALOG`, `FUNCTION_CATALOG`, `AUTO_MACRO_VARS`) with the same shapes.
+ * What changed is the source of the breadth — the adopted JSON contributes
+ * hundreds of additional entries, while the hand-curated data below is the
+ * high-fidelity overlay (typed params, curated descriptions) that takes
+ * precedence on conflicts.
+ *
+ * Historical notes preserved:
+ * - Per D-02: Function catalog entries have label+kind for initial completion;
+ *   detail+documentation are added by resolve handler.
+ * - Per D-04, D-05: the interface shapes below.
  */
 
-// -- Interfaces (D-04, D-05) --
+import {
+  buildCatalog,
+  type ParamInfo,
+  type FunctionEntry,
+  type ProcEntry,
+} from "./catalog-provider.js";
 
-export interface ParamInfo {
-  name: string;
-  type: string;
-  required: boolean;
-}
+// Re-export the typed contract so consumers can keep importing from here.
+export { type ParamInfo, type FunctionEntry, type ProcEntry };
 
-export interface FunctionEntry {
-  name: string;
-  params: ParamInfo[];
-  returnType: string;
-  description: string;
-}
+// ---------------------------------------------------------------------------
+// MIC-curated overlay (high-fidelity layer).
+//
+// These literals are the data MIC hand-authored before Phase 1. They carry
+// typed parameter detail (`ParamInfo[]`) that the adopted JSON lacks, so they
+// win on conflicts during the merge. The breadth (every other entry) comes
+// from the adopted JSON via catalog-provider.
+//
+// Prefixing these with MIC_ keeps them private to this module; the public
+// exports (SAS_KEYWORDS etc.) are derived from the merged catalog below.
+// ---------------------------------------------------------------------------
 
-export interface ProcEntry {
-  name: string;
-  statements: string[];
-  description: string;
-}
+// -- Interfaces (D-04, D-05) are re-exported from catalog-provider above. --
 
-// -- SAS Keywords (~100) --
+// -- SAS Keywords (~100) — overlay only --
 
-export const SAS_KEYWORDS: string[] = [
+const MIC_KEYWORDS_OVERLAY: readonly string[] = [
   "DATA",
   "PROC",
   "RUN",
@@ -149,7 +167,7 @@ export const SAS_KEYWORDS: string[] = [
 
 // -- PROC Catalog (Top 20) --
 
-export const PROC_CATALOG: Record<string, ProcEntry> = {
+const MIC_PROC_OVERLAY: Record<string, ProcEntry> = {
   MEANS: {
     name: "MEANS",
     statements: ["VAR", "CLASS", "BY", "OUTPUT", "WAYS", "TYPES", "FREQ", "WEIGHT"],
@@ -254,7 +272,7 @@ export const PROC_CATALOG: Record<string, ProcEntry> = {
 
 // -- Function Catalog (~80 built-in functions) --
 
-export const FUNCTION_CATALOG: Record<string, FunctionEntry> = {
+const MIC_FUNCTION_OVERLAY: Record<string, FunctionEntry> = {
   SUBSTR: {
     name: "SUBSTR",
     params: [
@@ -1002,7 +1020,7 @@ export const FUNCTION_CATALOG: Record<string, FunctionEntry> = {
 
 // -- Automatic Macro Variables (~30) --
 
-export const AUTO_MACRO_VARS: Array<{ name: string; description: string }> = [
+const MIC_AUTO_MACRO_VARS_OVERLAY: ReadonlyArray<{ name: string; description: string }> = [
   { name: "SYSDATE", description: "Current date as DDMMMYY (e.g., 26APR26)" },
   { name: "SYSDATE9", description: "Current date as DDMMMYYYY (e.g., 26APR2026)" },
   { name: "SYSTIME", description: "Current time as HH:MM" },
@@ -1035,3 +1053,31 @@ export const AUTO_MACRO_VARS: Array<{ name: string; description: string }> = [
   { name: "SYSSIZEOFPTR", description: "Size of a pointer in bytes for the SAS session" },
   { name: "SYSNOBS", description: "Number of observations in the most recently processed dataset" },
 ];
+
+// ---------------------------------------------------------------------------
+// Public catalog — merged from the MIC overlay above + adopted JSON.
+//
+// `buildCatalog` (catalog-provider.ts) loads the JSON assets once and merges:
+// overlay wins on conflict (typed params, curated descriptions); JSON fills
+// in every entry MIC never curated. The result is memoized at the provider
+// level, so this top-level call happens exactly once per process.
+//
+// Shape contract preserved verbatim:
+//   - SAS_KEYWORDS: string[] (iterable, overlay order first)
+//   - PROC_CATALOG: Record<string, ProcEntry> keyed by UPPERCASE name
+//   - FUNCTION_CATALOG: Record<string, FunctionEntry> keyed by UPPERCASE name
+//   - AUTO_MACRO_VARS: Array<{ name, description }> (overlay-first order)
+// ---------------------------------------------------------------------------
+
+const __merged = buildCatalog({
+  keywords: MIC_KEYWORDS_OVERLAY,
+  procedures: MIC_PROC_OVERLAY,
+  functions: MIC_FUNCTION_OVERLAY,
+  autoMacroVars: MIC_AUTO_MACRO_VARS_OVERLAY,
+});
+
+export const SAS_KEYWORDS: string[] = __merged.keywords;
+export const PROC_CATALOG: Record<string, ProcEntry> = __merged.procedures;
+export const FUNCTION_CATALOG: Record<string, FunctionEntry> = __merged.functions;
+export const AUTO_MACRO_VARS: Array<{ name: string; description: string }> =
+  __merged.autoMacroVars;
