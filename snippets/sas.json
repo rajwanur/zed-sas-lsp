@@ -1,0 +1,83 @@
+{
+  "proc print": {
+    "prefix": "proc print",
+    "body": ["proc print data=${1:sashelp.class};", "\t${2:var age;}", "run;"],
+    "description": "PROC PRINT template — prints observations from a dataset."
+  },
+  "proc means": {
+    "prefix": "proc means",
+    "body": ["proc means data=${1:sashelp.class};", "\tvar ${2:age};", "run;"],
+    "description": "PROC MEANS template — computes descriptive statistics."
+  },
+  "proc freq": {
+    "prefix": "proc freq",
+    "body": ["proc freq data=${1:sashelp.class};", "\ttables ${2:age};", "run;"],
+    "description": "PROC FREQ template — computes frequency tables."
+  },
+  "proc import": {
+    "prefix": "proc import",
+    "body": [
+      "proc import datafile=\"${1:input.csv}\" out=${2:work.imported} dbms=${3:csv} replace;",
+      "run;"
+    ],
+    "description": "PROC IMPORT template — imports an external data file."
+  },
+  "proc export": {
+    "prefix": "proc export",
+    "body": [
+      "proc export data=${1:work.exported} outfile=\"${2:output.csv}\" dbms=${3:csv} replace;",
+      "run;"
+    ],
+    "description": "PROC EXPORT template — exports a dataset to an external file."
+  },
+  "proc sql": {
+    "prefix": "proc sql",
+    "body": [
+      "proc sql;",
+      "\tselect ${1:column}",
+      "\tfrom ${2:dataset}",
+      "\twhere ${3:condition};",
+      "quit;"
+    ],
+    "description": "PROC SQL template — runs a SQL query against SAS datasets."
+  },
+  "proc sort": {
+    "prefix": "proc sort",
+    "body": ["proc sort data=${1:work.in} out=${2:work.sorted};", "\tby ${3:age};", "run;"],
+    "description": "PROC SORT template — sorts a dataset by key variables."
+  },
+  "data step": {
+    "prefix": "data step",
+    "body": [
+      "data ${1:work.out};",
+      "\tset ${2:work.in};",
+      "\t${3:/* new variable assignments */}",
+      "run;"
+    ],
+    "description": "DATA step template — reads/transforms a dataset."
+  },
+  "data merge": {
+    "prefix": "data merge",
+    "body": [
+      "data ${1:work.merged};",
+      "\tmerge ${2:work.a} ${3:work.b};",
+      "\tby ${4:key};",
+      "run;"
+    ],
+    "description": "DATA step merge template — merges two datasets by key."
+  },
+  "macro definition": {
+    "prefix": "macro",
+    "body": [
+      "%macro ${1:name}(${2:params});",
+      "\t${3:/* macro body */}",
+      "%mend ${1:name};"
+    ],
+    "description": "%MACRO definition template — defines a reusable macro."
+  },
+  "libname": {
+    "prefix": "libname",
+    "body": ["libname ${1:work} \"${2:/path/to/folder}\";"],
+    "description": "LIBNAME statement — assigns a library reference to a folder."
+  }
+}
