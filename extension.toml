@@ -15,4 +15,4 @@ languages = ["SAS"]
 
 [grammars.sas]
 repository = "https://github.com/rajwanur/tree-sitter-sas"
-commit = "8691a037fc15f932972a0b9b5bd97496bbe8c433"
+commit = "ae9fb23fec86ae84453935c70c7354016c9588b1"
