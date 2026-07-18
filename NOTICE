@@ -1,0 +1,17 @@
+MIC (zed-sas)
+Copyright (c) the MIC contributors
+
+=========================================================================
+This product includes software and data developed by SAS Institute Inc.
+and contributed to the `sassoftware/vscode-sas-extension` project
+(https://github.com/sassoftware/vscode-sas-extension), package `sas-lsp`,
+licensed under the Apache License, Version 2.0.
+
+Specifically, the SAS catalog JSON data under `lsp-server/src/data/server-data/`
+and `lsp-server/src/data/pubsdata/` was adopted verbatim from tag `v1.20.0`
+(commit 4d1928a88e9d7cacde87545d028738fd69ef9f6c) of that project.
+
+The full text of the Apache License 2.0 is reproduced in
+`lsp-server/src/data/LICENSE.apache`. The provenance and re-sync instructions
+for this data are documented in `lsp-server/src/data/README.md`.
+=========================================================================
