@@ -167,7 +167,10 @@ describe("Completion Integration", () => {
   }
 
   it("default trigger returns keywords, PROCs, and functions", () => {
-    const code = "data mydata; x = 1; run;\n";
+    // Phase 2 (2B): PROCs are offered at global scope. Use an empty top-level
+    // line so the zone classifier returns "global" and the full set (keywords +
+    // PROCs + functions) is offered.
+    const code = "\n";
     const files = new Map<string, string>();
     files.set("file:///test.sas", code);
     const documents = createMockDocuments(files);
@@ -176,7 +179,7 @@ describe("Completion Integration", () => {
     index.updateFile("file:///test.sas", tree!.rootNode);
 
     const result = handleCompletion(
-      { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 1 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+      { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 0 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
       index,
       documents,
       parser

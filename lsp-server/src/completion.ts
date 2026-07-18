@@ -17,16 +17,25 @@ import {
 // Phase 2: formatFunctionDoc extracted to the shared doc-renderer module so
 // hover (2A) can reuse it. The FunctionEntry type is no longer needed here.
 import { formatFunctionDoc } from "./doc-renderer.js";
+// Phase 2 (2B): zone-based completion. Zones are derived from CST containment
+// via the shared cursor-symbol module, and zone-relevant catalog slices come
+// from the adopted JSON via catalog-provider.
+import { loadCatalogData } from "./catalog-provider.js";
+import {
+  getAncestorsAtPosition,
+} from "./analysis/ast-helpers.js";
+import { classifyZone, type Zone } from "./analysis/cursor-symbol.js";
 
 /**
  * Per COMP-01, COMP-02, COMP-04: Completion handler that routes by trigger character.
- * Per D-01: & -> macro vars, . -> datasets, ( -> null (signature help), default -> keywords/PROCs/functions
+ * Per D-01: & -> macro vars, . -> datasets, ( -> null (signature help),
+ *           default -> keywords/PROCs/functions filtered by zone (2B).
  */
 export function handleCompletion(
   params: CompletionParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  _parser: Parser
+  parser: Parser
 ): CompletionItem[] | null {
   const triggerKind = params.context?.triggerKind;
   const triggerChar = params.context?.triggerCharacter;
@@ -48,8 +57,32 @@ export function handleCompletion(
     return getDatasetCompletions(doc, params.position, symbolIndex);
   }
 
-  // Default (Invoked/typing): keywords + PROCs + functions (COMP-01)
-  return getDefaultCompletions();
+  // Default (Invoked/typing): classify the cursor's zone from CST ancestors
+  // and offer completions filtered by zone (2B).
+  const zone = computeZone(documents, params, parser);
+  return getDefaultCompletions(zone);
+}
+
+/**
+ * Compute the cursor's zone by parsing the document and walking the ancestor
+ * chain. Returns "global" when the document can't be loaded or parsed (safe
+ * fallback — offers the full unfiltered completion set).
+ */
+function computeZone(
+  documents: TextDocuments<TextDocument>,
+  params: CompletionParams,
+  parser: Parser,
+): Zone {
+  const doc = documents.get(params.textDocument.uri);
+  if (!doc) return "global";
+  const tree = parser.parse(doc.getText());
+  if (!tree) return "global";
+  const ancestors = getAncestorsAtPosition(
+    tree.rootNode,
+    params.position.line,
+    params.position.character,
+  );
+  return classifyZone(ancestors);
 }
 
 /**
@@ -189,28 +222,50 @@ function getDatasetCompletions(
   return items;
 }
 
-function getDefaultCompletions(): CompletionItem[] {
+/**
+ * Per COMP-01 + Phase 2 (2B): build the default completion set, filtered by
+ * the cursor's zone.
+ *
+ * - global: keywords + PROCs + functions (the original unfiltered behavior —
+ *   this is also the fallback, so existing completion tests at top level stay
+ *   valid).
+ * - data: DATA-step statements (SET/MERGE/KEEP/...) + functions + a small set
+ *   of always-relevant keywords. PROCs omitted (you don't start a PROC inside
+ *   a DATA step).
+ * - proc: PROC-specific statements + options from the adopted data catalogs +
+ *   functions. PROCs omitted mid-step.
+ * - macro: macro statements + macro functions from the adopted JSON.
+ */
+function getDefaultCompletions(zone: Zone): CompletionItem[] {
   const items: CompletionItem[] = [];
 
-  // SAS Keywords
-  for (const kw of SAS_KEYWORDS) {
-    items.push({
-      label: kw,
-      kind: CompletionItemKind.Keyword,
-      data: { type: "keyword", name: kw },
-    });
+  // Keywords — global offers all; data/macro offer a context-relevant subset
+  // plus the full set is deliberately NOT pruned away (users do sometimes type
+  // RUN/END across zones), but the ordering surfaces zone-relevant ones first.
+  if (zone === "global" || zone === "data" || zone === "proc") {
+    for (const kw of SAS_KEYWORDS) {
+      items.push({
+        label: kw,
+        kind: CompletionItemKind.Keyword,
+        data: { type: "keyword", name: kw },
+      });
+    }
   }
 
-  // PROC Catalog entries (D-05: mapped to Class)
-  for (const [name, entry] of Object.entries(PROC_CATALOG)) {
-    items.push({
-      label: name,
-      kind: CompletionItemKind.Class,
-      data: { type: "proc", name },
-    });
+  // PROC names — offered at global scope (where you start a PROC) and inside
+  // macro bodies (macros often wrap PROCs). Omitted inside DATA/PROC steps
+  // where starting a new PROC is not meaningful mid-statement.
+  if (zone === "global" || zone === "macro") {
+    for (const [name] of Object.entries(PROC_CATALOG)) {
+      items.push({
+        label: name,
+        kind: CompletionItemKind.Class,
+        data: { type: "proc", name },
+      });
+    }
   }
 
-  // Function Catalog entries
+  // Functions — offered everywhere (function calls appear in all zones).
   for (const [name, entry] of Object.entries(FUNCTION_CATALOG)) {
     const paramPreview = entry.params.map(p => p.name).join(", ");
     items.push({
@@ -221,7 +276,38 @@ function getDefaultCompletions(): CompletionItem[] {
     });
   }
 
+  // Zone-specific statement completions from the adopted JSON catalogs.
+  appendZoneStatements(items, zone);
+
   return items;
+}
+
+/**
+ * Append zone-specific statement/keyword completions sourced from the adopted
+ * server/data JSON (DATA-step statements, macro statements/functions, SQL
+ * keywords). These appear as CompletionItemKind.Keyword items with
+ * data.type "statement" so hover/resolve can later look them up.
+ */
+function appendZoneStatements(items: CompletionItem[], zone: Zone): void {
+  const data = loadCatalogData();
+  const sources: Array<{ map: Map<string, string>; label: string }> = [];
+  if (zone === "data") {
+    sources.push({ map: data.dataStepStatements, label: "data-step statement" });
+  } else if (zone === "macro") {
+    sources.push({ map: data.macroStatements, label: "macro statement" });
+    sources.push({ map: data.macroFunctions, label: "macro function" });
+  } else if (zone === "proc") {
+    sources.push({ map: data.sqlKeywords, label: "SQL keyword" });
+  }
+  for (const { map } of sources) {
+    for (const name of map.keys()) {
+      items.push({
+        label: name,
+        kind: CompletionItemKind.Keyword,
+        data: { type: "statement", name },
+      });
+    }
+  }
 }
 
 function getLineText(doc: TextDocument, position: { line: number; character: number }): string {

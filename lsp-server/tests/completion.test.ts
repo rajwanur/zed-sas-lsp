@@ -84,12 +84,15 @@ describe("Completion Handler", () => {
 
     it("returns PROC items with CompletionItemKind.Class", () => {
       const files = new Map<string, string>();
-      files.set("file:///test.sas", "data mydata; x = 1; run;\n");
+      // Phase 2 (2B): PROCs are offered at global scope. Position the cursor on
+      // an empty top-level line (no enclosing DATA/PROC/macro) so the zone
+      // classifier returns "global" and PROCs are included.
+      files.set("file:///test.sas", "\n");
       const documents = createMockDocuments(files);
       const index = buildIndex(files);
 
       const result = handleCompletion(
-        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 1 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 0 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
         index,
         documents,
         parser
@@ -118,6 +121,73 @@ describe("Completion Handler", () => {
       const funcs = result!.filter(i => i.kind === CompletionItemKind.Function);
       expect(funcs.length).toBeGreaterThan(0);
       expect(funcs.some(f => f.label === "SUBSTR")).toBe(true);
+    });
+  });
+
+  describe("Zone-based completion (Phase 2 — 2B)", () => {
+    it("inside a DATA step: omits PROCs but offers DATA-step statements", () => {
+      // Cursor on line 1 (inside the DATA step body).
+      const code = "data a;\n  set b;\nrun;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 2 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        index, documents, parser,
+      );
+      expect(result).not.toBeNull();
+      const procs = result!.filter(i => i.kind === CompletionItemKind.Class);
+      // No PROCs inside a DATA step.
+      expect(procs.length).toBe(0);
+      // DATA-step statements (SET/MERGE/...) from the adopted JSON appear.
+      const stmtItems = result!.filter(i => (i.data as any)?.type === "statement");
+      expect(stmtItems.length).toBeGreaterThan(0);
+    });
+
+    it("inside PROC SQL: offers SQL keywords as statements", () => {
+      const code = "proc sql;\n  select * from x;\nquit;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 2 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        index, documents, parser,
+      );
+      expect(result).not.toBeNull();
+      const stmtItems = result!.filter(i => (i.data as any)?.type === "statement");
+      expect(stmtItems.length).toBeGreaterThan(0);
+    });
+
+    it("inside %macro: offers macro statements + macro functions", () => {
+      const code = "%macro foo();\n  %let x = 1;\n%mend;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 2 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        index, documents, parser,
+      );
+      expect(result).not.toBeNull();
+      const stmtItems = result!.filter(i => (i.data as any)?.type === "statement");
+      // Macro statements + macro functions both contribute.
+      expect(stmtItems.length).toBeGreaterThan(0);
+      // PROCs are offered inside macros (macros often wrap PROCs).
+      const procs = result!.filter(i => i.kind === CompletionItemKind.Class);
+      expect(procs.length).toBeGreaterThan(0);
+    });
+
+    it("global scope offers the full set (keywords + PROCs + functions)", () => {
+      const files = new Map<string, string>([["file:///test.sas", "\n"]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+      const result = handleCompletion(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 0 }, context: { triggerKind: CompletionTriggerKind.Invoked } },
+        index, documents, parser,
+      );
+      expect(result).not.toBeNull();
+      expect(result!.some(i => i.kind === CompletionItemKind.Keyword)).toBe(true);
+      expect(result!.some(i => i.kind === CompletionItemKind.Class)).toBe(true);
+      expect(result!.some(i => i.kind === CompletionItemKind.Function)).toBe(true);
     });
   });
 
