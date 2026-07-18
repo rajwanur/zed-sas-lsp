@@ -34,6 +34,7 @@ import {
   PROC_CATALOG,
   FUNCTION_CATALOG,
 } from "../catalogs.js";
+import { loadCatalogData, type PubsdataStatement } from "../catalog-provider.js";
 
 /**
  * Represents the symbol identified under the cursor position.
@@ -69,13 +70,39 @@ export function identifyCursorSymbol(
   const col = position.character;
 
   // --- AST-based identification ---
-  let node = findNodeAtPosition(rootNode, row, col);
-  if (node) {
-    // If we landed on an anonymous node (e.g., '&', '%', '('), walk up to the
-    // first named ancestor so the type checks below are meaningful.
-    if (!node.isNamed && node.parent) {
-      node = node.parent;
+  const rawNode = findNodeAtPosition(rootNode, row, col);
+  if (rawNode) {
+    // If we landed on an anonymous keyword token (proc, data, run, set, if,
+    // do, end, ...), classify it directly for hover. These tokens are
+    // anonymous grammar nodes (isNamed=false) — walking up to the parent
+    // would lose the actual keyword the cursor is on. This is the case that
+    // previously made hover silently fail on every SAS keyword.
+    if (!rawNode.isNamed) {
+      const text = rawNode.text;
+      if (text && /^[a-zA-Z_]+$/.test(text)) {
+        const upper = text.toUpperCase();
+        if (PROC_CATALOG[upper]) {
+          return { name: text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(rawNode) };
+        }
+        if (FUNCTION_CATALOG[upper]) {
+          return { name: text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(rawNode) };
+        }
+        if (isKeyword(text)) {
+          return { name: text, kind: SYMBOL_KINDS.KEYWORD, range: nodeToRange(rawNode) };
+        }
+        // Also try pubsdata statements (DATA-step/global/macro statements like
+        // SET, MERGE, KEEP that may not be in SAS_KEYWORDS).
+        const stmt = loadCatalogDataStmt(upper);
+        if (stmt) {
+          return { name: text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(rawNode) };
+        }
+      }
     }
+
+    // For other anonymous nodes (e.g., '&', '%', '('), walk up to the first
+    // named ancestor so the type checks below are meaningful.
+    let node = rawNode.isNamed ? rawNode : rawNode.parent;
+    if (!node) return null;
 
     // Case 1: macro_variable_reference (well-formed &varname)
     if (node.type === NODE_TYPES.macro_variable_reference) {
@@ -195,6 +222,15 @@ export function identifyCursorSymbol(
 function isKeyword(text: string): boolean {
   const upper = text.toUpperCase();
   return SAS_KEYWORDS.some(kw => kw.toUpperCase() === upper);
+}
+
+/**
+ * Look up a statement in the adopted pubsdata statements index
+ * (DATA-step/global/macro/standalone statements). Returns the doc or undefined.
+ * Used to classify anonymous statement-keyword tokens (SET, MERGE, KEEP, ...).
+ */
+function loadCatalogDataStmt(upperName: string): PubsdataStatement | undefined {
+  return loadCatalogData().pubsdataStatements.get(upperName);
 }
 
 /**

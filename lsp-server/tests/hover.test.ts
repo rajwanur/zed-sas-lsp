@@ -118,4 +118,34 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       expect(result).toBeNull();
     });
   });
+
+  describe("Keyword/statement hover (HOV-04 — regression for anonymous-node bug)", () => {
+    // Regression: keywords like 'set'/'merge'/'run' parse as ANONYMOUS grammar
+    // tokens (isNamed=false). The original hover returned null for all of them
+    // because the cursor-symbol classifier walked up to the parent and lost
+    // the keyword. These tests pin the fix: anonymous keyword tokens are now
+    // classified directly from their text.
+    it("returns documentation for the SET statement", () => {
+      // "set b;" on line 1 — 's' at column 2.
+      const code = "data a;\n  set b;\nrun;\n";
+      const result = hover(code, 1, 2);
+      expect(result).not.toBeNull();
+      const md = (result!.contents as { value: string }).value;
+      expect(md.toLowerCase()).toContain("set");
+    });
+
+    it("returns documentation for the MERGE statement", () => {
+      const code = "data a;\n  merge b c;\nrun;\n";
+      const result = hover(code, 1, 2);
+      expect(result).not.toBeNull();
+      expect((result!.contents as { value: string }).value.toLowerCase()).toContain("merge");
+    });
+
+    it("returns documentation for the RUN statement", () => {
+      // "run;" on line 2 — 'r' at column 2.
+      const code = "data a;\n  x = 1;\nrun;\n";
+      const result = hover(code, 2, 1);
+      expect(result).not.toBeNull();
+    });
+  });
 });
