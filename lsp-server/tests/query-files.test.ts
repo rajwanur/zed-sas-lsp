@@ -130,8 +130,20 @@ describe("snippets/sas.json (Phase 2 — 2D)", () => {
       string,
       { prefix: string }
     >;
-    expect(Object.values(snippets).some(s => s.prefix === "proc sql")).toBe(true);
-    expect(Object.values(snippets).some(s => s.prefix === "data step")).toBe(true);
+    // Prefixes are space-free tokens (Zed struggles with multi-word prefixes
+    // containing spaces — see GitHub discussion zed-industries/zed#31032).
+    expect(Object.values(snippets).some(s => s.prefix === "procsql")).toBe(true);
+    expect(Object.values(snippets).some(s => s.prefix === "datastep")).toBe(true);
+  });
+
+  it("uses space-free prefixes (Zed limitation on multi-word prefixes)", () => {
+    const snippets = JSON.parse(fs.readFileSync(SNIPPETS_PATH, "utf8")) as Record<
+      string,
+      { prefix: string }
+    >;
+    for (const [name, snip] of Object.entries(snippets)) {
+      expect(snip.prefix, `${name}.prefix must not contain spaces`).not.toMatch(/\s/);
+    }
   });
 
   it("extension.toml declares the snippets file", () => {
