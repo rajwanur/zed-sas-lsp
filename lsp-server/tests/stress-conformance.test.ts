@@ -191,11 +191,14 @@ describe("s-test conformance", () => {
     assertErrorCeiling("08_data_validation_qc.sas", 11);
   });
 
-  // CEILING 6: all fixable [FIX, G19]. libname <ref> <engine> "path"; engine
-  //   form (L91 xlsx) and libname <ref> clear; clear form (L97, L129, L130,
-  //   L131). One residual per statement.
-  it("09_external_data_io.sas stays within error ceiling", () => {
-    assertErrorCeiling("09_external_data_io.sas", 6);
+  // PASSED (was CEILING 6, closed by G19+G19b): file 09 (external data I/O)
+  //   now parses with zero errors. The actual blocker was PROC IMPORT body
+  //   statements (guessingrows=/datarow=/getnames= as separate lines, the
+  //   SAS-wizard style — G19b added import_*_statement rules); the libname
+  //   engine + clear forms (G19) then parsed cleanly once the preceding PROC
+  //   IMPORT stopped cascading. Promoted to strict assertNoErrors.
+  it("09_external_data_io.sas parses with zero errors", () => {
+    assertNoErrors("09_external_data_io.sas");
   });
 
   // CEILING 18: PROC FCMP DSL not yet in grammar [FIX, G15]: function/endsub,
