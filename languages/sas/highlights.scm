@@ -102,6 +102,32 @@
 "cdfplot" @keyword
 "inset" @keyword
 
+; --- PROC FCMP / TTEST / LIFETEST statement keywords (Phase 3 G15-G17) ---
+; Same literal-keyword pattern as above — robust to which statement rule the
+; GLR parser routes to. FCMP defines functions/subroutines; TTEST/LIFETEST
+; add the paired/time/strata survival-analysis statements.
+"function" @keyword
+"subroutine" @keyword
+"endsub" @keyword
+"outargs" @keyword
+"return" @keyword
+"paired" @keyword
+"time" @keyword
+"strata" @keyword
+"outlib" @keyword
+"cmplib" @keyword
+
+; --- PROC IMPORT / EXPORT wizard body-statement keywords (Phase 3 G19) ---
+; These were previously only recognized on the header line via proc_options;
+; G19 added them as body statements (the SAS-wizard multi-line style), so they
+; now appear as leading keywords in the proc body and need their own capture.
+"getnames" @keyword
+"datarow" @keyword
+"guessingrows" @keyword
+"putnames" @keyword
+"sheet" @keyword
+"range" @keyword
+
 ; --- Function calls (base SAS) ---
 (function_call
   name: (identifier) @function)
