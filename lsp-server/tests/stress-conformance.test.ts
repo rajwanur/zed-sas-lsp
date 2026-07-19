@@ -180,15 +180,15 @@ describe("s-test conformance", () => {
     assertErrorCeiling("07_statistical_procedures.sas", 10);
   });
 
-  // CEILING 12: mixed. Fixable [FIX]: do pointnum = 1, 3, 5; item-list iterator
-  //   (L151, 2 nodes), SET ... point= nobs= direct-access (L152, 2 nodes), SQL
-  //   create table ... (x char(32), ...) column types (L116, 4 nodes), length
-  //   a b c $32 shared format (L137, 2 nodes), stray quit; inside macro-gen'd
-  //   PROC SQL (L82, L110). Architectural limit [ARCH]: nested
+  // CEILING 11 (lowered from 12 by G14 — shared `length` format). Remaining:
+  //   do pointnum = 1, 3, 5; item-list iterator (L151, 2 nodes), SET ...
+  //   point= nobs= direct-access (L152, 2 nodes), SQL create table ... (x
+  //   char(32), ...) column types (L116, 4 nodes), stray quit; inside macro-
+  //   gen'd PROC SQL (L82, L110), and the architectural-limit nested
   //   %sysfunc(attrn(%sysfunc(open(...)), nobs)) (L188). Count includes nested
-  //   errors surfaced by the harness's full-subtree walk (no D-07 suppression).
+  //   errors from the harness's full-subtree walk.
   it("08_data_validation_qc.sas stays within error ceiling", () => {
-    assertErrorCeiling("08_data_validation_qc.sas", 12);
+    assertErrorCeiling("08_data_validation_qc.sas", 11);
   });
 
   // CEILING 6: all fixable [FIX, G19]. libname <ref> <engine> "path"; engine
@@ -207,15 +207,16 @@ describe("s-test conformance", () => {
     assertErrorCeiling("10_macro_utility_fcmp.sas", 18);
   });
 
-  // CEILING 5: fixable [FIX, G14]. length lastname firstname credential $20;
-  //   shared-format name list (L42) — the $20 applies to all three names. The
-  //   L79/L91/L125/L126 errors are all cascades: the mis-parsed length leaves
-  //   the parser out of sync, so the subsequent date_demo data step, the
-  //   weekday() call, and the `put ... worddate.; / downame.;` statements all
-  //   fail downstream. Closing G14 (shared `length` format) is expected to
-  //   collapse all 5.
+  // CEILING 4 (lowered from 5 by G14 — shared `length` format closed). G14
+  //   fixed `length lastname firstname credential $20;` (L42) and the cascade
+  //   into the str_clean step. Remaining 4 are separate, smaller gaps:
+  //   data work.date_demo step (L80, mis-parses around input(rawdate,
+  //   anydtdte20.) informat call → cascades to L92 weekday()), and two `put
+  //   '...' var worddate.; / downame.;` statements (L126, L127) mixing a
+  //   string literal + variable + format in one put. Targeted by follow-on
+  //   gaps; lower as each closes.
   it("11_string_date_functions.sas stays within error ceiling", () => {
-    assertErrorCeiling("11_string_date_functions.sas", 5);
+    assertErrorCeiling("11_string_date_functions.sas", 4);
   });
 
   // CEILING 5: fixable [FIX, G20]. Column-format forms inside SQL select and
