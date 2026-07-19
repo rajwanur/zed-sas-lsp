@@ -21,6 +21,7 @@ import {
 import { handleCompletion, handleResolve } from "./completion.js";
 import { handleSignatureHelp } from "./signature-help.js";
 import { handleFormat } from "./formatting.js";
+import { handleOnTypeFormat } from "./formatting-ontype.js";
 import { handleHover } from "./hover.js";
 import { URI } from "vscode-uri";
 import fs from "node:fs/promises";
@@ -77,6 +78,10 @@ connection.onInitialize(async (params: InitializeParams) => {
       },
       hoverProvider: true,
       documentFormattingProvider: true,
+      documentOnTypeFormattingProvider: {
+        firstTriggerCharacter: "\n",
+        moreTriggerCharacter: [";"],
+      },
     },
   };
   return result;
@@ -130,6 +135,11 @@ connection.onSignatureHelp((params) =>
 // Formatting handler (FMT-01)
 connection.onDocumentFormatting((params) =>
   handleFormat(params, documents, parser!)
+);
+
+// On-type formatting handler (Phase 2, 2C — auto-indent on newline)
+connection.onDocumentOnTypeFormatting((params) =>
+  handleOnTypeFormat(params, documents, parser!)
 );
 
 // Hover handler (Phase 2, 2A — rich documentation)
