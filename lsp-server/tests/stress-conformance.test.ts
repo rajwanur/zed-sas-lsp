@@ -201,13 +201,17 @@ describe("s-test conformance", () => {
     assertNoErrors("09_external_data_io.sas");
   });
 
-  // CEILING 18: PROC FCMP DSL not yet in grammar [FIX, G15]: function/endsub,
-  //   subroutine/endsub, outargs, return(expr); (L31-L52, ~12 nodes).
-  //   Architectural limit [ARCH]: &&subj_&i double-resolution in %put (L130,
-  //   2 nodes), %do i=1 %to &nsubj; macro-loop with resolved-into bounds
-  //   (L143-L146, 4 nodes). FCMP closure (G15) is expected to drop this to ~6.
+  // CEILING 10 (lowered from 18 by G15 — PROC FCMP function/subroutine/
+  //   endsub/outargs blocks + catalog_path for outlib=work.funcs.trial). G15
+  //   closed 8 nodes. Remaining 10 are architectural limits:
+  //   - return (.); missing-value-in-return (L33, expression GLR conflict);
+  //   - &&subj_&i / &&cat_&i double-resolution in %put + %sysfunc(ifc(...))
+  //     + %do i=1 %to &nsubj; macro-loop with resolved-into bounds (L102,
+  //     L112, L130×2, L143×2, L144, L146) — same class as the file 06
+  //     dosubl/%str architectural tail;
+  //   - format is_outlier best.; (L153) cascade from the failing macro blocks.
   it("10_macro_utility_fcmp.sas stays within error ceiling", () => {
-    assertErrorCeiling("10_macro_utility_fcmp.sas", 18);
+    assertErrorCeiling("10_macro_utility_fcmp.sas", 10);
   });
 
   // CEILING 4 (lowered from 5 by G14 — shared `length` format closed). G14
@@ -222,10 +226,17 @@ describe("s-test conformance", () => {
     assertErrorCeiling("11_string_date_functions.sas", 4);
   });
 
-  // CEILING 5: fixable [FIX, G20]. Column-format forms inside SQL select and
-  //   PROC REPORT define: format=dollar12.2 (L99), format=neg_dollars13.
-  //   (L137), format=percent8.1 (L138), order by region, qtr; trailing-keyword
-  //   (L108), format total_revenue dollar12.2; statement form (L149).
+  // CEILING 5: architectural limit [ARCH] — `format=<named-fmt>` attribute
+  //   after an SQL `as alias` (L99 dollar12.2) and inside PROC REPORT define
+  //   (L137 neg_dollars13., L138 percent8.1). These hit a fundamental
+  //   `format_specifier` vs `expression` GLR conflict: both rules can start
+  //   with an identifier, and after `=` the parser must commit before seeing
+  //   the trailing '.'. Every precedence/seq-unit fix attempted (prec(1),
+  //   prec(2), explicit key=value arm) was resolved in expression's favor;
+  //   forcing format_specifier to win regresses 63+ corpus cases (same class
+  //   as the running_total architectural limit in file 02). The correlated-
+  //   subquery + CASE multi-clause SQL (L108) and the cascaded format statement
+  //   (L149) round out the 5. Documented limit, not unfinished work.
   it("12_business_finance_reporting.sas stays within error ceiling", () => {
     assertErrorCeiling("12_business_finance_reporting.sas", 5);
   });
