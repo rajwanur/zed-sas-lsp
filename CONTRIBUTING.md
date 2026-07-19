@@ -40,7 +40,8 @@ cd lsp-server && npm run build && cd ..
 | `lsp-server/src/catalogs.ts` | Static catalogs of SAS keywords, PROCs, and functions. |
 | `lsp-server/tests/` | Vitest test suites for all LSP features. |
 | `lsp-server/grammars/` | Pre-built tree-sitter WASM used by the LSP server at runtime. |
-| `tree-sitter-sas/` | Tree-sitter grammar for SAS. Grammar definition, generated parser, and test corpus. |
+| `tree-sitter-sas/` | Tree-sitter grammar for SAS — older dev playground (stale; the canonical grammar lives in `grammars/sas/`). |
+| `grammars/sas/` | Canonical grammar worktree (gitignored; clone of `github.com/rajwanur/tree-sitter-sas`). Where grammar edits + corpus tests go. |
 
 ## Running Tests
 
@@ -78,10 +79,10 @@ Test files are in `lsp-server/tests/`:
 
 ### Grammar tests
 
-The tree-sitter grammar has 135 test cases covering base SAS, macro language, and 20 PROCs:
+The tree-sitter grammar has 162 test cases (188 parses, 187 passing) covering base SAS, macro language, FCMP, and 20+ PROCs:
 
 ```bash
-cd tree-sitter-sas
+cd grammars/sas   # the canonical grammar worktree (gitignored; separate repo)
 
 # Generate parser from grammar.js
 npx tree-sitter generate
@@ -121,7 +122,7 @@ The Rust extension wrapper is minimal (one file). If you add complexity, add tes
 3. **Run the full test suite** to ensure nothing is broken:
    ```bash
    cd lsp-server && npm test && cd ..
-   cd tree-sitter-sas && npx tree-sitter test && cd ..
+   cd grammars/sas && CC=gcc npx tree-sitter test && cd ..
    ```
 4. **Commit** with a descriptive message. Use conventional commit prefixes:
    - `feat:` for new features

@@ -92,7 +92,7 @@ SAS is parsed **twice**:
 │
 ├── tree-sitter-sas/            # CANONICAL grammar repo (source of truth — edit grammar.js HERE)
 │
-├── s-test/                     # grammar conformance corpus (6 large SAS programs)
+├── s-test/                     # grammar conformance corpus (12 large SAS programs)
 ├── test.sas / test2.sas / test3.sas   # ad-hoc samples (test3.sas = realistic ADaM program)
 │
 ├── docs/                       # runbook, model/token guides, superpowers/ specs
@@ -178,13 +178,14 @@ npx tree-sitter build --wasm    # no C compiler needed
 | `symbol-index.test.ts` | symbol extraction, case-insensitive lookup, incremental updates |
 | `integration.test.ts` | full server lifecycle, diagnostic pipeline |
 | `clinical-program.test.ts` | conformance on `test3.sas` (realistic ADaM) — report-only |
-| `stress-conformance.test.ts` | conformance on `s-test/` — **6 tests currently `.skip`'d** (see Phase 0) |
+| `stress-conformance.test.ts` | conformance on `s-test/` — files 01/02/03/06 `.skip`'d (Phase 0 tail), 04/05/09 strict, 07/08/10/11/12 ceiling-based (Phase 3) |
+| `highlights.test.ts` | Phase 3 highlight-COVERAGE gate — new node types must receive a `.scm` capture |
 
-**Total: ~150 tests; 144 pass, 6 skipped** (the skipped ones are the Phase 0 conformance gate — see [roadmap](#roadmap)).
+**Total: 233 tests pass, 4 skipped** (the skipped ones are the Phase 0 architectural tail: files 01/02/03/06). Phase 3 (2026-07-20) added files 07-12 as ceiling-based active assertions + a highlight-coverage test file.
 
 ### Corpus baseline
 
-`CC=gcc npx tree-sitter test` in the canonical grammar repo reports **172/173 parses** (159 test cases across the corpus files). The single known failure — `macro_language` → "Nested macro definition + call (G-03 Phase 1)" — is **pre-existing** (fails on every commit since `f62d302`, contains no recent-feature keywords). Don't re-investigate it unless *that specific* case regresses. A *different* failure count is the regression to chase.
+`CC=gcc npx tree-sitter test` in the canonical grammar repo (`grammars/sas/`) reports **188 parses, 187 successful** (162 test cases across 16 corpus files, including `proc_fcmp.txt`). The single known failure — `macro_language` → "Nested macro definition + call (G-03 Phase 1)" — is **pre-existing** (fails on every commit since `f62d302`, contains no recent-feature keywords). Don't re-investigate it unless *that specific* case regresses. A *different* failure count is the regression to chase.
 
 ---
 
