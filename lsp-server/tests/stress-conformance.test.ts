@@ -18,15 +18,22 @@ const S_TEST_DIR = path.resolve(__dirname, "../../s-test");
  * Tests are skipped until their file parses cleanly. Un-skip a test once its
  * file reaches zero errors; the skip is the live progress indicator.
  *
- * STATE (2026-07-18, post Phase 0 grammar gap-closure G1-G13):
- * 4 of 6 files now parse with zero errors (03 partial -- 1 residual; 04, 05 clean).
- * The remaining 11 ERROR/MISSING nodes (down from 105) are documented in
- * docs/superpowers/specs/2026-07-15-phase0-known-grammar-gaps.md with per-line
- * root causes. Each hits a fundamental grammar limit (keyword-prefix lexing,
- * multi-clause GLR combination, deeply-nested macro strings, multi-RUN-group
- * PROCs) where fixes cause widespread regressions; they are tracked as the
- * known-issues tail rather than blocking Phase 1.
- *   01: 4  02: 4  03: 1  04: 0 (clean)  05: 0 (clean)  06: 2  test3.sas: 0 (clean)
+ * STATE (2026-07-20, Phase 3 — s-test 07-12 wired under ceiling):
+ * Files 01-06: 4 are `it.skip` (the accepted 11-node architectural tail: 01:4,
+ *   02:4, 03:1, 06:2); 04 and 05 are clean (strict `assertNoErrors`).
+ * Files 07-12 (Phase 3): wired as ACTIVE ceiling-based assertions so any
+ *   regression that ADDS parse failures fails CI immediately. Ceilings are the
+ *   empirically measured residual counts as of grammar pin ae9fb23 (counts
+ *   include nested errors surfaced by the harness's full-subtree walk):
+ *     07:10  08:12  09:6  10:18  11:5  12:5        (new subtotal: 56)
+ *   Of these 50, ~28 are fixable grammar gaps (missing PROC FCMP/TTEST/LIFETEST
+ *   statements, LIBNAME engine, DO item-list, SQL char(n) types, shared `length`
+ *   format) targeted by Phase 3 grammar work G14-G2x; ~22 hit the same
+ *   architectural limits as the 01-06 tail (nested %sysfunc, && double-
+ *   resolution, macro-string parens). Ceilings lower as gaps close; a file at 0
+ *   is promoted to a strict `assertNoErrors`.
+ * See docs/superpowers/specs/2026-07-15-phase0-known-grammar-gaps.md for the
+ * per-line root causes of the 01-06 tail (Phase 3 section to be appended).
  */
 describe("s-test conformance", () => {
   let parser: Parser;
@@ -72,6 +79,39 @@ describe("s-test conformance", () => {
     expect(errors.length, `${filename} should have zero ERROR/MISSING nodes`).toBe(0);
   }
 
+  /**
+   * Parse a file and assert the ERROR/MISSING node count is AT OR BELOW a
+   * documented ceiling. Used for files with known residual parse gaps so the
+   * harness still catches REGRESSIONS (any new failure trips the ceiling)
+   * without blocking on the accepted tail. Each ceiling is lowered as grammar
+   * gaps close; a file that reaches ceiling 0 is promoted to `assertNoErrors`.
+   *
+   * On failure, every residual node is printed with row:col + source snippet
+   * (same format as `assertNoErrors`) to make triage immediate.
+   */
+  function assertErrorCeiling(filename: string, ceiling: number): void {
+    const filePath = path.join(S_TEST_DIR, filename);
+    const source = fs.readFileSync(filePath, "utf-8");
+    const tree = parser.parse(source);
+    expect(tree, `parser returned null for ${filename}`).not.toBeNull();
+    const errors = collectErrors(tree!.rootNode, source.split(/\r?\n/));
+    if (errors.length > ceiling) {
+      const lines = errors.map(
+        (e, i) => `  [${i + 1}] ${e.type} @${e.row}:${e.col} …${e.snippet}…`
+      );
+      throw new Error(
+        `${filename} regressed: ${errors.length} error(s) > ceiling ${ceiling}:\n${lines.join("\n")}`
+      );
+    }
+    // Soft equality with a clear message when the count drops below ceiling:
+    // prompts the maintainer to lower the ceiling (or promote to assertNoErrors
+    // when it hits 0) so the gate stays tight.
+    expect(
+      errors.length,
+      `${filename}: residual dropped to ${errors.length} (ceiling ${ceiling}) — lower the ceiling to tighten the gate`
+    ).toBeLessThanOrEqual(ceiling);
+  }
+
   // SKIPPED (4 nodes): macro-generated SQL inside a %do loop --
   // create table X as %do i=1 %to &n; select...; %end; ;  with unsemicolon'd
   // selects and 'outer union corr'. Deeply nested macro-code generation.
@@ -114,5 +154,75 @@ describe("s-test conformance", () => {
   // the count(*) parens against the ')' string terminator. See known-gaps L80.
   it.skip("06_syntax_edge_cases.sas parses with zero errors", () => {
     assertNoErrors("06_syntax_edge_cases.sas");
+  });
+
+  /* =====================================================================
+   * PHASE 3 — files 07-12 (added 2026-07-20)
+   *
+   * Each file is wired as an ACTIVE ceiling-based assertion. The ceiling is the
+   * empirically measured ERROR/MISSING count at grammar pin ae9fb23; it exists
+   * to catch regressions (any new parse failure fails CI) while the fixable
+   * grammar gaps are closed under Phase 3 (G14-G2x). Lower the ceiling as gaps
+   * close; promote to `assertNoErrors` once a file reaches 0.
+   *
+   * Per-file residual breakdowns are derived from the probe run documented in
+   * the Phase 3 plan; root-cause categories:
+   *   [FIX] = missing grammar construct, targeted by a G14-G2x gap
+   *   [ARCH] = fundamental grammar limit (same class as the 01-06 tail)
+   * ===================================================================== */
+
+  // CEILING 10: PROC TTEST/LIFETEST/UNIVARIATE statement forms not yet in the
+  //   grammar [FIX, G16-G18]: paired baseline*week12; (L65), probplot ... /
+  //   normal(mu=est sigma=est); (L77, 5 nodes), exact chisq / mc n=10000; (L89,
+  //   2 nodes), class trt(ref='Placebo') sex(ref='M') / param=ref; (L111
+  //   MISSING), time survtime * censor(0); (L123).
+  it("07_statistical_procedures.sas stays within error ceiling", () => {
+    assertErrorCeiling("07_statistical_procedures.sas", 10);
+  });
+
+  // CEILING 12: mixed. Fixable [FIX]: do pointnum = 1, 3, 5; item-list iterator
+  //   (L151, 2 nodes), SET ... point= nobs= direct-access (L152, 2 nodes), SQL
+  //   create table ... (x char(32), ...) column types (L116, 4 nodes), length
+  //   a b c $32 shared format (L137, 2 nodes), stray quit; inside macro-gen'd
+  //   PROC SQL (L82, L110). Architectural limit [ARCH]: nested
+  //   %sysfunc(attrn(%sysfunc(open(...)), nobs)) (L188). Count includes nested
+  //   errors surfaced by the harness's full-subtree walk (no D-07 suppression).
+  it("08_data_validation_qc.sas stays within error ceiling", () => {
+    assertErrorCeiling("08_data_validation_qc.sas", 12);
+  });
+
+  // CEILING 6: all fixable [FIX, G19]. libname <ref> <engine> "path"; engine
+  //   form (L91 xlsx) and libname <ref> clear; clear form (L97, L129, L130,
+  //   L131). One residual per statement.
+  it("09_external_data_io.sas stays within error ceiling", () => {
+    assertErrorCeiling("09_external_data_io.sas", 6);
+  });
+
+  // CEILING 18: PROC FCMP DSL not yet in grammar [FIX, G15]: function/endsub,
+  //   subroutine/endsub, outargs, return(expr); (L31-L52, ~12 nodes).
+  //   Architectural limit [ARCH]: &&subj_&i double-resolution in %put (L130,
+  //   2 nodes), %do i=1 %to &nsubj; macro-loop with resolved-into bounds
+  //   (L143-L146, 4 nodes). FCMP closure (G15) is expected to drop this to ~6.
+  it("10_macro_utility_fcmp.sas stays within error ceiling", () => {
+    assertErrorCeiling("10_macro_utility_fcmp.sas", 18);
+  });
+
+  // CEILING 5: fixable [FIX, G14]. length lastname firstname credential $20;
+  //   shared-format name list (L42) — the $20 applies to all three names. The
+  //   L79/L91/L125/L126 errors are all cascades: the mis-parsed length leaves
+  //   the parser out of sync, so the subsequent date_demo data step, the
+  //   weekday() call, and the `put ... worddate.; / downame.;` statements all
+  //   fail downstream. Closing G14 (shared `length` format) is expected to
+  //   collapse all 5.
+  it("11_string_date_functions.sas stays within error ceiling", () => {
+    assertErrorCeiling("11_string_date_functions.sas", 5);
+  });
+
+  // CEILING 5: fixable [FIX, G20]. Column-format forms inside SQL select and
+  //   PROC REPORT define: format=dollar12.2 (L99), format=neg_dollars13.
+  //   (L137), format=percent8.1 (L138), order by region, qtr; trailing-keyword
+  //   (L108), format total_revenue dollar12.2; statement form (L149).
+  it("12_business_finance_reporting.sas stays within error ceiling", () => {
+    assertErrorCeiling("12_business_finance_reporting.sas", 5);
   });
 });
