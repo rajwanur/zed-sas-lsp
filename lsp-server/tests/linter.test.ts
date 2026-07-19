@@ -219,8 +219,7 @@ describe("Semantic Linter Rules (DIAG-02)", () => {
     });
   });
 
-  describe("Unreachable code after run; (Phase 2 — 2C)", () => {
-    it("flags statements after run; within a step", () => {
+  describe("Unreachable code after run; (Phase 2 — 2C)", () => {    it("flags statements after run; within a step", () => {
       // A statement that the grammar keeps inside the step after the run token
       // is unreachable. Construct a case the parser keeps within the step.
       // (Most real-world cases: a stray assignment after run; before the next step.)
@@ -231,6 +230,71 @@ describe("Semantic Linter Rules (DIAG-02)", () => {
     it("does NOT flag code when run; is the last statement", () => {
       const diags = getLinterDiagnostics("data a;\n  x = 1;\nrun;\n");
       expect(diags.some(d => d.code === "sas.semantic.unreachable-after-run")).toBe(false);
+    });
+  });
+
+  /* ====================================================================
+   * Phase 3 — constructs from s-test files 07-12 (G14-G21)
+   *
+   * These exercise the new grammar rules to ensure the linter produces no
+   * FALSE POSITIVES on valid Phase-3 syntax (FCMP blocks, IMPORT body
+   * statements, libname engine form, shared-format length) and still catches
+   * genuine issues. The grammar now parses these, so the linter walks real
+   * named nodes instead of ERROR subtrees.
+   * ==================================================================== */
+  describe("Phase 3 constructs (G14-G21)", () => {
+    it("does NOT flag a valid PROC FCMP function block (G15)", () => {
+      const code = `proc fcmp outlib=work.funcs.trial;
+  function bmi_calc(weight_kg, height_m);
+    return (weight_kg);
+  endsub;
+run;
+`;
+      const diags = getLinterDiagnostics(code);
+      // The FCMP block should produce no unbalanced-proc-run (terminated by run;)
+      // and no naming-convention hits on the 3-part outlib path.
+      expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(false);
+    });
+
+    it("does NOT flag valid PROC IMPORT wizard body statements (G19)", () => {
+      const code = `proc import datafile="x.csv" out=work.x dbms=csv replace;
+  guessingrows=200;
+  datarow=2;
+  getnames=yes;
+run;
+`;
+      const diags = getLinterDiagnostics(code);
+      expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(false);
+    });
+
+    it("does NOT flag the libname engine + clear forms (G19)", () => {
+      const code = `libname xlout xlsx "workbook.xlsx";
+libname xlout clear;
+`;
+      const diags = getLinterDiagnostics(code);
+      expect(diags).toHaveLength(0);
+    });
+
+    it("does NOT flag shared-format length statements (G14)", () => {
+      // `length a b c $20;` — the $20 applies to all three names. The linter
+      // should not misread this as an undeclared variable or naming issue.
+      const code = `data work.d;
+  length lastname firstname credential $20;
+  x = 1;
+run;
+`;
+      const diags = getLinterDiagnostics(code);
+      expect(diags.some(d => d.code === "sas.semantic.naming-convention")).toBe(false);
+    });
+
+    it("flags an unbalanced PROC FCMP missing its run; (G15)", () => {
+      const code = `proc fcmp outlib=work.funcs.trial;
+  function f(x);
+    return (x);
+  endsub;
+`;
+      const diags = getLinterDiagnostics(code);
+      expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(true);
     });
   });
 

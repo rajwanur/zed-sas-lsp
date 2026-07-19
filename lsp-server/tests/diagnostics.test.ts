@@ -82,4 +82,47 @@ describe("Syntax error diagnostics (DIAG-01)", () => {
     const diags = getDiagnostics("%macro foo(x);\n  %let y = &x;\n%mend foo;\n");
     expect(diags).toHaveLength(0);
   });
+
+  /* ====================================================================
+   * Phase 3 — new constructs from s-test files 07-12 (G14-G21)
+   *
+   * The grammar now parses FCMP blocks, IMPORT body statements, libname
+   * engine form, and shared-format length. These tests assert (a) valid forms
+   * produce zero syntax diagnostics and (b) broken forms surface as syntax
+   * errors with the expected severity/code.
+   * ==================================================================== */
+
+  it("reports no diagnostics for a valid PROC FCMP block (G15)", () => {
+    const diags = getDiagnostics(
+      "proc fcmp outlib=work.funcs.trial;\n  function f(x);\n    return (x);\n  endsub;\nrun;\n"
+    );
+    expect(diags).toHaveLength(0);
+  });
+
+  it("reports no diagnostics for valid PROC IMPORT wizard statements (G19)", () => {
+    const diags = getDiagnostics(
+      'proc import datafile="x.csv" out=work.x dbms=csv replace;\n  guessingrows=200;\n  datarow=2;\n  getnames=yes;\nrun;\n'
+    );
+    expect(diags).toHaveLength(0);
+  });
+
+  it("reports no diagnostics for the libname engine form (G19)", () => {
+    const diags = getDiagnostics('libname xlout xlsx "workbook.xlsx";\n');
+    expect(diags).toHaveLength(0);
+  });
+
+  it("reports no diagnostics for shared-format length (G14)", () => {
+    const diags = getDiagnostics(
+      "data work.d;\n  length lastname firstname credential $20;\nrun;\n"
+    );
+    expect(diags).toHaveLength(0);
+  });
+
+  it("detects a syntax error in a broken PROC FCMP block", () => {
+    // function with no endsub — the body is unterminated, producing ERROR nodes.
+    const diags = getDiagnostics("proc fcmp outlib=work.f.t;\n  function f(x);\nrun;\n");
+    expect(diags.length).toBeGreaterThan(0);
+    expect(diags[0].severity).toBe(1);
+    expect(diags[0].source).toBe("sas");
+  });
 });
