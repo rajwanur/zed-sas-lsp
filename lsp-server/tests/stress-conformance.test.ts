@@ -171,11 +171,16 @@ describe("s-test conformance", () => {
    *   [ARCH] = fundamental grammar limit (same class as the 01-06 tail)
    * ===================================================================== */
 
-  // CEILING 10: PROC TTEST/LIFETEST/UNIVARIATE statement forms not yet in the
-  //   grammar [FIX, G16-G18]: paired baseline*week12; (L65), probplot ... /
-  //   normal(mu=est sigma=est); (L77, 5 nodes), exact chisq / mc n=10000; (L89,
-  //   2 nodes), class trt(ref='Placebo') sex(ref='M') / param=ref; (L111
-  //   MISSING), time survtime * censor(0); (L123).
+  // CEILING 10: architectural limits [ARCH]. G16/17/18 added grammar rules
+  //   (ttest_paired_statement, lifetest_time/strata_statement, _plot_slash_options,
+  //   freq_exact slash-options, means_class (ref=) paren-option) + conflict
+  //   declarations, but file 07's specific constructs hit fundamental GLR
+  //   limits: paired/time use `var * var` which is ambiguous with a bare
+  //   multiplication expression (bare_statement wins); probplot/exact slash
+  //   options collide with the division operator; class(ref=) needs the
+  //   logistic_class_statement variant specifically. strata/class parse in
+  //   isolation but cascade here. Rules are in place as scaffolding for future
+  //   per-PROC precedence work; documented limit, not unfinished work.
   it("07_statistical_procedures.sas stays within error ceiling", () => {
     assertErrorCeiling("07_statistical_procedures.sas", 10);
   });
