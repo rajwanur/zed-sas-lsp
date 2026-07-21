@@ -103,19 +103,18 @@
 "inset" @keyword
 
 ; --- PROC FCMP / TTEST / LIFETEST statement keywords (Phase 3 G15-G17) ---
-; Same literal-keyword pattern as above — robust to which statement rule the
-; GLR parser routes to. FCMP defines functions/subroutines; TTEST/LIFETEST
-; add the paired/time/strata survival-analysis statements.
+; Literal-keyword captures, valid only for keywords that the grammar registers
+; as anonymous token types. NOT all PROC statement keywords qualify: `paired`,
+; `time`, `strata` use grammar rules that get GLR-routed away at runtime (no
+; anonymous token is registered), and `outlib`/`cmplib` are consumed by
+; proc_option_key (never standalone tokens) — capturing those here makes Zed's
+; query loader reject the ENTIRE highlights query with "Invalid node type",
+; disabling all SAS highlighting. Only capture validated anonymous tokens.
 "function" @keyword
 "subroutine" @keyword
 "endsub" @keyword
 "outargs" @keyword
 "return" @keyword
-"paired" @keyword
-"time" @keyword
-"strata" @keyword
-"outlib" @keyword
-"cmplib" @keyword
 
 ; --- PROC IMPORT / EXPORT wizard body-statement keywords (Phase 3 G19) ---
 ; These were previously only recognized on the header line via proc_options;

@@ -39,8 +39,10 @@ const PHASE3_CONSTRUCTS: Array<{ nodeType: string; keywords: string[] }> = [
   { nodeType: "fcmp_subroutine_block", keywords: ["subroutine", "endsub"] },
   { nodeType: "fcmp_return_statement", keywords: ["return"] },
   { nodeType: "fcmp_outargs_statement", keywords: ["outargs"] },
-  // G15 — catalog_path (3-part lib.dataset.member, used by outlib=)
-  { nodeType: "catalog_path", keywords: ["outlib"] },
+  // G15 — catalog_path (3-part lib.dataset.member). NOTE: outlib is a
+  // proc_option_key, NOT a standalone anonymous token, so it cannot be
+  // captured as "outlib" @keyword — doing so makes Zed reject the query.
+  { nodeType: "catalog_path", keywords: [] },
   // G19 — PROC IMPORT wizard body statements (named nodes replace bare_statement)
   { nodeType: "import_getnames_statement", keywords: ["getnames"] },
   { nodeType: "import_datarow_statement", keywords: ["datarow"] },
@@ -67,14 +69,54 @@ describe("Phase 3 highlight coverage (G14-G21)", () => {
     ).toEqual([]);
   });
 
-  it("the FCMP/TTEST/LIFETEST keyword block is present and labeled (G15-G17)", () => {
+  it("the FCMP keyword block is present and captures valid anonymous tokens (G15)", () => {
     // The Phase 3 keyword block documents which PROCs it covers. Asserting the
     // block exists catches accidental removal during future .scm edits.
     expect(HIGHLIGHTS_SCM).toContain("PROC FCMP / TTEST / LIFETEST");
-    // Each new keyword captured as @keyword.
-    for (const kw of ["function", "subroutine", "endsub", "outargs", "paired", "time", "strata"]) {
+    // Only keywords that are registered anonymous token types in the grammar
+    // can be captured. paired/time/strata are NOT (GLR routing registers no
+    // anonymous token), so they must NOT appear here — see the regression test
+    // below (literal captures must be valid node types).
+    for (const kw of ["function", "subroutine", "endsub", "outargs"]) {
       expect(HIGHLIGHTS_SCM, `keyword "${kw}" should be captured`).toContain(`"${kw}" @keyword`);
     }
+  });
+
+  /**
+   * CRITICAL REGRESSION GUARD. Zed's query loader treats a bare `"word"` in an
+   * .scm file as a reference to an anonymous node type. If `word` is not a
+   * registered anonymous token in the grammar, Zed rejects the ENTIRE highlights
+   * query with "Invalid node type" — which disables ALL SAS highlighting and
+   * prevents the language (and its LSP) from loading at all.
+   *
+   * This was the root cause of the post-merge "extension installed but not
+   * highlighting" bug: Phase C added "paired"/"time"/"strata"/"outlib"/"cmplib"
+   * literal captures whose grammar rules don't register anonymous tokens.
+   */
+  it("every literal \"word\" capture references a valid grammar node type", () => {
+    const NODE_TYPES_PATH = path.resolve(__dirname, "../../grammars/sas/src/node-types.json");
+    const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{ type: string; named: boolean }>;
+    const anon = new Set(raw.filter(e => !e.named).map(e => e.type));
+    const named = new Set(raw.filter(e => e.named).map(e => e.type));
+
+    // Extract every `"token"` literal that appears as a query pattern start
+    // (a line whose non-comment content is a quoted string + capture).
+    const codeOnly = HIGHLIGHTS_SCM.replace(/;.*$/gm, ""); // strip scm comments
+    const literalCaptures = Array.from(codeOnly.matchAll(/^[\s]*"([^"]+)"\s*@\w+/gm))
+      .map(m => m[1]);
+
+    const invalid: string[] = [];
+    for (const lit of literalCaptures) {
+      if (!anon.has(lit) && !named.has(lit)) {
+        invalid.push(lit);
+      }
+    }
+    expect(
+      invalid,
+      `These literal captures in highlights.scm are not valid grammar node types and will make Zed reject the entire highlights query (disabling all SAS highlighting):\n${
+        invalid.map(l => `  - "${l}"`).join("\n")
+      }`
+    ).toEqual([]);
   });
 
   it("does not regress the existing @comment / @string / @keyword capture categories", () => {
