@@ -1171,18 +1171,41 @@ Run this query before each PROC to get its exact keyword list:
 node -e "const d=require('./lsp-server/src/data/proc-options.generated.json'); console.log('<PROC>', d.perProc.<PROC>)"
 ```
 
-- [ ] **Task C1: PROC SORT** — keywords: `ascii, danish, data, datecopy, dupout, ebcdic, equals, finnish, force, national, nodupkey, noequals, norwegian, nothreads, nouniquekey, out, overwrite, presorted, reverse, sortseq, sortsize, swedish, tagsort, threads, uniqueout`
-- [ ] **Task C2: PROC DATASETS** — keywords: `lib`(overlay)+ `nolist, kill, ...` (note: DATASETS header options vs body statements — header uses `lib=`/`nolist`/`kill`; confirm via generated list). Has existing body rules (`datasets_lib_statement` etc.); the new struct wraps the header only.
-- [ ] **Task C3: PROC APPEND** — keywords from generated.
-- [ ] **Task C4: PROC STANDARD** — keywords from generated.
-- [ ] **Task C5: PROC PRINTTO** — keywords from generated.
-- [ ] **Task C6: PROC TRANSPOSE** (header opts) — keywords from generated (note: existing `transpose_*` body rules stay; this adds the header struct).
-- [ ] **Task C7: PROC CONTENTS** — keywords from generated.
-- [ ] **Task C8: PROC COMPARE** — keywords from generated (note: `base`, `compare`, `out` already aliased in shared `proc_option_key`).
-- [ ] **Task C9: PROC OPTIONS** — keywords from generated.
-- [ ] **Task C10: PROC PRINT** — keywords from generated.
-- [ ] **Task C11: PROC MEANS** — keywords from generated (68 options).
-- [ ] **Task C12: PROC FREQ** — keywords from generated.
+### Task 11: PROC SORT (Phase C)
+Keywords: `ascii, danish, data, datecopy, dupout, ebcdic, equals, finnish, force, national, nodupkey, noequals, norwegian, nothreads, nouniquekey, out, overwrite, presorted, reverse, sortseq, sortsize, swedish, tagsort, threads, uniqueout`
+
+### Task 12: PROC DATASETS (Phase C)
+Keywords: `lib`(overlay)+ `nolist, kill, ...` (note: DATASETS header options vs body statements — header uses `lib=`/`nolist`/`kill`; confirm via generated list). Has existing body rules (`datasets_lib_statement` etc.); the new struct wraps the header only.
+
+### Task 13: PROC APPEND (Phase C)
+Keywords: run `node -e "const d=require('./lsp-server/src/data/proc-options.generated.json'); console.log(d.perProc.APPEND)"`
+
+### Task 14: PROC STANDARD (Phase C)
+Keywords: run `node -e "const d=require('./lsp-server/src/data/proc-options.generated.json'); console.log(d.perProc.STANDARD)"`
+
+### Task 15: PROC PRINTTO (Phase C)
+Keywords: run `node -e "const d=require('./lsp-server/src/data/proc-options.generated.json'); console.log(d.perProc.PRINTTO)"`
+
+### Task 16: PROC TRANSPOSE (Phase C) — header opts
+Keywords: run the generated query. Note: existing `transpose_*` body rules stay; this adds the header struct only.
+
+### Task 17: PROC CONTENTS (Phase C)
+Keywords: run the generated query.
+
+### Task 18: PROC COMPARE (Phase C)
+Keywords: run the generated query. Note: `base`, `compare`, `out` already aliased in shared `proc_option_key`.
+
+### Task 19: PROC OPTIONS (Phase C)
+Keywords: run the generated query.
+
+### Task 20: PROC PRINT (Phase C)
+Keywords: run the generated query.
+
+### Task 21: PROC MEANS (Phase C)
+Keywords: run the generated query (68 options).
+
+### Task 22: PROC FREQ (Phase C)
+Keywords: run the generated query.
 
 **Per-task steps (identical to B1 Steps 1-12, abbreviated for repetition):**
 1. Query generated list for the PROC's keywords.
