@@ -343,6 +343,22 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    it("flags an invalid CIMPORT option", () => {
+      const diags = getLinterDiagnostics("proc cimport bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid CIMPORT options (library/file/memtype)", () => {
+      const diags = getLinterDiagnostics("proc cimport library=work file=x.ptx memtype=data;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid CIMPORT abbreviation options (lib/cat/ds/mt)", () => {
+      // lib/cat/ds/mt are CIMPORT-specific abbreviations of library/catalog/data/memtype.
+      const diags = getLinterDiagnostics("proc cimport lib=work cat=catalog ds=data mt=data;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);
