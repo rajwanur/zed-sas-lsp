@@ -53,6 +53,10 @@ export const NODE_TYPES = {
   proc_copy_step: "proc_copy_step",
   copy_option: "copy_option",
   copy_option_key: "copy_option_key",
+  // PROC CPORT per-proc struct (Phase 3 B2).
+  proc_cport_step: "proc_cport_step",
+  cport_option: "cport_option",
+  cport_option_key: "cport_option_key",
 
   // Global statements
   global_statement: "global_statement",
