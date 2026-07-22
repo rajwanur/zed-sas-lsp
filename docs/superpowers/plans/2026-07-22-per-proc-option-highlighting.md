@@ -52,7 +52,7 @@
 
 Gets ~90% of visible value: `in`/`out`/`library`/`file`/`memtype` highlight everywhere (incl. inside `%macro`), the linter validates options, and the fallback `proc_generic_step` preserves today's behavior for unconverted PROCs.
 
-### Task A1: Create the extraction script
+### Task 1: Create the extraction script (Phase A)
 
 **Files:**
 - Create: `D:\Work\MIC\scripts\extract-proc-option-keywords.mjs`
@@ -148,7 +148,7 @@ literals, and linter lookup."
 
 ---
 
-### Task A2: Create the curated overlay + proc-options loader
+### Task 2: Create the curated overlay + proc-options loader (Phase A)
 
 **Files:**
 - Create: `D:\Work\MIC\lsp-server\src\data\proc-options-overlay.json`
@@ -284,7 +284,7 @@ whitelist for false-positive suppression in the linter."
 
 ---
 
-### Task A3: Add node-types + diagnostic-code constants for the linter
+### Task 3: Add node-types + diagnostic-code constants for the linter (Phase A)
 
 **Files:**
 - Modify: `D:\Work\MIC\lsp-server\src\analysis\node-types.ts:44-47` (NODE_TYPES) and `:73-94` (DIAGNOSTIC_CODES)
@@ -342,7 +342,7 @@ the sas.semantic.invalid-proc-option diagnostic code."
 
 ---
 
-### Task A4: Add the linter rule `invalidProcOptionRule`
+### Task 4: Add the linter rule `invalidProcOptionRule` (Phase A)
 
 **Files:**
 - Modify: `D:\Work\MIC\lsp-server\src\semantic-linter.ts` (add rule + register in RULES)
@@ -479,7 +479,7 @@ false positives. Works transparently inside %macro bodies."
 
 ---
 
-### Task A5: Add shared option keywords to the grammar + baseline highlight
+### Task 5: Add shared option keywords to the grammar + baseline highlight (Phase A)
 
 This task adds the *common* option keywords (`in`, `library`, `file`, `memtype`) to the existing shared `proc_option_key` rule so they highlight even before per-proc structs land. This is what makes the user's two examples' *highlighting* work in Phase A.
 
@@ -574,7 +574,7 @@ The grammar change isn't usable until the wasm is rebuilt and the mirror synced.
 
 ---
 
-### Task A6: Rollout the grammar change (8-step procedure)
+### Task 6: Rollout the grammar change (8-step procedure) (Phase A)
 
 **Files:**
 - Builds: `D:\Work\tree-sitter-sas\tree-sitter-sas.wasm`
@@ -650,7 +650,7 @@ Reinstall the extension in Zed (full reinstall per DEVELOPER.md). This step is m
 
 ---
 
-### Task A7: Mirror sync commit + verify highlight guard
+### Task 7: Mirror sync commit + verify highlight guard (Phase A)
 
 **Files:**
 - Modify: `D:\Work\MIC\grammars\sas\grammar.js` (mirror, via checkout in A6)
