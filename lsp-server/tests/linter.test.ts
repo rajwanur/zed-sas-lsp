@@ -322,6 +322,35 @@ run;
     });
   });
 
+  describe("Per-proc option validation (Phase 3)", () => {
+    it("flags an invalid COPY option", () => {
+      const diags = getLinterDiagnostics("proc copy bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag a valid COPY option (in/out/memtype)", () => {
+      const diags = getLinterDiagnostics("proc copy in=work out=staging memtype=data;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("works inside %macro (transparent)", () => {
+      const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
+      const diags = getLinterDiagnostics(code);
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag unknown proc (empty schema => no false positives)", () => {
+      const diags = getLinterDiagnostics("proc totallyunknownproc foo=bar;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("never flags union-whitelisted options even if proc unknown", () => {
+      // 'data' is in the union (valid in many procs).
+      const diags = getLinterDiagnostics("proc totallyunknownproc data=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+  });
+
   it("produces zero diagnostics for valid SAS code", () => {
     const code = `%let myvar = 42;
 %macro test(param1);

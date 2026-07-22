@@ -3,6 +3,7 @@ import type { Node as SyntaxNode } from "web-tree-sitter";
 import { nodeToRange } from "./utils/position.js";
 import { NODE_TYPES, DIAGNOSTIC_CODES } from "./analysis/node-types.js";
 import { findNodesByType, extractParamNames, findReferencedVars } from "./analysis/ast-helpers.js";
+import { getValidOptionsForProc, UNION_OPTIONS } from "./analysis/proc-options.js";
 import { ScopeTracker } from "./analysis/scope-tracker.js";
 
 const WARNING = 2 as DiagnosticSeverity; // Per D-12: always Warning
@@ -493,6 +494,50 @@ const unreachableAfterRunRule: LintRule = {
 };
 
 /**
+ * Rule 9 (Phase 3 — per-proc options): invalid PROC option.
+ *
+ * For each proc_step, read the proc name and validate every option key
+ * against that proc's pubsdata option list (+ overlay). An option that is
+ * neither valid for the proc NOR valid in any proc (union whitelist) is
+ * flagged as a Warning. Unknown procs (empty schema) are skipped to avoid
+ * false positives.
+ *
+ * Works identically inside %macro — proc_step nodes are the same wherever
+ * they appear in the tree.
+ */
+const invalidProcOptionRule: LintRule = {
+  id: "invalid-proc-option",
+  run: (tree) => {
+    const diagnostics: Diagnostic[] = [];
+    const procs = findNodesByType(tree, NODE_TYPES.proc_step);
+    for (const proc of procs) {
+      const nameNode = proc.childForFieldName("name");
+      const procName = nameNode?.text ?? "";
+      const valid = getValidOptionsForProc(procName);
+      // Empty schema => unknown proc: skip entirely (no false positives).
+      if (valid.size === 0) continue;
+      // Collect option key nodes from the proc's options field.
+      const optionsNode = proc.childForFieldName("options");
+      if (!optionsNode) continue;
+      const keyNodes = findNodesByType(optionsNode, NODE_TYPES.proc_option_key);
+      for (const keyNode of keyNodes) {
+        const key = keyNode.text.toLowerCase();
+        // Skip if it's valid for this proc, OR whitelisted in the union.
+        if (valid.has(key) || UNION_OPTIONS.has(key)) continue;
+        diagnostics.push({
+          severity: WARNING,
+          range: nodeToRange(keyNode),
+          message: `Option '${keyNode.text}' is not valid for PROC ${procName.toUpperCase()}`,
+          source: "sas",
+          code: DIAGNOSTIC_CODES.INVALID_PROC_OPTION,
+        });
+      }
+    }
+    return diagnostics;
+  },
+};
+
+/**
  * The full rule registry. New rules append here.
  */
 export const RULES: LintRule[] = [
@@ -504,6 +549,7 @@ export const RULES: LintRule[] = [
   deprecatedSyntaxRule,
   namingConventionRule,
   unreachableAfterRunRule,
+  invalidProcOptionRule,
 ];
 
 /**
