@@ -419,6 +419,16 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    it("flags an invalid CONTENTS option", () => {
+      const diags = getLinterDiagnostics("proc contents bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid CONTENTS options (data/out/out2/memtype/mt/mtype/order/centiles/varnum/details/nodetails/nods/noprint/short)", () => {
+      const diags = getLinterDiagnostics("proc contents data=work.in out=work.out out2=work.o2 memtype=data mt=view mtype=catalog order=varnum centiles=4 varnum details nodetails nods noprint short;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);
