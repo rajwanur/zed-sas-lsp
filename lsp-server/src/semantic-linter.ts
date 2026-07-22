@@ -296,6 +296,14 @@ const unmatchedBlocksRule: LintRule = {
  * Flags a `proc_step` that has no closing `run;` or `quit;` as a direct
  * child. Generalizes the unmatched-DO rule to PROC steps. Common in clinical
  * code where a step is accidentally left unterminated.
+ *
+ * The PROC body is `repeat1(choice(...))` of PROC-specific statement rules.
+ * When the body contains a construct the grammar does not yet handle (e.g. a
+ * `%do` loop, an unusual PROC FORMAT/PRINT body), tree-sitter's error
+ * recovery consumes the rest of the step and the trailing `run;`/`quit;` is
+ * re-emitted as a standalone `run_statement`/`quit_statement` *sibling* of
+ * the `proc_step` rather than a direct child. Such steps ARE terminated from
+ * the user's perspective, so a following terminator sibling also counts.
  */
 const unbalancedProcRunRule: LintRule = {
   id: "unbalanced-proc-run",
@@ -303,11 +311,17 @@ const unbalancedProcRunRule: LintRule = {
     const diagnostics: Diagnostic[] = [];
     const procs = findNodesByType(tree, NODE_TYPES.proc_step);
     for (const proc of procs) {
-      // A properly terminated PROC has `run` or `quit` as a direct child.
-      const terminated = proc.children.some(
+      // Case 1: a clean parse keeps `run`/`quit` as a direct child.
+      const hasDirectTerminator = proc.children.some(
         c => c.type === "run" || c.type === "quit",
       );
-      if (!terminated) {
+      // Case 2: body-level error recovery pushed the terminator out as a
+      // sibling (`run_statement`/`quit_statement`). The step is still
+      // terminated — only flag when there is no terminator at all.
+      const sibling = proc.nextNamedSibling;
+      const hasSiblingTerminator =
+        sibling?.type === "run_statement" || sibling?.type === "quit_statement";
+      if (!hasDirectTerminator && !hasSiblingTerminator) {
         // Range the diagnostic on the proc_name if present (more precise than
         // the whole step), else the proc_step itself.
         const nameNode = proc.childForFieldName("name");

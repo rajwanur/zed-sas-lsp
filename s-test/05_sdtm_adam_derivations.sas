@@ -175,9 +175,12 @@ run;
 data work.adae_indep;
   set work.ae;
   usubjid = upcase(usubjid);
+  subjid = input(COMPRESS(usubjid, 'kd'), best.);
 run;
 
-proc sort data=work.adae_indep; by usubjid aedecod aestdtc; run;
+proc sort data=work.adae_indep;
+by usubjid aedecod aestdtc;
+run;
 
 proc compare base=work.adae_nodup(keep=usubjid aedecod aestdtc)
              compare=work.adae_indep(keep=usubjid aedecod aestdtc)

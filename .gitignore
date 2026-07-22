@@ -17,3 +17,12 @@ node_modules/
 /.gsd/
 /.zcode/
 /.superpowers/
+
+# --- OS / editor cruft ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Logs & TS incremental build info ---
+*.log
+*.tsbuildinfo

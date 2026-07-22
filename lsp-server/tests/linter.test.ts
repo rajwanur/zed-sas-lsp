@@ -187,6 +187,30 @@ describe("Semantic Linter Rules (DIAG-02)", () => {
       const diags = getLinterDiagnostics("proc sql;\n  select * from x;\nquit;\n");
       expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(false);
     });
+
+    // Regression: when the PROC body contains a construct the grammar does not
+    // fully model, tree-sitter's error recovery pushes the trailing `run;` out
+    // as a sibling `run_statement` instead of a direct `run` child. Such steps
+    // ARE terminated and must not be flagged.
+    it("does NOT flag PROC FORMAT with a %do loop body (run; as sibling)", () => {
+      const code = `proc format;
+    value outlierfmt
+      %do i = 1 %to &nsubj;
+        %let lbl = %sysfunc(ifc(&&cat_&i = Obese, High Risk, Standard));
+        &i = "&lbl"
+      %end;
+      other = 'N/A';
+  run;
+`;
+      const diags = getLinterDiagnostics(code);
+      expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(false);
+    });
+
+    it("does NOT flag a one-line PROC PRINT with a FORMAT statement (run; as sibling)", () => {
+      const code = `proc print data=work.subjects; format is_outlier best.; run;\n`;
+      const diags = getLinterDiagnostics(code);
+      expect(diags.some(d => d.code === "sas.semantic.unbalanced-proc-run")).toBe(false);
+    });
   });
 
   describe("Deprecated/footgun syntax (Phase 2 — 2C)", () => {
