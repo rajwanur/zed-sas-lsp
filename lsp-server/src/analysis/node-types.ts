@@ -61,6 +61,10 @@ export const NODE_TYPES = {
   proc_cimport_step: "proc_cimport_step",
   cimport_option: "cimport_option",
   cimport_option_key: "cimport_option_key",
+  // PROC SORT per-proc struct (Phase 3 C1).
+  proc_sort_step: "proc_sort_step",
+  sort_option: "sort_option",
+  sort_option_key: "sort_option_key",
 
   // Global statements
   global_statement: "global_statement",
