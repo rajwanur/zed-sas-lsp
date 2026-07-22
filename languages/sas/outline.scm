@@ -6,9 +6,16 @@
 (data_step
   name: (data_name) @name) @item
 
-; PROC steps
-(proc_step
+; PROC steps — proc_step is a dispatcher (Phase 3 B); the name lives on the
+; inner child. proc_generic_step has a name field; per-proc steps emit the
+; name as a keyword alias token (copy/cport/cimport/...) with no name field,
+; so we capture the step node itself and let Zed render the keyword text as
+; the label (same convention as do_block/macro_do_block below).
+(proc_generic_step
   name: (proc_name) @name) @item
+(proc_copy_step) @item
+(proc_cport_step) @item
+(proc_cimport_step) @item
 
 ; Macro definitions
 (macro_definition

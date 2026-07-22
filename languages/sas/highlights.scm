@@ -181,21 +181,28 @@
 (proc_generic_step
   name: (proc_name) @constructor)
 ; The PROC name keywords for per-proc structs are registered anonymous tokens
-; (aliased in each per-proc *_step rule). Add Phase 3 B1 (COPY) here.
+; (aliased in each per-proc *_step rule). Phase 3 B1-B3 (COPY/CPORT/CIMPORT).
 "copy" @keyword
+"cport" @keyword
+"cimport" @keyword
 
 ; --- PROC option keys (Phase 3) — node-capture baseline.
 ; Every recognized option key (aliased in proc_option_key) gets keyword color.
 ; This layer always loads (node-type captures never trigger "invalid node type")
 ; and guarantees highlighting even before per-proc literal captures are validated.
 (proc_option_key) @keyword
-; Per-proc option keys (Phase 3 B-D): copy_option_key / cport_option_key / ...
-; Same node-capture approach so COPY's in/out/memtype/index/... highlight
-; uniformly regardless of which alias arm the parser took.
+; Per-proc option keys (Phase 3 B1-B3): copy/cport/cimport_option_key.
+; Same node-capture approach so COPY's in/out/memtype/index/... and the
+; equivalent CPORT/CIMPORT keys highlight uniformly regardless of which
+; alias arm the parser took.
 (copy_option_key) @keyword
+(cport_option_key) @keyword
+(cimport_option_key) @keyword
 ; Per-proc boolean flags (move/force/clone/...) — captured as a named node so
 ; they highlight without depending on per-keyword anon-token registration.
 (copy_option_flag) @keyword
+(cport_option_flag) @keyword
+(cimport_option_flag) @keyword
 
 ; --- SQL clauses (D-08: @type for visual distinction) ---
 (sql_select_list) @type
