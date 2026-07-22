@@ -45,6 +45,9 @@ export const NODE_TYPES = {
   proc_body: "proc_body",
   proc_name: "proc_name",
   proc_options: "proc_options",
+  proc_option: "proc_option",
+  proc_option_key: "proc_option_key",
+  proc_option_flag: "proc_option_flag",
 
   // Global statements
   global_statement: "global_statement",
@@ -91,6 +94,8 @@ export const DIAGNOSTIC_CODES = {
   DEPRECATED_SYNTAX: "sas.semantic.deprecated-syntax",
   NAMING_CONVENTION: "sas.semantic.naming-convention",
   UNREACHABLE_AFTER_RUN: "sas.semantic.unreachable-after-run",
+  // Phase 3 (per-proc options) — invalid option for the proc it appears in.
+  INVALID_PROC_OPTION: "sas.semantic.invalid-proc-option",
 } as const;
 
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[keyof typeof DIAGNOSTIC_CODES];
