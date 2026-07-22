@@ -173,14 +173,29 @@
 ; --- Section headers (D-03: @constructor for DATA/PROC names) ---
 (data_step
   name: (data_name) @constructor)
-(proc_step
+; proc_step is a choice() dispatcher: the name field lives on the inner
+; per-proc *_step child (proc_generic_step keeps the proc_name field; per-proc
+; structs like proc_copy_step emit the name as a keyword alias with no name
+; field). Capture the generic-step name; per-proc steps are highlighted via
+; their keyword alias token (e.g. "copy" @keyword below).
+(proc_generic_step
   name: (proc_name) @constructor)
+; The PROC name keywords for per-proc structs are registered anonymous tokens
+; (aliased in each per-proc *_step rule). Add Phase 3 B1 (COPY) here.
+"copy" @keyword
 
 ; --- PROC option keys (Phase 3) — node-capture baseline.
 ; Every recognized option key (aliased in proc_option_key) gets keyword color.
 ; This layer always loads (node-type captures never trigger "invalid node type")
 ; and guarantees highlighting even before per-proc literal captures are validated.
 (proc_option_key) @keyword
+; Per-proc option keys (Phase 3 B-D): copy_option_key / cport_option_key / ...
+; Same node-capture approach so COPY's in/out/memtype/index/... highlight
+; uniformly regardless of which alias arm the parser took.
+(copy_option_key) @keyword
+; Per-proc boolean flags (move/force/clone/...) — captured as a named node so
+; they highlight without depending on per-keyword anon-token registration.
+(copy_option_flag) @keyword
 
 ; --- SQL clauses (D-08: @type for visual distinction) ---
 (sql_select_list) @type

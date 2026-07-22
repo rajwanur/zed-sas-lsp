@@ -48,6 +48,11 @@ export const NODE_TYPES = {
   proc_option: "proc_option",
   proc_option_key: "proc_option_key",
   proc_option_flag: "proc_option_flag",
+  // Per-proc structs (Phase 3 B-D). proc_step is now a choice() dispatcher
+  // routing on the proc-name token; these are the per-proc step + option nodes.
+  proc_copy_step: "proc_copy_step",
+  copy_option: "copy_option",
+  copy_option_key: "copy_option_key",
 
   // Global statements
   global_statement: "global_statement",

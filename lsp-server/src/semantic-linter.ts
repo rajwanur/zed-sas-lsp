@@ -37,6 +37,34 @@ function isInsideMacro(node: SyntaxNode): boolean {
   return false;
 }
 
+/** Collect every node whose type ends in '_option_key' (covers proc_option_key,
+ *  copy_option_key, cport_option_key, ...). Lets the linter validate options
+ *  for any per-proc struct without a code change per proc. */
+function findAllOptionKeyNodes(node: SyntaxNode): SyntaxNode[] {
+  const out: SyntaxNode[] = [];
+  const walk = (n: SyntaxNode) => {
+    if (n.type.endsWith("_option_key")) out.push(n);
+    for (const c of n.children) walk(c);
+  };
+  walk(node);
+  return out;
+}
+
+/** For per-proc *_step nodes, infer the proc name from the step type (e.g.
+ *  proc_copy_step -> 'copy'). Returns '' if not a per-proc step. */
+function inferProcNameFromStep(node: SyntaxNode): string {
+  const m = node.type.match(/^proc_(.+)_step$/);
+  return m ? m[1] : "";
+}
+
+/** proc_step is a choice() dispatcher: the real step (with name/options/body
+ *  fields and the run/quit terminator) is its single per-proc *_step child
+ *  (proc_generic_step / proc_copy_step / ...). This returns that inner step,
+ *  or the node itself if it isn't a dispatcher proc_step (defensive). */
+function getInnerProcStep(procStep: SyntaxNode): SyntaxNode {
+  return procStep.children.find(c => /^proc_.+_step$/.test(c.type)) ?? procStep;
+}
+
 /**
  * Build the top-level (global) scope: %LET / %GLOBAL / %LOCAL declarations that
  * are NOT inside a macro body. Used by the undeclared-variable rule.
@@ -312,8 +340,12 @@ const unbalancedProcRunRule: LintRule = {
     const diagnostics: Diagnostic[] = [];
     const procs = findNodesByType(tree, NODE_TYPES.proc_step);
     for (const proc of procs) {
+      // proc_step is a dispatcher: the run/quit terminator is a child of the
+      // inner per-proc *_step node (proc_generic_step / proc_copy_step / ...),
+      // so descend before checking.
+      const innerStep = getInnerProcStep(proc);
       // Case 1: a clean parse keeps `run`/`quit` as a direct child.
-      const hasDirectTerminator = proc.children.some(
+      const hasDirectTerminator = innerStep.children.some(
         c => c.type === "run" || c.type === "quit",
       );
       // Case 2: body-level error recovery pushed the terminator out as a
@@ -325,7 +357,7 @@ const unbalancedProcRunRule: LintRule = {
       if (!hasDirectTerminator && !hasSiblingTerminator) {
         // Range the diagnostic on the proc_name if present (more precise than
         // the whole step), else the proc_step itself.
-        const nameNode = proc.childForFieldName("name");
+        const nameNode = innerStep.childForFieldName("name");
         const range = nameNode ? nodeToRange(nameNode) : nodeToRange(proc);
         diagnostics.push({
           severity: WARNING,
@@ -474,9 +506,13 @@ const unreachableAfterRunRule: LintRule = {
       const curr = children[i];
       // Previous sibling is a terminated step (data_step/proc_step ending in
       // run/quit); current sibling is an ERROR node => unreachable code.
+      // For proc_step, the run/quit terminator lives on the inner per-proc
+      // *_step child (dispatcher), so descend before checking.
+      const prevStepForTerminator =
+        prev.type === NODE_TYPES.proc_step ? getInnerProcStep(prev) : prev;
       const prevIsTerminatedStep =
         (prev.type === NODE_TYPES.data_step || prev.type === NODE_TYPES.proc_step) &&
-        prev.children.some(c => c.type === "run" || c.type === "quit");
+        prevStepForTerminator.children.some(c => c.type === "run" || c.type === "quit");
       if (prevIsTerminatedStep && curr.type === "ERROR") {
         // Use the ERROR node's first child as the precise range, if any.
         const target = curr.children[0] ?? curr;
@@ -511,15 +547,25 @@ const invalidProcOptionRule: LintRule = {
     const diagnostics: Diagnostic[] = [];
     const procs = findNodesByType(tree, NODE_TYPES.proc_step);
     for (const proc of procs) {
-      const nameNode = proc.childForFieldName("name");
-      const procName = nameNode?.text ?? "";
+      // proc_step is now a choice() dispatcher: the name/options fields live on
+      // the inner per-proc *_step child (proc_generic_step / proc_copy_step /
+      // ...). Descend to that inner step node.
+      const innerStep = getInnerProcStep(proc);
+      const nameNode = innerStep.childForFieldName("name");
+      // proc_generic_step exposes the name via the 'name' field; per-proc structs
+      // (proc_copy_step, ...) emit the name as a keyword alias and have no 'name'
+      // field, so infer it from the step node type (proc_copy_step -> 'copy').
+      const procName = nameNode?.text ?? inferProcNameFromStep(innerStep);
       const valid = getValidOptionsForProc(procName);
       // Empty schema => unknown proc: skip entirely (no false positives).
       if (valid.size === 0) continue;
-      // Collect option key nodes from the proc's options field.
-      const optionsNode = proc.childForFieldName("options");
+      // Collect option key nodes from the step's options field.
+      const optionsNode = innerStep.childForFieldName("options");
       if (!optionsNode) continue;
-      const keyNodes = findNodesByType(optionsNode, NODE_TYPES.proc_option_key);
+      // Collect every *_option_key node (proc_option_key for the generic step,
+      // copy_option_key / cport_option_key / ... for per-proc structs). Matching
+      // by suffix lets new per-proc rules be picked up with no linter change.
+      const keyNodes = findAllOptionKeyNodes(optionsNode);
       for (const keyNode of keyNodes) {
         const key = keyNode.text.toLowerCase();
         // Skip if it's valid for this proc, OR whitelisted in the union.
