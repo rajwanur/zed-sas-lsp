@@ -710,7 +710,7 @@ including inside %macro bodies. Per-proc structs follow in Phases B-D."
 
 Per-proc structs add typed `proc_copy_step`/`proc_cport_step`/`proc_cimport_step` with their own `*_option_key` rules. The dispatcher routes on the proc-name token. **Task B1 builds the dispatcher mechanism + COPY; B2/B3 add CPORT/CIMPORT following the B1 template.**
 
-### Task B1: Add the proc_step dispatcher + PROC COPY struct
+### Task 8: Add the proc_step dispatcher + PROC COPY struct (Phase B)
 
 **Files:**
 - Modify: `D:\Work\tree-sitter-sas\grammar.js` (canonical) — dispatcher, `proc_copy_step`, `copy_options`, `copy_option_key`, `_proc_copy_keyword`.
@@ -996,7 +996,7 @@ the COPY option schema; works inside %macro."
 
 ---
 
-### Task B2: PROC CPORT struct
+### Task 9: PROC CPORT struct (Phase B)
 
 Same template as B1. **CPORT option keywords (from generated):** `after, asis, catalog, constraint, data, datecopy, eet, et, file, generation, index, intype, library, libref, memtype, nocompress, noedit, nosrc, outlib, outtype, tape, translate`. Plus placeholder forms `<libref.>member-name` (excluded by the normalizer).
 
@@ -1131,7 +1131,7 @@ git commit -m "feat(phase3-B2): PROC CPORT per-proc option struct"
 
 ---
 
-### Task B3: PROC CIMPORT struct
+### Task 10: PROC CIMPORT struct (Phase B)
 
 Same template. **CIMPORT option keywords:** run the extraction query for CIMPORT:
 ```bash
