@@ -73,6 +73,10 @@ export const NODE_TYPES = {
   proc_append_step: "proc_append_step",
   append_option: "append_option",
   append_option_key: "append_option_key",
+  // PROC STANDARD per-proc struct (Phase 3 C3 / Task 14).
+  proc_standard_step: "proc_standard_step",
+  standard_option: "standard_option",
+  standard_option_key: "standard_option_key",
 
   // Global statements
   global_statement: "global_statement",
