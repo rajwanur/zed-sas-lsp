@@ -77,6 +77,10 @@ export const NODE_TYPES = {
   proc_standard_step: "proc_standard_step",
   standard_option: "standard_option",
   standard_option_key: "standard_option_key",
+  // PROC PRINTTO per-proc struct (Phase 3 C3 / Task 15).
+  proc_printto_step: "proc_printto_step",
+  printto_option: "printto_option",
+  printto_option_key: "printto_option_key",
 
   // Global statements
   global_statement: "global_statement",

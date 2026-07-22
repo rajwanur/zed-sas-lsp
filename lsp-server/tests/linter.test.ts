@@ -399,6 +399,16 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    it("flags an invalid PRINTTO option", () => {
+      const diags = getLinterDiagnostics("proc printto bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid PRINTTO options (file/log/print/name/label/unit/new)", () => {
+      const diags = getLinterDiagnostics("proc printto file='o.lst' log='o.log' print='o.prn' name=foo label='r1' unit=2 new;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);
