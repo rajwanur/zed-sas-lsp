@@ -127,6 +127,16 @@
 "sheet" @keyword
 "range" @keyword
 
+; --- Shared PROC option keywords (Phase 3 — baseline set) ---
+; Each literal here is a registered anonymous token (aliased in proc_option_key),
+; validated by the highlights.test.ts guard to prevent the "one bad literal
+; disables all highlighting" failure. Note: "in" is already captured at the
+; logical-operator group above (line 66) and is the same anonymous token, so it
+; is not repeated here.
+"library" @keyword
+"file" @keyword
+"memtype" @keyword
+
 ; --- Function calls (base SAS) ---
 (function_call
   name: (identifier) @function)
@@ -165,6 +175,12 @@
   name: (data_name) @constructor)
 (proc_step
   name: (proc_name) @constructor)
+
+; --- PROC option keys (Phase 3) — node-capture baseline.
+; Every recognized option key (aliased in proc_option_key) gets keyword color.
+; This layer always loads (node-type captures never trigger "invalid node type")
+; and guarantees highlighting even before per-proc literal captures are validated.
+(proc_option_key) @keyword
 
 ; --- SQL clauses (D-08: @type for visual distinction) ---
 (sql_select_list) @type

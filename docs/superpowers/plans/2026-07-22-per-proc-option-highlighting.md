@@ -203,15 +203,11 @@ Expected: FAIL — module `../src/analysis/proc-options.js` not found.
 - [ ] **Step 3: Write the overlay file**
 
 ```json
-// D:\Work\MIC\lsp-server\src\data\proc-options-overlay.json
-// Hand-curated corrections/additions over pubsdata. Merged on top of the
-// generated list: keys here are ADDED to the per-proc set. Remove a key by
-// setting it to { "remove": true } (rare).
 {
-  "DATASETS": ["lib", "nolist", "kill"],
+  "COMMENT": "Hand-curated corrections/additions over pubsdata. Merged on top of the generated list: array keys here are ADDED to the per-proc set (case-insensitive). Strict JSON (imported with type:json) — NO // comments allowed. Keep entries alphabetized by proc; empty arrays are fine for docs.",
   "COPY": [],
   "CPORT": [],
-  "COMMENT": "Keep entries alphabetized by proc. Empty arrays are fine for docs."
+  "DATASETS": ["lib", "nolist", "kill"]
 }
 ```
 
