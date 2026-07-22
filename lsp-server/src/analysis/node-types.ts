@@ -69,6 +69,10 @@ export const NODE_TYPES = {
   proc_datasets_step: "proc_datasets_step",
   datasets_option: "datasets_option",
   datasets_option_key: "datasets_option_key",
+  // PROC APPEND per-proc struct (Phase 3 C3 / Task 13).
+  proc_append_step: "proc_append_step",
+  append_option: "append_option",
+  append_option_key: "append_option_key",
 
   // Global statements
   global_statement: "global_statement",
