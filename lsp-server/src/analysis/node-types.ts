@@ -81,6 +81,10 @@ export const NODE_TYPES = {
   proc_printto_step: "proc_printto_step",
   printto_option: "printto_option",
   printto_option_key: "printto_option_key",
+  // PROC TRANSPOSE per-proc struct (Phase 3 C3 / Task 16).
+  proc_transpose_step: "proc_transpose_step",
+  transpose_option: "transpose_option",
+  transpose_option_key: "transpose_option_key",
 
   // Global statements
   global_statement: "global_statement",

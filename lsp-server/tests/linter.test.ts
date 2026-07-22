@@ -409,6 +409,16 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    it("flags an invalid TRANSPOSE option", () => {
+      const diags = getLinterDiagnostics("proc transpose bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid TRANSPOSE options (data/out/prefix/suffix/name/label/delim/delimiter/let)", () => {
+      const diags = getLinterDiagnostics("proc transpose data=work.in out=work.out prefix=col suffix=_v name=n label='r' delim=',' delimiter='|' let;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);
