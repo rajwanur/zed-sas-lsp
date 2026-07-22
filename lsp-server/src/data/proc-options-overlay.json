@@ -1,0 +1,6 @@
+{
+  "DATASETS": ["lib", "nolist", "kill"],
+  "COPY": [],
+  "CPORT": [],
+  "COMMENT": "Hand-curated corrections/additions over pubsdata. Merged on top of the generated list: keys here are ADDED to the per-proc set. Remove a key by setting it to { \"remove\": true } (rare). Keep entries alphabetized by proc. Empty arrays are fine for docs."
+}
