@@ -65,6 +65,10 @@ export const NODE_TYPES = {
   proc_sort_step: "proc_sort_step",
   sort_option: "sort_option",
   sort_option_key: "sort_option_key",
+  // PROC DATASETS per-proc struct (Phase 3 C2 / Task 12).
+  proc_datasets_step: "proc_datasets_step",
+  datasets_option: "datasets_option",
+  datasets_option_key: "datasets_option_key",
 
   // Global statements
   global_statement: "global_statement",
