@@ -1227,30 +1227,34 @@ Keywords: run the generated query.
 
 ## Phase D — STAT / GRAPH PROCs
 
-Same B1 template, one PROC per commit. Each preceded by the keyword-list query.
+Same B1 template, one PROC per commit. Each task's keyword list is filled in from
+`proc-options.generated.json` (extracted 2026-07-23). Notes per PROC capture body-rule
+status (from the grammar audit) and special handling.
 
-- [ ] **Task D1: PROC REG** — keywords: `all, alpha, annotate, corr, covout, data, edf, gout, lineprinter, noprint, outest, outseb, outsscp, outstb, outvif, pcomit, plots, press, ridge, rsquare, simple, singular, tableout, usscp`
-- [ ] **Task D2: PROC GLM** — keywords from generated.
-- [ ] **Task D3: PROC MIXED** — keywords from generated.
-- [ ] **Task D4: PROC ANOVA** — keywords from generated.
-- [ ] **Task D5: PROC PHREG** — keywords from generated.
-- [ ] **Task D6: PROC GENMOD** — keywords from generated.
-- [ ] **Task D7: PROC FACTOR** — keywords from generated.
-- [ ] **Task D8: PROC PRINCOMP** — keywords from generated.
-- [ ] **Task D9: PROC LOGISTIC** — keywords from generated.
-- [ ] **Task D10: PROC TTEST** — keywords from generated.
-- [ ] **Task D11: PROC LIFETEST** — keywords from generated.
-- [ ] **Task D12: PROC UNIVARIATE** — keywords from generated.
-- [ ] **Task D13: PROC SGPLOT / GPLOT / TEMPLATE** — these already have partial body rules; add header option structs only.
-- [ ] **Task D14: PROC FORMAT** — keywords from generated.
-- [ ] **Task D15: PROC FCMP** — keywords from generated (note: `outlib`/`cmplib` are already consumed — handle carefully per highlights.scm:108-112 warning).
-- [ ] **Task D16: PROC SQL** — keywords: `_method, _tree, constdatetime, noconstdatetime, dictdiag, nodictdiag, double, nodouble, dquote, errorstop, noerrorstop, exec, ...` (45 options; note leading-underscore keys `_method`/`_tree` — handle as identifiers since they start with `_`).
-- [ ] **Task D17: PROC REPORT** — keywords from generated.
-- [ ] **Task D18: PROC TABULATE** — keywords from generated.
+- [ ] **Task 23: PROC REG** — 24 keywords: `all, alpha, annotate, corr, covout, data, edf, gout, lineprinter, noprint, outest, outseb, outsscp, outstb, outvif, pcomit, plots, press, ridge, rsquare, simple, singular, tableout, usscp`. Body rules exist (reg_model/var/weight/id/plot/output/add/delete/restrict/test) — header struct wraps only.
+- [ ] **Task 24: PROC GLM** — 9 keywords: `alpha, data, manova, multipass, namelen, noprint, order, outstat, plots`. No body rules (pure addition).
+- [ ] **Task 25: PROC MIXED** — 37 keywords: `absolute, alpha, anovaf, asycorr, asycov, cl, convf, convg, convh, covtest, data, dfbw, empirical, ic, info, itdetails, lognote, maxfunc, maxiter, method, mmeq, mmeqsol, namelen, nobound, noclprint, noinfo, noitprint, noprofile, ord, order, plots, ranks, ratio, ridge, scoring, sigiter, update`. No body rules.
+- [ ] **Task 26: PROC ANOVA** — 7 keywords: `data, manova, multipass, namelen, order, outstat, plots`. No body rules.
+- [ ] **Task 27: PROC PHREG** — 15 keywords: `alpha, atrisk, covm, covout, covs, covsandwich, data, inest, multipass, namelen, noprint, nosummary, outest, plots, simple`. No body rules.
+- [ ] **Task 28: PROC GENMOD** — 8 keywords: `data, desc, descend, descending, namelen, order, plots, rorder`. No body rules.
+- [ ] **Task 29: PROC FACTOR** — 76 keywords incl single-letters `m, n, p, r`. No body rules. Single-letter keys via longest-match lexer (proven safe in COMPARE/STANDARD/PRINT/MEANS).
+- [ ] **Task 30: PROC PRINCOMP** — 17 keywords incl single-letter `n`. No body rules.
+- [ ] **Task 31: PROC LOGISTIC** — 24 keywords: `alpha, covout, data, desc, descending, exactonly, exactoptions, inest, inmodel, maxresponselevels, multipass, namelen, nocov, noprint, order, outdesign, outdesignonly, outest, outmodel, plots, rocoptions, rorder, simple, truncate`. Body rules exist (logistic_class/model) — header struct wraps only. Note: logistic_class_statement already in declared conflicts (line 249/255).
+- [ ] **Task 32: PROC TTEST** — 16 keywords: `alpha, byvar, ci, cl, cochran, data, dist, h0, nobyvar, order, plots, side, sided, sides, test, tost`. Body rules exist (ttest_paired) — header struct wraps only.
+- [ ] **Task 33: PROC LIFETEST** — 34 keywords: `aalen, alpha, alphaqt, atrisk, bandmax, bandmaxtime, bandmin, bandmintime, cifvar, confband, conftype, data, error, intervals, maxtime, method, missing, nelson, ninterval, noleft, noprint, notable, outcif, outs, outsurv, outt, outtest, plots, reduceout, singular, stderr, timelim, timelist, width`. Body rules exist (lifetest_time/strata) — header struct wraps only.
+- [ ] **Task 34: PROC UNIVARIATE** — 42 keywords: `all, alpha, anno, annotate, cibasic, cipctldf, cipctlnormal, ciquantdf, ciquantnormal, data, def, exclnpwgt, exclnpwgts, freq, gout, idout, location, loccount, mode, modes, mu0, nextrobs, nextrval, nobyplot, noprint, normal, normaltest, notabcontents, novarcontents, outtable, pctldef, plot, plots, plotsize, robustscale, round, summarycontents, trim, trimmed, vardef, winsor, winsorized`. Body rules exist (11 univariate_* rules) — header struct wraps only. Note: univariate_class_statement already in declared conflicts.
+- [ ] **Task 35: PROC SGPLOT** — 21 keywords: `aspect, cycleattrs, data, dattrmap, des, description, noautolegend, noborder, nocycleattrs, noopaque, nosubpixel, nowall, opaque, pad, pctlevel, pctndec, rattrmap, sganno, subpixel, tmplout, uniform`. Body rules exist (19 sgplot_* + helper) — header struct wraps only.
+- [ ] **Task 36: PROC GPLOT** — 6 keywords: `anno, annotate, data, gout, imagemap, uniform`. Body rules exist (9 gplot_* rules) — header struct wraps only.
+- [ ] **Task 37: PROC TEMPLATE** — 0 option keywords in pubsdata. PROC TEMPLATE is a template-definition meta-proc (its body is GTL `gtl_*` rules). SKIP per-proc struct — it has no header options to type. Document the skip in the summary spec (Phase E).
+- [ ] **Task 38: PROC FORMAT** — 11 keywords: `casfmtlib, cntlin, cntlout, fmtlib, lib, library, locale, maxlablen, maxselen, noreplace, page`. Body rules exist (format_value_statement) — header struct wraps only. CAUTION: `format_statement`/`_format_keyword` are the data-step FORMAT, NOT PROC FORMAT — do not reuse them as the proc-name token; add a distinct `_proc_format_keyword`.
+- [ ] **Task 39: PROC FCMP** — 26 keywords: `data, encrypt, flow, getcascmplib, getcascmpopt, getcmplib, getcmpopt, hide, inlib, library, list, listall, listcode, listfuncs, listprog, listsource, out, outfile, outitemstore, outlib, print, setcascmplib, setcascmpopt, setcmplib, setcmpopt, trace`. Body rules exist (4 fcmp_* rules) — header struct wraps only. Note: `outlib`/`library` already aliased in shared keywords — reuse, do not re-declare.
+- [ ] **Task 40: PROC SQL** — 45 keywords incl `_method, _tree` (leading-underscore keys — these start with `_`, so the SAS-identifier regex in the normalizer REJECTED them; they fall back to `$.identifier` in the option_key choice, which is correct). Value options: `constdatetime, dictdiag, double, dquote, errorstop, exec, exitcode, feedback, flow, inobs, ipassthru, loops, noconstdatetime, nodictdiag, nodouble, noerrorstop, noexec, nofeedback, noipassthru, nonumber, noprint, noprompt, noremerge, nosortmsg, nostimer, nothreads, nowarnrecurs, number, outobs, print, prompt, reduceput, reduceputobs, reduceputvalues, remerge, sortmsg, sortseq, stimer, stopontrunc, threads, ubufsize, undo_policy, warnrecurs`. Body rules exist (17 sql_* rules) — header struct wraps only.
+- [ ] **Task 41: PROC REPORT** — 33 keywords incl single-letters `f, s`. Body rules exist (7 report_* + 2 helpers) — header struct wraps only. Single-letter keys via longest-match lexer.
+- [ ] **Task 42: PROC TABULATE** — 24 keywords incl single-letters `f, s`. Body rules exist (6 tabulate_* rules) — header struct wraps only. Note: tabulate_class_statement already in declared conflicts.
 
-**Per-task steps:** identical to Phase C (B1 template).
+**Per-task steps:** identical to Phase C (B1 template at `.superpowers/sdd/phase-c-proc-template.md`).
 
-**Phase D exit gate:** all 18 PROCs converted; full suite green; no new conflicts.
+**Phase D exit gate:** all 18 PROCs converted (17 structs + TEMPLATE documented-skip); full suite green; no new conflicts.
 
 ---
 
