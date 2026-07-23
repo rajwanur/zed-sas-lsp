@@ -439,6 +439,16 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    it("flags an invalid FREQ option", () => {
+      const diags = getLinterDiagnostics("proc freq bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid FREQ options (data/order/compress/nlevels/formchar + noprint/page)", () => {
+      const diags = getLinterDiagnostics("proc freq data=work.a order=freq compress=yes nlevels=10 formchar='|' noprint page;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);

@@ -93,6 +93,10 @@ export const NODE_TYPES = {
   proc_compare_step: "proc_compare_step",
   compare_option: "compare_option",
   compare_option_key: "compare_option_key",
+  // PROC FREQ per-proc struct (Phase 3 C3 / Task 22).
+  proc_freq_step: "proc_freq_step",
+  freq_option: "freq_option",
+  freq_option_key: "freq_option_key",
 
   // Global statements
   global_statement: "global_statement",
