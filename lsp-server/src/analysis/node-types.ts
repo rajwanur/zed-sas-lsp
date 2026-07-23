@@ -97,6 +97,10 @@ export const NODE_TYPES = {
   proc_freq_step: "proc_freq_step",
   freq_option: "freq_option",
   freq_option_key: "freq_option_key",
+  // PROC OPTIONS per-proc struct (Phase 3 C3 / Task 19).
+  proc_options_step: "proc_options_step",
+  options_option: "options_option",
+  options_option_key: "options_option_key",
 
   // Global statements
   global_statement: "global_statement",
