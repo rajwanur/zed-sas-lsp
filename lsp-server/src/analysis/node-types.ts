@@ -105,6 +105,10 @@ export const NODE_TYPES = {
   proc_print_step: "proc_print_step",
   print_option: "print_option",
   print_option_key: "print_option_key",
+  // PROC MEANS per-proc struct (Phase 3 C3 / Task 21).
+  proc_means_step: "proc_means_step",
+  means_option: "means_option",
+  means_option_key: "means_option_key",
 
   // Global statements
   global_statement: "global_statement",

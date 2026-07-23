@@ -469,6 +469,16 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    it("flags an invalid MEANS option", () => {
+      const diags = getLinterDiagnostics("proc means bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid MEANS options (data=/maxdec=/n/mean/std/p25/median/q1/q3/clm + noprint flag)", () => {
+      const diags = getLinterDiagnostics("proc means data=work.in maxdec=2 n mean std p25 p50 p75 median q1 q3 clm noprint;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);
