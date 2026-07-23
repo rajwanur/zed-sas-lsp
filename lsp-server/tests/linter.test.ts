@@ -429,6 +429,16 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    it("flags an invalid COMPARE option", () => {
+      const diags = getLinterDiagnostics("proc compare bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid COMPARE options (base/compare/data/out/b/c/m single-letter + noprint/allvars)", () => {
+      const diags = getLinterDiagnostics("proc compare base=work.a compare=work.b data=work.c out=work.d b=work.e c=work.f m=exact maxprint=10 noprint allvars;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);

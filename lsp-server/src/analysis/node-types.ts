@@ -89,6 +89,10 @@ export const NODE_TYPES = {
   proc_contents_step: "proc_contents_step",
   contents_option: "contents_option",
   contents_option_key: "contents_option_key",
+  // PROC COMPARE per-proc struct (Phase 3 C3 / Task 18).
+  proc_compare_step: "proc_compare_step",
+  compare_option: "compare_option",
+  compare_option_key: "compare_option_key",
 
   // Global statements
   global_statement: "global_statement",
