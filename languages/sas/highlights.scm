@@ -181,10 +181,25 @@
 (proc_generic_step
   name: (proc_name) @constructor)
 ; The PROC name keywords for per-proc structs are registered anonymous tokens
-; (aliased in each per-proc *_step rule). Phase 3 B1-B3 (COPY/CPORT/CIMPORT).
+; (aliased in each per-proc *_step rule). Phase 3 B1-C3 (COPY/CPORT/CIMPORT +
+; the 12 Phase C PROCs: SORT/DATASETS/APPEND/STANDARD/PRINTTO/TRANSPOSE/
+; CONTENTS/COMPARE/OPTIONS/PRINT/MEANS/FREQ). Each literal is a registered
+; anonymous token (validated by the highlights.test.ts guard).
 "copy" @keyword
 "cport" @keyword
 "cimport" @keyword
+"sort" @keyword
+"datasets" @keyword
+"append" @keyword
+"standard" @keyword
+"printto" @keyword
+"transpose" @keyword
+"contents" @keyword
+"compare" @keyword
+"options" @keyword
+"print" @keyword
+"means" @keyword
+"freq" @keyword
 
 ; --- PROC option keys (Phase 3) — node-capture baseline.
 ; Every recognized option key (aliased in proc_option_key) gets keyword color.
@@ -198,11 +213,39 @@
 (copy_option_key) @keyword
 (cport_option_key) @keyword
 (cimport_option_key) @keyword
+; Per-proc option keys (Phase 3 C1-C3): one option_key node type per converted
+; PROC. Node-type captures always load (no anon-token registration risk), so
+; these are the robust layer regardless of literal-keyword coverage above.
+(sort_option_key) @keyword
+(datasets_option_key) @keyword
+(append_option_key) @keyword
+(standard_option_key) @keyword
+(printto_option_key) @keyword
+(transpose_option_key) @keyword
+(contents_option_key) @keyword
+(compare_option_key) @keyword
+(options_option_key) @keyword
+(print_option_key) @keyword
+(means_option_key) @keyword
+(freq_option_key) @keyword
 ; Per-proc boolean flags (move/force/clone/...) — captured as a named node so
 ; they highlight without depending on per-keyword anon-token registration.
 (copy_option_flag) @keyword
 (cport_option_flag) @keyword
 (cimport_option_flag) @keyword
+; Phase 3 C1-C3 per-proc boolean flags — same node-capture approach.
+(sort_option_flag) @keyword
+(datasets_option_flag) @keyword
+(append_option_flag) @keyword
+(standard_option_flag) @keyword
+(printto_option_flag) @keyword
+(transpose_option_flag) @keyword
+(contents_option_flag) @keyword
+(compare_option_flag) @keyword
+(options_option_flag) @keyword
+(print_option_flag) @keyword
+(means_option_flag) @keyword
+(freq_option_flag) @keyword
 
 ; --- SQL clauses (D-08: @type for visual distinction) ---
 (sql_select_list) @type

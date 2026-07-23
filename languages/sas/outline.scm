@@ -16,6 +16,21 @@
 (proc_copy_step) @item
 (proc_cport_step) @item
 (proc_cimport_step) @item
+; Phase 3 C1-C3 — the 12 converted PROCs. Each per-proc step node emits the
+; PROC name as a keyword alias token, so @item on the step node lets Zed render
+; the keyword text as the outline label.
+(proc_sort_step) @item
+(proc_datasets_step) @item
+(proc_append_step) @item
+(proc_standard_step) @item
+(proc_printto_step) @item
+(proc_transpose_step) @item
+(proc_contents_step) @item
+(proc_compare_step) @item
+(proc_options_step) @item
+(proc_print_step) @item
+(proc_means_step) @item
+(proc_freq_step) @item
 
 ; Macro definitions
 (macro_definition

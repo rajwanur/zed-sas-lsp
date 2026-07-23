@@ -26,6 +26,25 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LANG_DIR = path.resolve(__dirname, "../../languages/sas");
 const HIGHLIGHTS_SCM = fs.readFileSync(path.join(LANG_DIR, "highlights.scm"), "utf8");
+const OUTLINE_SCM = fs.readFileSync(path.join(LANG_DIR, "outline.scm"), "utf8");
+const NODE_TYPES_PATH = path.resolve(__dirname, "../../grammars/sas/src/node-types.json");
+
+/**
+ * The 15 converted PROCs (Phase B1-B3 + Phase C1-C3). Each has a per-proc
+ * `proc_<name>_step` grammar node, a `<name>_option_key` node, and a
+ * `<name>_option_flag` node. Phase D adding a new per-proc struct without
+ * wiring it into highlights.scm + outline.scm is the exact regression this
+ * guard exists to catch (the Phase C whole-branch review found all 12 Phase C
+ * PROCs were unwired — they parsed and linted but did not highlight or appear
+ * in the outline).
+ */
+const CONVERTED_PROCS = [
+  "copy", "cport", "cimport",          // Phase 3 B1-B3
+  "sort", "datasets", "append",        // Phase 3 C1
+  "standard", "printto", "transpose",  // Phase 3 C2
+  "contents", "compare", "options",    // Phase 3 C2
+  "print", "means", "freq",            // Phase 3 C3
+];
 
 /**
  * The new grammar node types introduced by Phase 3 (G14-G21), each paired with
@@ -125,5 +144,81 @@ describe("Phase 3 highlight coverage (G14-G21)", () => {
     for (const capture of ["@comment", "@string", "@number", "@keyword", "@function", "@variable"]) {
       expect(HIGHLIGHTS_SCM, `${capture} capture must remain`).toContain(capture);
     }
+  });
+
+  /**
+   * RECURRENCE GUARD (Phase C whole-branch review fix). The 12 Phase C PROCs
+   * were converted at the grammar + linter level but never wired into the .scm
+   * query files — they parsed and linted correctly but did not highlight or
+   * appear in the outline in Zed. This test derives the expected set of
+   * per-proc captures directly from the grammar's node types so Phase D cannot
+   * regress it: every per-proc option_key/option_flag node type must have a
+   * capture in highlights.scm, and every per-proc step node must have an
+   * @item entry in outline.scm.
+   */
+  it("every per-proc option_key/option_flag node type is captured in highlights.scm", () => {
+    const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{ type: string; named: boolean }>;
+    const namedNodeTypes = new Set(raw.filter(e => e.named).map(e => e.type));
+
+    // Per-proc option node types look like "<proc>_option_key" / "<proc>_option_flag".
+    // Exclude the shared proc_option_key / proc_option_flag (handled separately).
+    const perProcOptionNodes = Array.from(namedNodeTypes).filter(t =>
+      /_option_(key|flag)$/.test(t) && t !== "proc_option_key" && t !== "proc_option_flag"
+    );
+
+    const missing: string[] = [];
+    for (const nodeType of perProcOptionNodes) {
+      if (!HIGHLIGHTS_SCM.includes(`(${nodeType}) @keyword`)) {
+        missing.push(nodeType);
+      }
+    }
+    expect(
+      missing,
+      `These per-proc option node types exist in the grammar but have no capture in highlights.scm (the PROC converted but went unhighlighted — the Phase C regression):\n${
+        missing.map(n => `  - (${n}) @keyword`).join("\n")
+      }`
+    ).toEqual([]);
+  });
+
+  it("every converted proc_<name>_step has an @item entry in outline.scm", () => {
+    // Derive the expected set from the grammar: every proc_<name>_step node
+    // EXCEPT proc_generic_step (which has a name: field and is captured via
+    // (proc_generic_step name: (proc_name) @name) @item).
+    const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{ type: string; named: boolean }>;
+    const namedNodeTypes = new Set(raw.filter(e => e.named).map(e => e.type));
+    const perProcSteps = Array.from(namedNodeTypes).filter(t =>
+      /^proc_[a-z]+_step$/.test(t) && t !== "proc_generic_step"
+    );
+
+    const missing: string[] = [];
+    for (const nodeType of perProcSteps) {
+      if (!OUTLINE_SCM.includes(`(${nodeType}) @item`)) {
+        missing.push(nodeType);
+      }
+    }
+    expect(
+      missing,
+      `These per-proc step node types exist in the grammar but have no @item entry in outline.scm (the PROC converted but does not appear in the outline — the Phase C regression):\n${
+        missing.map(n => `  - (${n}) @item`).join("\n")
+      }`
+    ).toEqual([]);
+  });
+
+  it("every converted PROC has its name keyword captured as @keyword in highlights.scm", () => {
+    // The per-proc step nodes emit the PROC name as a keyword alias token, so
+    // the literal "<name>" @keyword capture is what makes the PROC header
+    // highlight. This complements the option-node guard above.
+    const missing: string[] = [];
+    for (const proc of CONVERTED_PROCS) {
+      if (!HIGHLIGHTS_SCM.includes(`"${proc}" @keyword`)) {
+        missing.push(proc);
+      }
+    }
+    expect(
+      missing,
+      `These converted PROCs have no "<name>" @keyword literal capture in highlights.scm (the PROC header would not highlight):\n${
+        missing.map(p => `  - "${p}" @keyword`).join("\n")
+      }`
+    ).toEqual([]);
   });
 });
