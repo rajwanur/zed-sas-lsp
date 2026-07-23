@@ -101,6 +101,10 @@ export const NODE_TYPES = {
   proc_options_step: "proc_options_step",
   options_option: "options_option",
   options_option_key: "options_option_key",
+  // PROC PRINT per-proc struct (Phase 3 C3 / Task 20).
+  proc_print_step: "proc_print_step",
+  print_option: "print_option",
+  print_option_key: "print_option_key",
 
   // Global statements
   global_statement: "global_statement",

@@ -459,6 +459,16 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    it("flags an invalid PRINT option", () => {
+      const diags = getLinterDiagnostics("proc print bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("does not flag valid PRINT options (data=/n=/obs=/round=/width=/heading=/label + noobs/uniform/double flags + single-letter d/l/n/r/s)", () => {
+      const diags = getLinterDiagnostics("proc print data=sashelp.class n=5 obs=10 round=0.01 width=full heading=both label noobs uniform double split='*' style rows=page d=foo l r s;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);
