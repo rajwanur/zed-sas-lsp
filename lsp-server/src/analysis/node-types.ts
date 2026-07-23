@@ -109,6 +109,82 @@ export const NODE_TYPES = {
   proc_means_step: "proc_means_step",
   means_option: "means_option",
   means_option_key: "means_option_key",
+  // PROC REG per-proc struct (Phase 3 D).
+  proc_reg_step: "proc_reg_step",
+  reg_option: "reg_option",
+  reg_option_key: "reg_option_key",
+  // PROC GLM per-proc struct (Phase 3 D).
+  proc_glm_step: "proc_glm_step",
+  glm_option: "glm_option",
+  glm_option_key: "glm_option_key",
+  // PROC MIXED per-proc struct (Phase 3 D).
+  proc_mixed_step: "proc_mixed_step",
+  mixed_option: "mixed_option",
+  mixed_option_key: "mixed_option_key",
+  // PROC ANOVA per-proc struct (Phase 3 D).
+  proc_anova_step: "proc_anova_step",
+  anova_option: "anova_option",
+  anova_option_key: "anova_option_key",
+  // PROC PHREG per-proc struct (Phase 3 D).
+  proc_phreg_step: "proc_phreg_step",
+  phreg_option: "phreg_option",
+  phreg_option_key: "phreg_option_key",
+  // PROC GENMOD per-proc struct (Phase 3 D).
+  proc_genmod_step: "proc_genmod_step",
+  genmod_option: "genmod_option",
+  genmod_option_key: "genmod_option_key",
+  // PROC FACTOR per-proc struct (Phase 3 D).
+  proc_factor_step: "proc_factor_step",
+  factor_option: "factor_option",
+  factor_option_key: "factor_option_key",
+  // PROC PRINCOMP per-proc struct (Phase 3 D).
+  proc_princomp_step: "proc_princomp_step",
+  princomp_option: "princomp_option",
+  princomp_option_key: "princomp_option_key",
+  // PROC LOGISTIC per-proc struct (Phase 3 D).
+  proc_logistic_step: "proc_logistic_step",
+  logistic_option: "logistic_option",
+  logistic_option_key: "logistic_option_key",
+  // PROC TTEST per-proc struct (Phase 3 D).
+  proc_ttest_step: "proc_ttest_step",
+  ttest_option: "ttest_option",
+  ttest_option_key: "ttest_option_key",
+  // PROC LIFETEST per-proc struct (Phase 3 D).
+  proc_lifetest_step: "proc_lifetest_step",
+  lifetest_option: "lifetest_option",
+  lifetest_option_key: "lifetest_option_key",
+  // PROC UNIVARIATE per-proc struct (Phase 3 D).
+  proc_univariate_step: "proc_univariate_step",
+  univariate_option: "univariate_option",
+  univariate_option_key: "univariate_option_key",
+  // PROC SGPLOT per-proc struct (Phase 3 D).
+  proc_sgplot_step: "proc_sgplot_step",
+  sgplot_option: "sgplot_option",
+  sgplot_option_key: "sgplot_option_key",
+  // PROC GPLOT per-proc struct (Phase 3 D).
+  proc_gplot_step: "proc_gplot_step",
+  gplot_option: "gplot_option",
+  gplot_option_key: "gplot_option_key",
+  // PROC FORMAT per-proc struct (Phase 3 D).
+  proc_format_step: "proc_format_step",
+  format_option: "format_option",
+  format_option_key: "format_option_key",
+  // PROC FCMP per-proc struct (Phase 3 D).
+  proc_fcmp_step: "proc_fcmp_step",
+  fcmp_option: "fcmp_option",
+  fcmp_option_key: "fcmp_option_key",
+  // PROC SQL per-proc struct (Phase 3 D).
+  proc_sql_step: "proc_sql_step",
+  sql_option: "sql_option",
+  sql_option_key: "sql_option_key",
+  // PROC REPORT per-proc struct (Phase 3 D).
+  proc_report_step: "proc_report_step",
+  report_option: "report_option",
+  report_option_key: "report_option_key",
+  // PROC TABULATE per-proc struct (Phase 3 D).
+  proc_tabulate_step: "proc_tabulate_step",
+  tabulate_option: "tabulate_option",
+  tabulate_option_key: "tabulate_option_key",
 
   // Global statements
   global_statement: "global_statement",

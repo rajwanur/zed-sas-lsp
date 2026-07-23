@@ -31,6 +31,26 @@
 (proc_print_step) @item
 (proc_means_step) @item
 (proc_freq_step) @item
+; Phase 3 D — the 19 converted STAT/GRAPH PROCs.
+(proc_reg_step) @item
+(proc_glm_step) @item
+(proc_mixed_step) @item
+(proc_anova_step) @item
+(proc_phreg_step) @item
+(proc_genmod_step) @item
+(proc_factor_step) @item
+(proc_princomp_step) @item
+(proc_logistic_step) @item
+(proc_ttest_step) @item
+(proc_lifetest_step) @item
+(proc_univariate_step) @item
+(proc_sgplot_step) @item
+(proc_gplot_step) @item
+(proc_format_step) @item
+(proc_fcmp_step) @item
+(proc_sql_step) @item
+(proc_report_step) @item
+(proc_tabulate_step) @item
 
 ; Macro definitions
 (macro_definition

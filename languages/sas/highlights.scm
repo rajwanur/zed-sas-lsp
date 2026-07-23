@@ -200,6 +200,27 @@
 "print" @keyword
 "means" @keyword
 "freq" @keyword
+; Phase 3 D — the 19 converted STAT/GRAPH PROCs.
+"reg" @keyword
+"glm" @keyword
+"mixed" @keyword
+"anova" @keyword
+"phreg" @keyword
+"genmod" @keyword
+"factor" @keyword
+"princomp" @keyword
+"logistic" @keyword
+"ttest" @keyword
+"lifetest" @keyword
+"univariate" @keyword
+"sgplot" @keyword
+"gplot" @keyword
+; "format" @keyword already captured at line 53 (data-step _format_keyword aliases
+; to the same anonymous 'format' token as _proc_format_keyword).
+"fcmp" @keyword
+"sql" @keyword
+"report" @keyword
+"tabulate" @keyword
 
 ; --- PROC option keys (Phase 3) — node-capture baseline.
 ; Every recognized option key (aliased in proc_option_key) gets keyword color.
@@ -228,6 +249,28 @@
 (print_option_key) @keyword
 (means_option_key) @keyword
 (freq_option_key) @keyword
+; Phase 3 D — one option_key node type per converted STAT/GRAPH PROC. Phase D
+; structs use a SINGLE <name>_option_key rule (no flag/key split), so only
+; option_key captures are needed here (unlike Phase B/C's flag captures).
+(reg_option_key) @keyword
+(glm_option_key) @keyword
+(mixed_option_key) @keyword
+(anova_option_key) @keyword
+(phreg_option_key) @keyword
+(genmod_option_key) @keyword
+(factor_option_key) @keyword
+(princomp_option_key) @keyword
+(logistic_option_key) @keyword
+(ttest_option_key) @keyword
+(lifetest_option_key) @keyword
+(univariate_option_key) @keyword
+(sgplot_option_key) @keyword
+(gplot_option_key) @keyword
+(format_option_key) @keyword
+(fcmp_option_key) @keyword
+(sql_option_key) @keyword
+(report_option_key) @keyword
+(tabulate_option_key) @keyword
 ; Per-proc boolean flags (move/force/clone/...) — captured as a named node so
 ; they highlight without depending on per-keyword anon-token registration.
 (copy_option_flag) @keyword

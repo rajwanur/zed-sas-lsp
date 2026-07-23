@@ -479,6 +479,179 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
+    // --- Phase D (Tasks 23-42): 19 STAT/GRAPH PROCs ---
+
+    it("flags an invalid REG option", () => {
+      const diags = getLinterDiagnostics("proc reg bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid REG options", () => {
+      const diags = getLinterDiagnostics("proc reg all=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid GLM option", () => {
+      const diags = getLinterDiagnostics("proc glm bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid GLM options", () => {
+      const diags = getLinterDiagnostics("proc glm alpha=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid MIXED option", () => {
+      const diags = getLinterDiagnostics("proc mixed bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid MIXED options", () => {
+      const diags = getLinterDiagnostics("proc mixed absolute=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid ANOVA option", () => {
+      const diags = getLinterDiagnostics("proc anova bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid ANOVA options", () => {
+      const diags = getLinterDiagnostics("proc anova data=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid PHREG option", () => {
+      const diags = getLinterDiagnostics("proc phreg bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid PHREG options", () => {
+      const diags = getLinterDiagnostics("proc phreg alpha=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid GENMOD option", () => {
+      const diags = getLinterDiagnostics("proc genmod bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid GENMOD options", () => {
+      const diags = getLinterDiagnostics("proc genmod data=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid FACTOR option", () => {
+      const diags = getLinterDiagnostics("proc factor bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid FACTOR options", () => {
+      const diags = getLinterDiagnostics("proc factor all=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid PRINCOMP option", () => {
+      const diags = getLinterDiagnostics("proc princomp bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid PRINCOMP options", () => {
+      const diags = getLinterDiagnostics("proc princomp cov=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid LOGISTIC option", () => {
+      const diags = getLinterDiagnostics("proc logistic bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid LOGISTIC options", () => {
+      const diags = getLinterDiagnostics("proc logistic alpha=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid TTEST option", () => {
+      const diags = getLinterDiagnostics("proc ttest bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid TTEST options", () => {
+      const diags = getLinterDiagnostics("proc ttest alpha=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid LIFETEST option", () => {
+      const diags = getLinterDiagnostics("proc lifetest bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid LIFETEST options", () => {
+      const diags = getLinterDiagnostics("proc lifetest aalen=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid UNIVARIATE option", () => {
+      const diags = getLinterDiagnostics("proc univariate bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid UNIVARIATE options", () => {
+      const diags = getLinterDiagnostics("proc univariate all=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid SGPLOT option", () => {
+      const diags = getLinterDiagnostics("proc sgplot bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid SGPLOT options", () => {
+      const diags = getLinterDiagnostics("proc sgplot aspect=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid GPLOT option", () => {
+      const diags = getLinterDiagnostics("proc gplot bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid GPLOT options", () => {
+      const diags = getLinterDiagnostics("proc gplot anno=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid FORMAT option", () => {
+      const diags = getLinterDiagnostics("proc format bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid FORMAT options", () => {
+      const diags = getLinterDiagnostics("proc format casfmtlib=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid FCMP option", () => {
+      const diags = getLinterDiagnostics("proc fcmp bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid FCMP options", () => {
+      const diags = getLinterDiagnostics("proc fcmp data=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid SQL option", () => {
+      const diags = getLinterDiagnostics("proc sql bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid SQL options", () => {
+      const diags = getLinterDiagnostics("proc sql _method=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid REPORT option", () => {
+      const diags = getLinterDiagnostics("proc report bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid REPORT options", () => {
+      const diags = getLinterDiagnostics("proc report bypageno=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
+    it("flags an invalid TABULATE option", () => {
+      const diags = getLinterDiagnostics("proc tabulate bogusopt=x;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+    it("does not flag valid TABULATE options", () => {
+      const diags = getLinterDiagnostics("proc tabulate alpha=x;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+
     it("works inside %macro (transparent)", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);
