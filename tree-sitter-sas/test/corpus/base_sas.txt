@@ -6,6 +6,7 @@ data a;
   where x > 1;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -25,6 +26,7 @@ data work.out;
   set work.in;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -42,6 +44,7 @@ data _NULL_;
   x = 1;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name)
@@ -58,6 +61,7 @@ data a;
   end;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -80,6 +84,7 @@ data a;
   else y = 3;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -103,6 +108,7 @@ data a;
   y = x + 2;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -124,6 +130,7 @@ data a;
   drop z;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -141,6 +148,7 @@ data a;
   output;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -155,6 +163,7 @@ data a;
   by id;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -174,15 +183,15 @@ proc print;
   where x > 10;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (proc_step
-    name: (proc_name
-      (identifier))
-    body: (proc_body
-      (where_statement
-        (binary_expression
-          left: (identifier)
-          right: (number))))))
+    (proc_print_step
+      body: (proc_body
+        (where_statement
+          (binary_expression
+            left: (identifier)
+            right: (number)))))))
 
 ================================================================================
 PROC step with QUIT
@@ -191,13 +200,13 @@ proc datasets;
   delete old;
 quit;
 --------------------------------------------------------------------------------
+
 (source_file
   (proc_step
-    name: (proc_name
-      (identifier))
-    body: (proc_body
-      (datasets_delete_statement
-        (identifier)))))
+    (proc_datasets_step
+      body: (proc_body
+        (datasets_delete_statement
+          (identifier))))))
 
 ================================================================================
 Multiple steps in one file
@@ -208,6 +217,7 @@ run;
 proc print;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -216,29 +226,42 @@ run;
       target: (identifier)
       value: (number)))
   (proc_step
-    name: (proc_name
-      (identifier))
-    body: (proc_body
-      (bare_statement
-        (identifier)))))
+    (proc_print_step)))
 
 ================================================================================
 LIBNAME statement
 ================================================================================
 libname mylib '/tmp/data';
 --------------------------------------------------------------------------------
+
 (source_file
   (global_statement
     (libname_statement
       name: (identifier)
-      path: (quoted_string
+      (quoted_string
         (single_quoted_string)))))
+
+================================================================================
+LIBNAME with key=value options
+================================================================================
+libname raw "%sysfunc(pathname(work))" access=readonly;
+--------------------------------------------------------------------------------
+
+(source_file
+  (global_statement
+    (libname_statement
+      name: (identifier)
+      (quoted_string
+        (double_quoted_string))
+      (identifier)
+      (identifier))))
 
 ================================================================================
 TITLE statement
 ================================================================================
 title 'My Report';
 --------------------------------------------------------------------------------
+
 (source_file
   (global_statement
     (title_statement
@@ -250,6 +273,7 @@ OPTIONS statement
 ================================================================================
 options nonumber;
 --------------------------------------------------------------------------------
+
 (source_file
   (global_statement
     (options_statement
@@ -266,6 +290,7 @@ data a;
   end;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -294,6 +319,7 @@ data a;
   end;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -317,6 +343,7 @@ data a;
   call missing(x);
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -334,6 +361,7 @@ data a;
   end;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -357,6 +385,7 @@ data a;
   end;
 run;
 --------------------------------------------------------------------------------
+
 (source_file
   (data_step
     name: (data_name
@@ -370,3 +399,369 @@ run;
         value: (binary_expression
           left: (identifier)
           right: (number))))))
+
+================================================================================
+LENGTH with multiple variables and widths
+================================================================================
+data work.d;
+  length usubjid $10 trt01p $20;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (length_statement
+      name: (identifier)
+      (number)
+      name: (identifier)
+      (number))))
+
+================================================================================
+LENGTH with bare numeric width (numeric variable)
+================================================================================
+data work.e;
+  length x 8;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (length_statement
+      name: (identifier)
+      (number))))
+
+================================================================================
+LENGTH with shared format (one width for a variable list) — G14
+================================================================================
+data work.d;
+  length lastname firstname credential $20;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (length_statement
+      name: (identifier)
+      name: (identifier)
+      name: (identifier)
+      (number))))
+
+================================================================================
+FORMAT with named format
+================================================================================
+data work.d;
+  format rfstdtc yymmdd10.;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (format_statement
+      (identifier)
+      (format_specifier
+        (identifier)
+        (missing_value)))))
+
+================================================================================
+INFORMAT with named format
+================================================================================
+data work.d;
+  informat x is8601da.;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (informat_statement
+      (identifier)
+      (format_specifier
+        (identifier)
+        (missing_value)))))
+
+================================================================================
+FORMAT with character width format
+================================================================================
+data work.d;
+  format a $10.;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (format_statement
+      (identifier)
+      (format_specifier
+        (number)
+        (missing_value)))))
+
+================================================================================
+INPUT with bare variable names
+================================================================================
+data work.d;
+  input x y z;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (input_statement
+      (identifier)
+      (identifier)
+      (identifier))))
+
+================================================================================
+INPUT with character indicator (name $)
+================================================================================
+data work.d;
+  input k $ v $;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (input_statement
+      (identifier)
+      (identifier))))
+
+================================================================================
+INPUT with character width format (name $format.)
+================================================================================
+data work.d;
+  input trt01p $20.;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (input_statement
+      (identifier)
+      (format_specifier
+        (number)
+        (missing_value)))))
+
+================================================================================
+INPUT with named character format (name $charN.)
+================================================================================
+data work.d;
+  input line $char40.;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (input_statement
+      (identifier)
+      (format_specifier
+        (identifier)
+        (missing_value)))))
+
+================================================================================
+INPUT with informative modifier (name :format.)
+================================================================================
+data work.d;
+  input rfstdtc :yymmdd10.;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (input_statement
+      (identifier)
+      (format_specifier
+        (identifier)
+        (missing_value)))))
+
+================================================================================
+INPUT with bare named format (variable then standalone format)
+================================================================================
+data d;
+  input x yymmdd10.;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      (identifier))
+    (input_statement
+      (identifier)
+      (format_specifier
+        (identifier)
+        (missing_value)))))
+
+================================================================================
+SET with rename=() dataset option
+================================================================================
+data work.out;
+  set work.dm(rename=(arm=trt01p rfstdtc=trtsdt));
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (set_statement
+      (data_reference
+        (identifier)
+        (identifier)
+        (data_set_option
+          (identifier)
+          (identifier)
+          (identifier)
+          (identifier)
+          (identifier))))))
+
+================================================================================
+SET with name_literal and end= option
+================================================================================
+data work.out;
+  set work.'weird names'n end=eof;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (set_statement
+      (data_reference
+        (identifier)
+        (name_literal))
+      (set_statement_option
+        (identifier)
+        (identifier)))))
+
+================================================================================
+ARRAY with multi-dim, bounds, _temporary_, and initializer
+================================================================================
+data work.d;
+  array grid{2,3} _temporary_ (1 2 3 4 5 6);
+  array off{-2:2} _temporary_ (10 20 30 40 50);
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (array_statement
+      (identifier)
+      (number)
+      (number)
+      (identifier)
+      (number)
+      (number)
+      (number)
+      (number)
+      (number)
+      (number))
+    (array_statement
+      (identifier)
+      (number)
+      (number)
+      (identifier)
+      (number)
+      (number)
+      (number)
+      (number)
+      (number))))
+
+================================================================================
+HASH object declaration and method call
+================================================================================
+data work.d;
+  declare hash h(dataset: 'work.x');
+  if h.find() ne 0 then x = 1;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (hash_declaration_statement
+      name: (identifier)
+      (identifier)
+      (quoted_string
+        (single_quoted_string)))
+    (if_statement
+      condition: (binary_expression
+        left: (method_call
+          object: (identifier)
+          method: (identifier))
+        right: (number))
+      consequence: (assignment_statement
+        target: (identifier)
+        value: (number)))))
+
+================================================================================
+INPUT pointer controls and PUT var= shorthand
+================================================================================
+data work.d;
+  input @1 subjid $3. +1 status $8.;
+  put 'x' country= grid{r,c}=;
+run;
+--------------------------------------------------------------------------------
+
+(source_file
+  (data_step
+    name: (data_name
+      library: (identifier)
+      dataset: (identifier))
+    (input_statement
+      (number)
+      (identifier)
+      (format_specifier
+        (number)
+        (missing_value))
+      (number)
+      (identifier)
+      (format_specifier
+        (number)
+        (missing_value)))
+    (put_statement
+      (quoted_string
+        (single_quoted_string))
+      (identifier)
+      (array_element
+        array: (identifier)
+        index: (identifier)
+        (identifier)))))

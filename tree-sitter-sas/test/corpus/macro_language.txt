@@ -35,7 +35,8 @@ Macro with parameters
     (macro_statement
       (macro_let_statement
         name: (identifier)
-        value: (macro_expression
+        value: (macro_text
+          (macro_text_token)
           (macro_function_call
             (macro_expression
               (macro_binary_expression
@@ -62,11 +63,13 @@ Macro with default parameter values
       (macro_parameter
         name: (identifier)
         default: (macro_parameter_default
-          (number)))
+          (macro_param_text
+            (macro_param_text_token))))
       (macro_parameter
         name: (identifier)
         default: (macro_parameter_default
-          (identifier))))))
+          (macro_param_text
+            (macro_param_text_token)))))))
 
 ================================================================================
 %LET statement
@@ -78,8 +81,8 @@ Macro with default parameter values
 (source_file
   (macro_let_statement
     name: (identifier)
-    value: (macro_expression
-      (identifier))))
+    value: (macro_text
+      (macro_text_token))))
 
 ================================================================================
 Macro variable reference in DATA step
@@ -140,8 +143,8 @@ run;
         (macro_statement
           (macro_let_statement
             name: (identifier)
-            value: (macro_expression
-              (number))))))))
+            value: (macro_text
+              (macro_text_token))))))))
 
 ================================================================================
 %DO iterative
@@ -159,10 +162,10 @@ run;
     name: (identifier)
     (macro_statement
       (macro_do_block
-        (identifier)
-        (macro_expression
-          (number))
-        (macro_expression
+        (bare_statement
+          (identifier)
+          (number)
+          (identifier)
           (number))
         (assignment_statement
           target: (identifier)
@@ -236,7 +239,8 @@ run;
 (source_file
   (macro_let_statement
     name: (identifier)
-    value: (macro_expression
+    value: (macro_text
+      (macro_text_token)
       (macro_function_call
         (macro_expression
           (function_call
@@ -252,7 +256,8 @@ run;
 (source_file
   (macro_let_statement
     name: (identifier)
-    value: (macro_expression
+    value: (macro_text
+      (macro_text_token)
       (macro_function_call
         (macro_expression
           (macro_variable_reference
@@ -318,7 +323,8 @@ run;
 (source_file
   (macro_let_statement
     name: (identifier)
-    value: (macro_expression
+    value: (macro_text
+      (macro_text_token)
       (macro_function_call
         (macro_expression
           (macro_binary_expression
@@ -326,3 +332,144 @@ run;
               (number))
             right: (macro_expression
               (number))))))))
+
+================================================================================
+%IF with value consequent
+================================================================================
+%macro factorial(n);
+  %if &n <= 1 %then 1;
+%mend;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_definition
+    name: (identifier)
+    params: (macro_parameters
+      (macro_parameter
+        name: (identifier)))
+    (macro_statement
+      (macro_if_statement
+        condition: (macro_expression
+          (macro_binary_expression
+            left: (macro_expression
+              (macro_variable_reference
+                name: (identifier)))
+            right: (macro_expression
+              (number))))
+        (expression_statement
+          (macro_expression
+            (number)))))))
+
+================================================================================
+%INCLUDE statements (global)
+================================================================================
+%let progname = study53/f-ada-eff.sas;
+%include "&progname";
+%include "/abs/path/file.sas" /source2;
+%include fileref;
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_let_statement
+    name: (identifier)
+    value: (macro_text
+      (macro_text_token)))
+  (global_statement
+    (include_statement
+      (quoted_string
+        (double_quoted_string))))
+  (global_statement
+    (include_statement
+      (quoted_string
+        (double_quoted_string))
+      (identifier)))
+  (global_statement
+    (include_statement
+      (identifier))))
+
+================================================================================
+Macro quoting functions with freeform text
+================================================================================
+%macro m;
+  %let txt = %nrstr(This has a %macro token and && ampersands);
+  %let n = %sysfunc(countw(&list, %str(,)));
+%mend;
+--------------------------------------------------------------------------------
+(source_file
+  (macro_definition
+    name: (identifier)
+    (macro_statement
+      (macro_let_statement
+        name: (identifier)
+        value: (macro_text
+          (macro_text_token)
+          (macro_quoting_function
+            (macro_quoted_text
+              (macro_quoted_text_token))))))
+    (macro_statement
+      (macro_let_statement
+        name: (identifier)
+        value: (macro_text
+          (macro_text_token)
+          (macro_function_call
+            (macro_expression
+              (function_call
+                name: (identifier)
+                (macro_variable_reference
+                  name: (identifier))
+                (macro_quoting_function
+                  (macro_quoted_text
+                    (macro_quoted_text_token)))))))))))
+
+================================================================================
+Macro control: %abort, %sysmacexist, empty param defaults, empty-value %if
+================================================================================
+%macro m(outname=, title=);
+  %abort cancel;
+  %if %sysmacexist(util) %then %do; %end;
+  %if &val = %then %do; %end;
+%mend;
+--------------------------------------------------------------------------------
+(source_file
+  (macro_definition
+    name: (identifier)
+    params: (macro_parameters
+      (macro_parameter
+        name: (identifier))
+      (macro_parameter
+        name: (identifier)))
+    (macro_statement
+      (macro_abort_statement
+        (identifier)))
+    (macro_statement
+      (macro_if_statement
+        condition: (macro_expression
+          (macro_function_call
+            (macro_expression
+              (identifier))))))
+    (macro_statement
+      (macro_if_statement
+        condition: (macro_expression
+          (macro_binary_expression
+            left: (macro_expression
+              (macro_variable_reference
+                name: (identifier)))))))))
+
+================================================================================
+Macro %put with user macro call inside text
+================================================================================
+%macro m;
+  %put NOTE: result = %factorial(5);
+%mend;
+--------------------------------------------------------------------------------
+(source_file
+  (macro_definition
+    name: (identifier)
+    (macro_statement
+      (macro_put_statement
+        (macro_text
+          (macro_text_token)
+          (identifier)
+          (macro_expression
+            (number)))))))
