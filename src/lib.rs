@@ -15,7 +15,7 @@ use zed::{LanguageServerId, Result, Worktree};
 // junction to this repo, so the path below is fixed on this machine. If the
 // repo is moved/renamed or the extension is published, update this constant
 // (or refactor to the language_server_installation + download_file pattern).
-const SERVER_PATH: &str = "D:/Work/MIC/lsp-server/dist/server.js";
+const SERVER_PATH: &str = "D:/Work/zed-sas-lsp/lsp-server/dist/server.js";
 
 struct SasExtension;
 
