@@ -1,2 +1,7 @@
 node_modules/
-dist/
+# dist/ is a build output, but server.js MUST ship with the extension: there is
+# no install-time build hook in zed_extension_api 0.7.0, so the built server has
+# to be committed and included in the extension package. Un-ignore it (and the
+# dir so the file can be tracked); keep the sourcemap ignored (debug-only).
+dist/*
+!dist/server.js

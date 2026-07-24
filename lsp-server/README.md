@@ -30,6 +30,20 @@ The build uses [esbuild](https://esbuild.github.io/) to bundle TypeScript into a
 
 The grammar WASM is expected at `grammars/tree-sitter-sas.wasm` (relative to the server script). This file is included in the repository.
 
+### Packaging: `dist/server.js` is committed
+
+Unlike most build output, **`dist/server.js` is committed to the repository** and ships with the Zed extension package. There is no install-time build hook in `zed_extension_api 0.7.0`, so the built server must be present in the package. (The sourcemap `dist/server.js.map` stays gitignored — debug-only.)
+
+**After editing any TypeScript in `src/`, re-run the build and commit the result:**
+
+```bash
+npm run build
+git add lsp-server/dist/server.js
+git commit -m "build(lsp): rebuild dist/server.js"
+```
+
+Forgetting this step means the extension runs stale server code. The extension crate (`src/lib.rs`) locates the server via `current_dir().join("lsp-server/dist/server.js")` at runtime, and installs `web-tree-sitter` into the extension's `node_modules` on first start, so no other manual steps are needed on the dev or published side.
+
 ## Running Standalone
 
 The server communicates over stdio, which is the standard transport for LSP:
