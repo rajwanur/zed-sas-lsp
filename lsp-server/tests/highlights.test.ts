@@ -38,13 +38,6 @@ const NODE_TYPES_PATH = path.resolve(__dirname, "../../grammars/sas/src/node-typ
  * PROCs were unwired — they parsed and linted but did not highlight or appear
  * in the outline).
  */
-const CONVERTED_PROCS = [
-  "copy", "cport", "cimport",          // Phase 3 B1-B3
-  "sort", "datasets", "append",        // Phase 3 C1
-  "standard", "printto", "transpose",  // Phase 3 C2
-  "contents", "compare", "options",    // Phase 3 C2
-  "print", "means", "freq",            // Phase 3 C3
-];
 
 /**
  * The new grammar node types introduced by Phase 3 (G14-G21), each paired with
@@ -204,21 +197,17 @@ describe("Phase 3 highlight coverage (G14-G21)", () => {
     ).toEqual([]);
   });
 
-  it("every converted PROC has its name keyword captured as @keyword in highlights.scm", () => {
-    // The per-proc step nodes emit the PROC name as a keyword alias token, so
-    // the literal "<name>" @keyword capture is what makes the PROC header
-    // highlight. This complements the option-node guard above.
-    const missing: string[] = [];
-    for (const proc of CONVERTED_PROCS) {
-      if (!HIGHLIGHTS_SCM.includes(`"${proc}" @keyword`)) {
-        missing.push(proc);
-      }
-    }
+  it("the PROC name is highlighted via the proc_generic_step name field capture", () => {
+    // The per-proc step rules were collapsed into a single proc_generic_step
+    // (aggressive refactor to shrink parser.c). The PROC name is now a plain
+    // proc_name identifier carried in the 'name' field, highlighted by this
+    // field capture uniformly for ALL procs -- no per-name keyword literals.
+    // Check the two load-bearing pieces (node + field capture) so the test is
+    // robust to whitespace/CRLF differences.
     expect(
-      missing,
-      `These converted PROCs have no "<name>" @keyword literal capture in highlights.scm (the PROC header would not highlight):\n${
-        missing.map(p => `  - "${p}" @keyword`).join("\n")
-      }`
-    ).toEqual([]);
+      HIGHLIGHTS_SCM.includes("(proc_generic_step") &&
+        HIGHLIGHTS_SCM.includes("name: (proc_name) @constructor"),
+      `Expected a (proc_generic_step name: (proc_name) @constructor) field capture in highlights.scm -- without it, PROC headers do not highlight.`
+    ).toBe(true);
   });
 });

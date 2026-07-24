@@ -173,122 +173,21 @@
 ; --- Section headers (D-03: @constructor for DATA/PROC names) ---
 (data_step
   name: (data_name) @constructor)
-; proc_step is a choice() dispatcher: the name field lives on the inner
-; per-proc *_step child (proc_generic_step keeps the proc_name field; per-proc
-; structs like proc_copy_step emit the name as a keyword alias with no name
-; field). Capture the generic-step name; per-proc steps are highlighted via
-; their keyword alias token (e.g. "copy" @keyword below).
+; proc_step wraps a single proc_generic_step child. Every PROC (copy, means,
+; sql, ...) now flows through proc_generic_step, which carries the proc name as
+; field('name', $.proc_name) -- a plain identifier. So the proc-name highlight
+; comes from this field capture; no per-proc name-keyword literals are needed.
 (proc_generic_step
   name: (proc_name) @constructor)
-; The PROC name keywords for per-proc structs are registered anonymous tokens
-; (aliased in each per-proc *_step rule). Phase 3 B1-C3 (COPY/CPORT/CIMPORT +
-; the 12 Phase C PROCs: SORT/DATASETS/APPEND/STANDARD/PRINTTO/TRANSPOSE/
-; CONTENTS/COMPARE/OPTIONS/PRINT/MEANS/FREQ). Each literal is a registered
-; anonymous token (validated by the highlights.test.ts guard).
-"copy" @keyword
-"cport" @keyword
-"cimport" @keyword
-"sort" @keyword
-"datasets" @keyword
-"append" @keyword
-"standard" @keyword
-"printto" @keyword
-"transpose" @keyword
-"contents" @keyword
-"compare" @keyword
-"options" @keyword
-"print" @keyword
-"means" @keyword
-"freq" @keyword
-; Phase 3 D — the 19 converted STAT/GRAPH PROCs.
-"reg" @keyword
-"glm" @keyword
-"mixed" @keyword
-"anova" @keyword
-"phreg" @keyword
-"genmod" @keyword
-"factor" @keyword
-"princomp" @keyword
-"logistic" @keyword
-"ttest" @keyword
-"lifetest" @keyword
-"univariate" @keyword
-"sgplot" @keyword
-"gplot" @keyword
-; "format" @keyword already captured at line 53 (data-step _format_keyword aliases
-; to the same anonymous 'format' token as _proc_format_keyword).
-"fcmp" @keyword
-"sql" @keyword
-"report" @keyword
-"tabulate" @keyword
 
-; --- PROC option keys (Phase 3) — node-capture baseline.
-; Every recognized option key (aliased in proc_option_key) gets keyword color.
-; This layer always loads (node-type captures never trigger "invalid node type")
-; and guarantees highlighting even before per-proc literal captures are validated.
+; --- PROC option keys / flags (Phase 3) — node-capture baseline.
+; The per-proc option_key / option_flag rules were collapsed into single merged
+; rules (proc_option_key / proc_option_flag) to shrink parser.c. Every
+; recognized option key (data, out, library, dbms, noprint, ...) and every
+; boolean flag is captured here by node type, so highlighting is uniform across
+; all PROCs. Node-type captures always load (never trigger "invalid node type").
 (proc_option_key) @keyword
-; Per-proc option keys (Phase 3 B1-B3): copy/cport/cimport_option_key.
-; Same node-capture approach so COPY's in/out/memtype/index/... and the
-; equivalent CPORT/CIMPORT keys highlight uniformly regardless of which
-; alias arm the parser took.
-(copy_option_key) @keyword
-(cport_option_key) @keyword
-(cimport_option_key) @keyword
-; Per-proc option keys (Phase 3 C1-C3): one option_key node type per converted
-; PROC. Node-type captures always load (no anon-token registration risk), so
-; these are the robust layer regardless of literal-keyword coverage above.
-(sort_option_key) @keyword
-(datasets_option_key) @keyword
-(append_option_key) @keyword
-(standard_option_key) @keyword
-(printto_option_key) @keyword
-(transpose_option_key) @keyword
-(contents_option_key) @keyword
-(compare_option_key) @keyword
-(options_option_key) @keyword
-(print_option_key) @keyword
-(means_option_key) @keyword
-(freq_option_key) @keyword
-; Phase 3 D — one option_key node type per converted STAT/GRAPH PROC. Phase D
-; structs use a SINGLE <name>_option_key rule (no flag/key split), so only
-; option_key captures are needed here (unlike Phase B/C's flag captures).
-(reg_option_key) @keyword
-(glm_option_key) @keyword
-(mixed_option_key) @keyword
-(anova_option_key) @keyword
-(phreg_option_key) @keyword
-(genmod_option_key) @keyword
-(factor_option_key) @keyword
-(princomp_option_key) @keyword
-(logistic_option_key) @keyword
-(ttest_option_key) @keyword
-(lifetest_option_key) @keyword
-(univariate_option_key) @keyword
-(sgplot_option_key) @keyword
-(gplot_option_key) @keyword
-(format_option_key) @keyword
-(fcmp_option_key) @keyword
-(sql_option_key) @keyword
-(report_option_key) @keyword
-(tabulate_option_key) @keyword
-; Per-proc boolean flags (move/force/clone/...) — captured as a named node so
-; they highlight without depending on per-keyword anon-token registration.
-(copy_option_flag) @keyword
-(cport_option_flag) @keyword
-(cimport_option_flag) @keyword
-; Phase 3 C1-C3 per-proc boolean flags — same node-capture approach.
-(sort_option_flag) @keyword
-(datasets_option_flag) @keyword
-(append_option_flag) @keyword
-(standard_option_flag) @keyword
-(printto_option_flag) @keyword
-(transpose_option_flag) @keyword
-(contents_option_flag) @keyword
-(compare_option_flag) @keyword
-(options_option_flag) @keyword
-(print_option_flag) @keyword
-(means_option_flag) @keyword
-(freq_option_flag) @keyword
+(proc_option_flag) @keyword
 
 ; --- SQL clauses (D-08: @type for visual distinction) ---
 (sql_select_list) @type

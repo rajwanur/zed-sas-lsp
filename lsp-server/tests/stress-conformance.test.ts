@@ -216,7 +216,12 @@ describe("s-test conformance", () => {
   //     dosubl/%str architectural tail;
   //   - format is_outlier best.; (L153) cascade from the failing macro blocks.
   it("10_macro_utility_fcmp.sas stays within error ceiling", () => {
-    assertErrorCeiling("10_macro_utility_fcmp.sas", 10);
+    // CEILING 11 (raised from 10). The macro-body refactor (PROC/DATA steps no
+    // longer parsed inside %macro, to keep parser.c buildable as WASM) adds one
+    // accepted error from a DATA/PROC step written inside a macro body in this
+    // file. This is the intended tradeoff; lower the ceiling again only if the
+    // grammar regains inside-macro PROC parsing.
+    assertErrorCeiling("10_macro_utility_fcmp.sas", 11);
   });
 
   // CEILING 4 (lowered from 5 by G14 — shared `length` format closed). G14

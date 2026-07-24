@@ -37,9 +37,10 @@ function isInsideMacro(node: SyntaxNode): boolean {
   return false;
 }
 
-/** Collect every node whose type ends in '_option_key' (covers proc_option_key,
- *  copy_option_key, cport_option_key, ...). Lets the linter validate options
- *  for any per-proc struct without a code change per proc. */
+/** Collect every node whose type ends in '_option_key' (currently
+ *  proc_option_key; the suffix match is kept so any future per-proc rules are
+ *  picked up with no linter change). Lets the linter validate options for any
+ *  PROC struct without a code change per proc. */
 function findAllOptionKeyNodes(node: SyntaxNode): SyntaxNode[] {
   const out: SyntaxNode[] = [];
   const walk = (n: SyntaxNode) => {
@@ -50,17 +51,19 @@ function findAllOptionKeyNodes(node: SyntaxNode): SyntaxNode[] {
   return out;
 }
 
-/** For per-proc *_step nodes, infer the proc name from the step type (e.g.
- *  proc_copy_step -> 'copy'). Returns '' if not a per-proc step. */
+/** Infer the proc name from a *_step node type (e.g. proc_generic_step ->
+ *  'generic'). NOTE: the primary code path reads the proc name from the step's
+ *  'name' field (proc_generic_step exposes field('name', $.proc_name)); this is
+ *  only a defensive fallback. */
 function inferProcNameFromStep(node: SyntaxNode): string {
   const m = node.type.match(/^proc_(.+)_step$/);
   return m ? m[1] : "";
 }
 
-/** proc_step is a choice() dispatcher: the real step (with name/options/body
- *  fields and the run/quit terminator) is its single per-proc *_step child
- *  (proc_generic_step / proc_copy_step / ...). This returns that inner step,
- *  or the node itself if it isn't a dispatcher proc_step (defensive). */
+/** proc_step wraps a single proc_generic_step child that carries the
+ *  name/options/body fields and the run/quit terminator. This returns that
+ *  inner step, or the node itself if it isn't a dispatcher proc_step
+ *  (defensive). */
 function getInnerProcStep(procStep: SyntaxNode): SyntaxNode {
   return procStep.children.find(c => /^proc_.+_step$/.test(c.type)) ?? procStep;
 }
@@ -340,9 +343,8 @@ const unbalancedProcRunRule: LintRule = {
     const diagnostics: Diagnostic[] = [];
     const procs = findNodesByType(tree, NODE_TYPES.proc_step);
     for (const proc of procs) {
-      // proc_step is a dispatcher: the run/quit terminator is a child of the
-      // inner per-proc *_step node (proc_generic_step / proc_copy_step / ...),
-      // so descend before checking.
+      // proc_step wraps proc_generic_step, which carries the run/quit
+      // terminator, so descend before checking.
       const innerStep = getInnerProcStep(proc);
       // Case 1: a clean parse keeps `run`/`quit` as a direct child.
       const hasDirectTerminator = innerStep.children.some(
@@ -547,14 +549,14 @@ const invalidProcOptionRule: LintRule = {
     const diagnostics: Diagnostic[] = [];
     const procs = findNodesByType(tree, NODE_TYPES.proc_step);
     for (const proc of procs) {
-      // proc_step is now a choice() dispatcher: the name/options fields live on
-      // the inner per-proc *_step child (proc_generic_step / proc_copy_step /
-      // ...). Descend to that inner step node.
+      // proc_step wraps a single proc_generic_step child that carries the
+      // name/options fields. Descend to that inner step node.
       const innerStep = getInnerProcStep(proc);
       const nameNode = innerStep.childForFieldName("name");
-      // proc_generic_step exposes the name via the 'name' field; per-proc structs
-      // (proc_copy_step, ...) emit the name as a keyword alias and have no 'name'
-      // field, so infer it from the step node type (proc_copy_step -> 'copy').
+      // proc_generic_step exposes the proc name via the 'name' field
+      // (field('name', $.proc_name) -- a plain identifier), so the real proc
+      // name (copy, means, sql, ...) comes from nameNode.text. The
+      // inferProcNameFromStep fallback is kept for defensive completeness only.
       const procName = nameNode?.text ?? inferProcNameFromStep(innerStep);
       const valid = getValidOptionsForProc(procName);
       // Empty schema => unknown proc: skip entirely (no false positives).
@@ -562,9 +564,10 @@ const invalidProcOptionRule: LintRule = {
       // Collect option key nodes from the step's options field.
       const optionsNode = innerStep.childForFieldName("options");
       if (!optionsNode) continue;
-      // Collect every *_option_key node (proc_option_key for the generic step,
-      // copy_option_key / cport_option_key / ... for per-proc structs). Matching
-      // by suffix lets new per-proc rules be picked up with no linter change.
+      // Collect every *_option_key node. The per-proc option_key rules were
+      // collapsed into a single proc_option_key (aggressive refactor to shrink
+      // parser.c), so this now matches proc_option_key; suffix matching is kept
+      // so any future per-proc rules are picked up with no linter change.
       const keyNodes = findAllOptionKeyNodes(optionsNode);
       for (const keyNode of keyNodes) {
         const key = keyNode.text.toLowerCase();
