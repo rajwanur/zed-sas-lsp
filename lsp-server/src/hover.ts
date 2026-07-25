@@ -32,6 +32,7 @@ import {
   renderFunctionHover,
   renderProcHover,
   renderStatementHover,
+  renderOptionHover,
 } from "./doc-renderer.js";
 
 /**
@@ -80,6 +81,29 @@ export function handleHover(
         cursor.range,
         renderFunctionHover(entry ?? synthFunction(cursor.name), pub),
       );
+    }
+
+    case SYMBOL_KINDS.OPTION: {
+      // Option keyword inside a proc_option / data_set_option context (data=,
+      // out=, keep=, where=, ...). The option catalogs are keyed UPPER-CASE with
+      // a trailing '=' (e.g. "KEEP=", "WHERE="), so normalize the cursor name.
+      const key = `${cursor.name.toUpperCase()}=`;
+      const stepOpt = data.dataStepOptions.get(key);
+      const setOpt = data.dataSetOptions.get(key);
+      if (stepOpt || setOpt) {
+        const help = stepOpt ?? setOpt ?? "";
+        const label = stepOpt ? "DATA step option" : "data set option";
+        return buildHover(cursor.range, renderOptionHover(key, help, label));
+      }
+      // The common PROC options `data=` / `out=` are not in the option catalogs
+      // (they are PROC-statement options documented per-procedure, not in the
+      // flat option lists). Provide a focused fallback so hovering them is
+      // useful instead of silently showing nothing or the wrong PROC doc.
+      const fallback = COMMON_PROC_OPTIONS[key];
+      if (fallback) {
+        return buildHover(cursor.range, renderOptionHover(key, fallback.help, fallback.label));
+      }
+      return null;
     }
 
     case SYMBOL_KINDS.MACRO_FUNCTION: {
@@ -135,3 +159,22 @@ function synthProc(name: string): ProcEntry {
 function synthFunction(name: string): FunctionEntry {
   return { name: name.toUpperCase(), params: [], returnType: "any", description: "" };
 }
+
+/**
+ * Fallback documentation for the most common PROC-statement options that are NOT
+ * in the flat SASDataStepOptions / SASDataSetOptions catalogs (those lists cover
+ * DATA-step and data-set options like KEEP=/WHERE=/RENAME=, not the PROC-level
+ * DATA=/OUT= which are documented per-procedure in pubsdata). These short
+ * descriptions make hovering `data=`/`out=` useful without showing the wrong
+ * PROC documentation (the original bug).
+ */
+const COMMON_PROC_OPTIONS: Record<string, { help: string; label: string }> = {
+  "DATA=": {
+    help: "Specifies the input SAS data set (or view) that the procedure reads. May be a one-level name (e.g. `mydata`) or a two-level `library.dataset` reference; macro variable references (`&ds`) are allowed.",
+    label: "PROC option",
+  },
+  "OUT=": {
+    help: "Specifies the name of the output SAS data set that the procedure creates.",
+    label: "PROC option",
+  },
+};

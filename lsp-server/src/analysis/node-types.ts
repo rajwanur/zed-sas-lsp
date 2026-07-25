@@ -120,6 +120,11 @@ export const SYMBOL_KINDS = {
   KEYWORD: "keyword",
   STATEMENT: "statement",
   FORMAT: "format",
+  // A PROC/data-set option keyword (e.g. data=, out=, keep=, where=) classified
+  // by its syntactic context (ancestor proc_option/proc_option_key/
+  // data_set_option) rather than its text. Distinct from KEYWORD/STATEMENT so
+  // the hover renderer can look up option-specific documentation.
+  OPTION: "option",
 } as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[keyof typeof SYMBOL_KINDS];

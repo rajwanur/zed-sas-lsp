@@ -169,6 +169,23 @@ export function renderStatementHover(stmt: PubsdataStatement): string {
 }
 
 /**
+ * Render a PROC / DATA-step / data-set option hover (e.g. `data=`, `keep=`,
+ * `where=`). `name` is the option key WITH the trailing `=` preserved (as
+ * stored in the option catalogs); `help` is the CDATA help text; `kindLabel`
+ * distinguishes "DATA step option" vs "data set option".
+ */
+export function renderOptionHover(name: string, help: string, kindLabel: string): string {
+  const lines: string[] = [];
+  lines.push(`### ${name} *(${kindLabel})*`);
+  lines.push("");
+  if (help) {
+    lines.push(help);
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+
+/**
  * Render a recursive argument list (pubsdata arguments can nest).
  */
 function renderArgList(args: PubsdataArg[], lines: string[], depth: number): void {

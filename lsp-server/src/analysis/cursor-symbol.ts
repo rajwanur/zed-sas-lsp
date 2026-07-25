@@ -37,6 +37,60 @@ import {
 import { loadCatalogData, type PubsdataStatement } from "../catalog-provider.js";
 
 /**
+ * Node types that mark a PROC-option or data-set-option context. When the
+ * cursor sits inside any of these, the keyword is an OPTION (e.g. `data=` in
+ * `proc print data=...`), not a PROC/statement/function — classifying by text
+ * alone mis-reports `data` as the DATA procedure.
+ */
+const OPTION_CONTEXT_TYPES = new Set<string>([
+  NODE_TYPES.proc_options,
+  NODE_TYPES.proc_option,
+  NODE_TYPES.proc_option_key,
+  NODE_TYPES.proc_option_flag,
+  NODE_TYPES.data_set_option,
+]);
+
+/**
+ * Walk the ancestor chain of a node (nearest-first), returning each ancestor's
+ * type string. Used to detect the syntactic context of the cursor (option vs
+ * statement vs expression) without relying on unstable node identity.
+ */
+function ancestorTypes(node: SyntaxNode | null): string[] {
+  const types: string[] = [];
+  let cur: SyntaxNode | null = node;
+  while (cur) {
+    types.push(cur.type);
+    cur = cur.parent;
+  }
+  return types;
+}
+
+/**
+ * Is the cursor inside a PROC/data-set option context? (proc_option,
+ * proc_option_key, proc_option_flag, data_set_option, or the proc_options
+ * container.) Used to classify `data=`/`out=`/`keep=` as OPTIONS rather than
+ * PROC/STATEMENT/FUNCTION.
+ */
+function isInOptionContext(node: SyntaxNode | null): boolean {
+  return ancestorTypes(node).some(t => OPTION_CONTEXT_TYPES.has(t));
+}
+
+/**
+ * Find the nearest ancestor whose type ends with `_statement` (any typed SAS
+ * statement rule). Returns the node or null. Used to detect statement position
+ * so a leading keyword like `libname`/`set`/`length` classifies as STATEMENT
+ * even when its text also matches a function name.
+ */
+function nearestStatementAncestor(node: SyntaxNode | null): SyntaxNode | null {
+  let cur: SyntaxNode | null = node;
+  while (cur) {
+    if (cur.isNamed && cur.type.endsWith("_statement")) return cur;
+    cur = cur.parent;
+  }
+  return null;
+}
+
+/**
  * Represents the symbol identified under the cursor position.
  * `kind` discriminates which lookup path consumers should use.
  */
@@ -81,10 +135,33 @@ export function identifyCursorSymbol(
       const text = rawNode.text;
       if (text && /^[a-zA-Z_]+$/.test(text)) {
         const upper = text.toUpperCase();
+        // Context check #1 — OPTION context: if the keyword sits inside a
+        // proc_option / proc_option_key / data_set_option (e.g. `data=` in
+        // `proc print data=sashelp.cars;`), classify as OPTION. Without this,
+        // `data` would match PROC_CATALOG and render the DATA *procedure* hover.
+        if (isInOptionContext(rawNode)) {
+          return { name: text, kind: SYMBOL_KINDS.OPTION, range: nodeToRange(rawNode) };
+        }
+        // Context check #2 — STATEMENT context: if the keyword is the leading
+        // token of a typed statement rule (libname_statement, set_statement,
+        // length_statement, ...), classify as STATEMENT BEFORE consulting the
+        // function catalog. SET/LENGTH/LIBNAME/FILENAME exist in BOTH the
+        // statement and function catalogs; text-only lookup mis-picks FUNCTION.
+        const stmtAncestor = nearestStatementAncestor(rawNode);
+        if (stmtAncestor) {
+          const stmt = loadCatalogDataStmt(upper);
+          if (stmt) {
+            return { name: text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(rawNode) };
+          }
+        }
         if (PROC_CATALOG[upper]) {
           return { name: text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(rawNode) };
         }
-        if (FUNCTION_CATALOG[upper]) {
+        // FUNCTION only when genuinely in call/expression position (not a
+        // statement keyword). Anonymous function-name tokens inside a
+        // function_call are handled by Case 4 below; this is the fallback for
+        // a bare keyword that happens to match a function name.
+        if (FUNCTION_CATALOG[upper] && !stmtAncestor) {
           return { name: text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(rawNode) };
         }
         if (isKeyword(text)) {
@@ -92,8 +169,8 @@ export function identifyCursorSymbol(
         }
         // Also try pubsdata statements (DATA-step/global/macro statements like
         // SET, MERGE, KEEP that may not be in SAS_KEYWORDS).
-        const stmt = loadCatalogDataStmt(upper);
-        if (stmt) {
+        const stmt2 = loadCatalogDataStmt(upper);
+        if (stmt2) {
           return { name: text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(rawNode) };
         }
       }
@@ -144,13 +221,41 @@ export function identifyCursorSymbol(
         return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node) };
       }
 
-      // --- Phase 2 additions: classify by catalog content ---
+      // --- Phase 2 additions: classify by catalog content, context-aware ---
+      // Context check #1 — OPTION context: identifier used as a proc/data-set
+      // option key (data, out, keep, ...) classifies as OPTION, not PROC/FN.
+      if (isInOptionContext(node)) {
+        return { name: node.text, kind: SYMBOL_KINDS.OPTION, range: nodeToRange(node) };
+      }
+      // Context check #2 — FUNCTION context: an identifier inside a function_call
+      // node is the function NAME (e.g. `length` in `y = length(x);`), regardless
+      // of any enclosing statement. This takes priority over the statement-keyword
+      // check so genuine function calls are not mis-shown as statements.
+      if (ancestorTypes(node).includes(NODE_TYPES.function_call)) {
+        if (FUNCTION_CATALOG[node.text.toUpperCase()]) {
+          return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node) };
+        }
+      }
+      // Context check #3 — STATEMENT context: an identifier that is the leading
+      // keyword of a typed statement (libname/set/length/...) classifies as
+      // STATEMENT before the function catalog is consulted. This prevents
+      // `libname`/`set`/`length` statements from being mis-shown as functions.
+      const stmtAncestor = nearestStatementAncestor(node);
+      if (stmtAncestor) {
+        const stmt = loadCatalogDataStmt(node.text.toUpperCase());
+        if (stmt) {
+          return { name: node.text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(node) };
+        }
+      }
       // Identifier whose text matches a known PROC name.
       if (PROC_CATALOG[node.text.toUpperCase()]) {
         return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node) };
       }
-      // Identifier whose text matches a known built-in function.
-      if (FUNCTION_CATALOG[node.text.toUpperCase()]) {
+      // Identifier whose text matches a known built-in function -- but ONLY in
+      // call/expression position (not statement position). `length`/`set` used
+      // as statement keywords are handled above; only a genuine call (e.g.
+      // `length(x)` inside a function_call node, reached via Case 4) is a fn.
+      if (FUNCTION_CATALOG[node.text.toUpperCase()] && !stmtAncestor) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node) };
       }
       // Identifier that is a recognized keyword (DATA, RUN, SET, ...).
