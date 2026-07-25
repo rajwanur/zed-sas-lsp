@@ -8032,6 +8032,14 @@
         },
         {
           "type": "SYMBOL",
+          "name": "infile_statement"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "file_statement"
+        },
+        {
+          "type": "SYMBOL",
           "name": "keep_statement"
         },
         {
@@ -9060,6 +9068,126 @@
                     "value": "="
                   }
                 ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "STRING",
+          "value": ";"
+        }
+      ]
+    },
+    "infile_statement": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_infile_keyword"
+          },
+          "named": false,
+          "value": "infile"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "identifier"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "quoted_string"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "macro_variable_reference"
+            },
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_datalines_keyword"
+              },
+              "named": false,
+              "value": "datalines"
+            },
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_datalines4_keyword"
+              },
+              "named": false,
+              "value": "datalines4"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "proc_option"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "proc_option_flag"
+              }
+            ]
+          }
+        },
+        {
+          "type": "STRING",
+          "value": ";"
+        }
+      ]
+    },
+    "file_statement": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_file_keyword"
+          },
+          "named": false,
+          "value": "file"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "identifier"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "quoted_string"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "macro_variable_reference"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "proc_option"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "proc_option_flag"
               }
             ]
           }

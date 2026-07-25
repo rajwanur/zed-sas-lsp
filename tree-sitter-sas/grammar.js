@@ -1586,6 +1586,8 @@ module.exports = grammar({
       $.delete_statement,
       $.input_statement,
       $.put_statement,
+      $.infile_statement,
+      $.file_statement,
       $.keep_statement,
       $.drop_statement,
       $.retain_statement,
@@ -1768,6 +1770,35 @@ module.exports = grammar({
         seq($.identifier, '='),
         seq($.array_element, '='),
       )),
+      ';'
+    ),
+
+    // INFILE -- identify an external file (or DATALINES) to read via INPUT.
+    //   infile 'path.csv' dlm=',' dsd firstobs=2 missover lrecl=32767;
+    //   infile datalines;
+    // The first operand is a fileref/filename (identifier), a quoted path, the
+    // DATALINES/DATALINES4 keyword, or a macro variable reference. Subsequent
+    // operands are key=value options (proc_option) and boolean flags
+    // (proc_option_flag), so option keys highlight uniformly. Bare identifiers
+    // are NOT accepted as trailing operands (only as the leading target) to
+    // avoid GLR ambiguity between a bare target and an option key.
+    infile_statement: $ => seq(
+      alias($._infile_keyword, 'infile'),
+      choice($.identifier, $.quoted_string, $.macro_variable_reference,
+             alias($._datalines_keyword, 'datalines'), alias($._datalines4_keyword, 'datalines4')),
+      repeat(choice($.proc_option, $.proc_option_flag)),
+      ';'
+    ),
+
+    // FILE -- identify the target for PUT output (an external file, PRINT, or LOG).
+    //   file 'out.txt';
+    //   file print;
+    //   file log;
+    // Same option shape as infile_statement.
+    file_statement: $ => seq(
+      alias($._file_keyword, 'file'),
+      choice($.identifier, $.quoted_string, $.macro_variable_reference),
+      repeat(choice($.proc_option, $.proc_option_flag)),
       ';'
     ),
 

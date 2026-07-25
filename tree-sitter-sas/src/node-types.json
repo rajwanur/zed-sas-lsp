@@ -106,6 +106,10 @@
         "named": true
       },
       {
+        "type": "file_statement",
+        "named": true
+      },
+      {
         "type": "format_statement",
         "named": true
       },
@@ -119,6 +123,10 @@
       },
       {
         "type": "if_statement",
+        "named": true
+      },
+      {
+        "type": "infile_statement",
         "named": true
       },
       {
@@ -1308,6 +1316,37 @@
     }
   },
   {
+    "type": "file_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "macro_variable_reference",
+          "named": true
+        },
+        {
+          "type": "proc_option",
+          "named": true
+        },
+        {
+          "type": "proc_option_flag",
+          "named": true
+        },
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "filename_statement",
     "named": true,
     "fields": {
@@ -1937,6 +1976,37 @@
         },
         {
           "type": "macro_variable_reference",
+          "named": true
+        },
+        {
+          "type": "quoted_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "infile_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "macro_variable_reference",
+          "named": true
+        },
+        {
+          "type": "proc_option",
+          "named": true
+        },
+        {
+          "type": "proc_option_flag",
           "named": true
         },
         {
