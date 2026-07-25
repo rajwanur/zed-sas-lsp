@@ -42,9 +42,33 @@ git add lsp-server/dist/server.js
 git commit -m "build(lsp): rebuild dist/server.js"
 ```
 
-Forgetting this step means the extension runs stale server code. The extension crate (`src/lib.rs`) locates the server via `resolve_server_path()`: it walks up from the extension process's working directory and, at each ancestor, probes that directory plus its `installed/zed-sas` and `work/zed-sas` siblings for `lsp-server/dist/server.js`. Under Zed's wasm runtime, `current_dir` is the only reliable path signal (env vars come back empty, `current_exe` reflects the host); it points at the per-extension npm work dir, whose ancestors include the Zed extensions root, where `installed/zed-sas` is a symlink to the repo. This resolves correctly across dev extensions (symlinked to the repo), published extensions (extracted tarball), and the npm-work-dir cwd case, without any manual asset copying. It also installs `web-tree-sitter` into the extension's `node_modules` on first start.
+Forgetting this step means the extension runs stale server code.
 
-> Note: if the server ever fails to load, the error message lists every path `resolve_server_path` examined, which pinpoints whether the issue is a missing build artifact or an unexpected Zed layout.
+### Dev extension: deploy assets into Zed's work dir (required)
+
+Zed runs the `sas-language-server` wasm extension inside a **WASI sandbox** whose only visible directory is the per-extension npm work dir (`…/Zed/extensions/work/zed-sas/`), which by default contains only `node_modules`. The bundled `server.js`, the grammar WASM, and the catalog data all live in the repo (`lsp-server/...`) and are **invisible to the sandbox** — `Path::is_file()` returns false for them even though they exist on the real filesystem, and `zed_extension_api` 0.7.0 exposes no read/copy API to relocate them at runtime. (Empirically, env vars also come back empty under the wasm runtime, so env-derived anchors are useless; `current_dir` is the only reliable signal, and it points at this work dir.)
+
+So for a dev extension, after every rebuild you must **copy the built assets into that work dir** so the server can be located and read its grammar/data. The extension's `resolve_server_path()` (in `src/lib.rs`) resolves `lsp-server/dist/server.js` relative to `current_dir()` (the work dir), with a walk-up fallback for published-extension mode.
+
+```powershell
+# Windows PowerShell (full deploy, ~22 MB catalog data included):
+powershell -ExecutionPolicy Bypass -File scripts\deploy-dev-extension.ps1
+
+# Rapid iteration -- server.js + grammar only (hover docs will be empty):
+powershell -ExecutionPolicy Bypass -File scripts\deploy-dev-extension.ps1 -Quick
+```
+
+```bash
+# macOS / Linux (or Git Bash):
+bash scripts/deploy-dev-extension.sh          # full deploy
+bash scripts/deploy-dev-extension.sh --quick  # skip catalog data
+```
+
+Run this after every `npm run build`, grammar rebuild, or `cargo build --target wasm32-wasip2 --release`. Then reload Zed (or restart the SAS language server) to pick up the changes. The script auto-detects the Zed work dir across Windows / macOS / Linux; pass `-WorkDir` / `--work-dir` to override.
+
+> If the server ever fails to load, the error message lists every path `resolve_server_path` examined — that pinpoints whether the issue is a missing deploy vs. an unexpected Zed layout.
+
+The extension also installs `web-tree-sitter` into the work dir's `node_modules` on first start.
 
 ## Running Standalone
 

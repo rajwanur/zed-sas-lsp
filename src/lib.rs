@@ -1,34 +1,36 @@
 use zed_extension_api as zed;
 use zed::{LanguageServerId, Result, Worktree};
 
-// Path to the bundled LSP server, RELATIVE to the extension's own directory.
+// Path to the bundled LSP server, RELATIVE to the extension's working
+// directory (the only directory the WASI sandbox can actually see).
 //
 // zed_extension_api 0.7.0 exposes no way to query the extension's install
 // directory, and the Command struct has no cwd field. Under Zed's wasm
-// runtime the usual path APIs are NOT reliable:
-//   - std::env::var is documented by Zed as "not yield[ing] the expected
-//     results" -- empirically LOCALAPPDATA / USERPROFILE / HOME all come back
-//     empty, so any env-var-derived anchor is useless.
+// runtime the filesystem is SANDBOXED to a preopened directory -- the
+// per-extension npm work dir (`…/extensions/work/zed-sas/`). Empirically:
+//   - std::env::var comes back empty (LOCALAPPDATA / HOME / etc. all blank),
+//     so env-var-derived anchors are useless.
 //   - current_exe() under WASI reflects the host runtime, not the wasm.
-//   - current_dir() DOES work, but points at the per-extension npm work dir
-//     (`…/extensions/work/zed-sas/`), which only holds node_modules -- not
-//     the extension's own assets. Walking UP from it never reaches the server.
+//   - current_dir() DOES work and points at the work dir, BUT the sandbox
+//     hides everything outside it: Path::is_file() returns false for files
+//     that genuinely exist on the real filesystem (e.g. the `installed/zed-sas`
+//     symlink sibling, or the repo at D:\Work\zed-sas-lsp). A walk-up search
+//     therefore cannot reach the server even when the path is correct.
+//   - There is no read/copy API in zed_extension_api 0.7.0, so the extension
+//     cannot relocate assets into the work dir at runtime.
 //
-// The one reliable signal is current_dir + the on-disk Zed layout: the work
-// dir's ancestors include the Zed extensions root (`…/Zed/extensions`), under
-// which `installed/<id>` holds the extension's real directory (a symlink to
-// the repo for a dev extension; an extracted tarball for a published one).
-// So resolve_server_path walks up from current_dir and, at EACH ancestor,
-// probes both the ancestor itself AND its `installed/<id>` / `work/<id>`
-// siblings for the server file. When the walk reaches the Zed root, the
-// `installed/zed-sas` sibling resolves the symlink and the server is found.
-//
-// On failure it reports every path it examined so the next failure is
-// self-diagnosing.
+// The only reliable layout is therefore: the built `lsp-server/dist/server.js`
+// and grammar WASM are COPIED INTO the work dir (by the deploy script,
+// scripts/deploy-dev-extension.{ps1,sh}, run after every rebuild), and
+// resolve_server_path resolves SERVER_PATH relative to current_dir -- which is
+// always inside the sandbox. The walk-up + installed/<id>/work/<id> sibling
+// probe is kept as a fallback for published-extension mode (extracted tarball,
+// where the cwd IS the extension root and the whole tree is preopened).
 //
 // Requirements for the server to run (see lsp-server/README.md):
-//   - lsp-server/dist/server.js must exist (built via `npm run build` and
-//     committed -- it ships with the extension, there is no install-time build).
+//   - lsp-server/dist/server.js must be built (cd lsp-server && npm run build).
+//   - For a DEV extension, also run scripts/deploy-dev-extension.{ps1,sh} to
+//     copy server.js + the grammar WASM into Zed's work dir.
 //   - web-tree-sitter (the one esbuild `external`) is installed on first run by
 //     the guard below via zed::npm_install_package.
 const SERVER_PATH: &str = "lsp-server/dist/server.js";
@@ -65,12 +67,12 @@ fn probe_dir(
 
 /// Resolve the absolute path to the bundled LSP server (`lsp-server/dist/server.js`).
 ///
-/// Walks up from `current_dir()` (the only reliable path signal under Zed's
-/// wasm runtime), probing each ancestor -- and that ancestor's `installed/<id>`
-/// and `work/<id>` siblings -- for the server file. This finds the server via
-/// the Zed extensions root (`…/Zed/extensions/installed/zed-sas`, a symlink to
-/// the repo for a dev extension) regardless of which per-extension subdir the
-/// cwd happens to point at.
+/// Primary: resolve SERVER_PATH relative to `current_dir()` (the work dir). This
+/// is the only location visible inside the WASI sandbox for a dev extension, so
+/// the deploy script must copy the built server.js + grammar WASM there.
+/// Fallback: walk up from current_dir probing each ancestor and its
+/// `installed/<id>` / `work/<id>` siblings (for published-extension mode where
+/// the cwd is the extension root and the whole tree is preopened).
 ///
 /// Returns `Err(tried)` listing every path examined so a failure is
 /// self-diagnosing.
@@ -79,12 +81,17 @@ fn resolve_server_path() -> std::result::Result<String, Vec<String>> {
     let mut seen = std::collections::HashSet::new();
 
     let start = std::env::current_dir().map_err(|_| {
-        // current_dir itself failed -- nothing else to try.
         tried.push("<current_dir unavailable>".to_string());
         tried.clone()
     })?;
 
-    let mut dir: Option<&std::path::Path> = Some(&start);
+    // Primary: cwd-relative (in-sandbox). The deploy script ensures this exists.
+    if let Some(hit) = probe_dir(&start, &mut tried, &mut seen) {
+        return Ok(hit);
+    }
+
+    // Fallback: walk up probing ancestors + siblings (published-tarball mode).
+    let mut dir: Option<&std::path::Path> = start.parent();
     while let Some(candidate) = dir {
         if let Some(hit) = probe_dir(candidate, &mut tried, &mut seen) {
             return Ok(hit);
@@ -115,23 +122,26 @@ impl zed::Extension for SasExtension {
             zed::npm_install_package("web-tree-sitter", WEB_TREE_SITTER_VERSION)?;
         }
 
-        // Resolve the bundled server. Under Zed's wasm runtime, current_dir is
-        // the only reliable path signal (env vars come back empty, current_exe
-        // reflects the host). It points at the per-extension npm work dir, so
-        // resolve_server_path walks UP from it and probes each ancestor plus its
-        // installed/<id> and work/<id> siblings -- hitting the Zed extensions
-        // root, where installed/zed-sas is a symlink to the repo. On failure it
-        // returns every path it examined.
+        // Resolve the bundled server. The WASI sandbox only exposes the
+        // per-extension npm work dir (current_dir), so the built server.js +
+        // grammar WASM must be COPIED into that work dir by
+        // scripts/deploy-dev-extension.{ps1,sh} (run after every rebuild).
+        // resolve_server_path then resolves SERVER_PATH relative to current_dir
+        // (in-sandbox), with a walk-up fallback for published-extension mode.
+        // On failure it returns every path it examined.
         let server_abs = match resolve_server_path() {
             Ok(p) => p,
             Err(tried) => {
                 return Err(format!(
                     "could not locate the bundled LSP server at {SERVER_PATH}. \
-                     Searched {} location(s) by walking up from the extension working \
-                     directory and probing each ancestor plus its installed/{EXTENSION_ID} \
-                     and work/{EXTENSION_ID} siblings, none contained the file:\n  - {}\n\
-                     Ensure dist/server.js is built (cd lsp-server && npm run build) and \
-                     committed/installed alongside the extension.",
+                     Searched {} location(s) (current_dir-relative first, then walking up \
+                     probing each ancestor plus its installed/{EXTENSION_ID} and \
+                     work/{EXTENSION_ID} siblings), none were readable -- none contained the \
+                     file:\n  - {}\n\
+                     For a DEV extension, run scripts/deploy-dev-extension.ps1 (Windows) or \
+                     scripts/deploy-dev-extension.sh (macOS/Linux) to copy the built server.js \
+                     + grammar WASM into Zed's work dir, then reload Zed. The WASI sandbox only \
+                     exposes the per-extension npm work dir, so assets must be deployed there.",
                     tried.len(),
                     tried.join("\n  - ")
                 ));
