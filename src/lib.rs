@@ -14,10 +14,22 @@ use zed::{EnvVars, LanguageServerId, Result, Worktree};
 //     the work dir (except node_modules) on every reinstall.
 //   - `node_modules` is the only durable location, and `npm_install_package` is
 //     the only API that writes there.
-//   - `npm_install_package` takes (name, version); empirically a `file:` URL as
-//     the name installs a local tarball. The tarball lives in the repo and is
-//     referenced by ABSOLUTE path (the host npm process runs outside the WASI
-//     sandbox and can read the real filesystem).
+//
+// HOW THE INSTALL SPEC IS BUILT (critical, learned the hard way):
+// `npm_install_package(name, version)` internally concatenates `{name}@{version}`
+// and passes the whole thing to `npm install <that string>`. It ALWAYS appends
+// an `@` between the two args, even if version is empty — so the tarball path
+// can NEVER live in the `name` slot (it would produce `path.tgz@` or
+// `path.tgz@0.1.0`, neither of which npm recognizes as a valid file).
+//
+// The correct form is npm's native local-tarball specifier:
+//     <package-name>@file:<absolute-path-to-tgz>
+// e.g. sas-lsp-server@file:C:\Users\...\lsp-server\sas-lsp-server-0.1.0.tgz
+//
+// So we call:
+//     npm_install_package(PACKAGE_NAME, &format!("file:{tarball_path}"))
+// and the API's `{name}@{version}` concatenation produces the exact string
+// `npm install` expects for a local tarball install.
 //
 // The repo path is derived from the Worktree's REAL shell environment (not the
 // sandboxed std::env, which returns empty under wasm): LOCALAPPDATA / HOME /
@@ -136,20 +148,34 @@ impl SasExtension {
         let repo_root = resolve_repo_root(&shell_env)?;
         let tarball = repo_root.join(TARBALL_REL);
 
-        // Install from the local tarball via a file: URL. The host npm process
-        // runs outside the WASI sandbox and can read the absolute tarball path
-        // (following the installed/<id> symlink); it installs into the work
-        // dir's node_modules, which IS sandbox-visible.
-        let file_url = format!("file:{}", tarball.display());
-        match zed::npm_install_package(&file_url, PACKAGE_VERSION) {
+        // Build the install spec per npm's local-tarball syntax:
+        //     <package-name>@file:<absolute-path-to-tgz>
+        //
+        // The API call below concatenates `{name}@{version}` so we deliberately
+        // put the package name in `name` and `file:<tarball>` in `version`.
+        // The result handed to `npm install` is:
+        //     sas-lsp-server@file:C:\...\lsp-server\sas-lsp-server-0.1.0.tgz
+        // which is a first-class npm specifier (equivalent to
+        // `npm install sas-lsp-server@file:<path>` on the command line).
+        //
+        // Using backslashes in the file: spec is fine on Windows — npm accepts
+        // both `file:C:\path` and `file:C:/path`.
+        let tarball_path = tarball.to_string_lossy().into_owned();
+        let version_slot = format!("file:{tarball_path}");
+        match zed::npm_install_package(PACKAGE_NAME, &version_slot) {
             Ok(()) => {}
             Err(err) => {
+                let install_spec = format!("{PACKAGE_NAME}@{version_slot}");
                 return Err(format!(
-                    "npm_install_package failed for the local server tarball ({file_url}): \
-                     {err}. Verify the tarball exists at that path (cd lsp-server && npm run build \
-                     && npm pack) and that the extension API accepts file: URLs. If it rejects \
-                     them, the fallback is to publish {PACKAGE_NAME} to the npm registry and \
-                     install by name."
+                    "npm_install_package failed for install spec ({install_spec}): \
+                     {err}. Verify the tarball exists at {tarball_path} \
+                     (cd lsp-server && npm run build && npm pack). The install \
+                     uses npm's native file:-tarball syntax, so the concatenated \
+                     spec must be valid for `npm install <spec>`. If file:-URL \
+                     tarball installs are still rejected by the Zed extension \
+                     host, the fallback is to publish {PACKAGE_NAME} \
+                     v{PACKAGE_VERSION} to the npm registry and install by name \
+                     (npm_install_package(PACKAGE_NAME, PACKAGE_VERSION))."
                 ));
             }
         }
