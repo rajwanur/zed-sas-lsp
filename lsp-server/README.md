@@ -42,7 +42,17 @@ git add lsp-server/dist/server.js
 git commit -m "build(lsp): rebuild dist/server.js"
 ```
 
-Forgetting this step means the extension runs stale server code. The extension crate (`src/lib.rs`) locates the server via `current_dir().join("lsp-server/dist/server.js")` at runtime, and installs `web-tree-sitter` into the extension's `node_modules` on first start, so no other manual steps are needed on the dev or published side.
+Forgetting this step means the extension runs stale server code. The extension crate (`src/lib.rs`) locates the server by walking up from the extension process's working directory looking for `lsp-server/dist/server.js`, and installs `web-tree-sitter` into the extension's `node_modules` on first start.
+
+### Dev extension: deploy assets to Zed's work dir
+
+In newer Zed versions the extension process runs with its working directory set to `…/extensions/work/zed-sas/` (the per-extension npm staging dir), which only contains `node_modules` — NOT the bundled `lsp-server/dist/server.js` or grammar WASM. After rebuilding the server and/or grammar, copy them into that work dir so the server can be located:
+
+```bash
+bash scripts/deploy-dev-extension.sh
+```
+
+This copies `lsp-server/dist/server.js` and `lsp-server/grammars/*.wasm` into the Zed work dir. Then reload Zed (or restart the SAS language server) to pick up the changes. Re-run it after every `npm run build`, grammar rebuild, or `cargo build --target wasm32-wasip2`.
 
 ## Running Standalone
 

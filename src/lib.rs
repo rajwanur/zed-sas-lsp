@@ -4,13 +4,17 @@ use zed::{LanguageServerId, Result, Worktree};
 // Path to the bundled LSP server, RELATIVE to the extension's own directory.
 //
 // zed_extension_api 0.7.0 exposes no way to query the extension's install
-// directory, and the Command struct has no cwd field. However, Zed runs every
-// extension method (including language_server_command) with the process working
-// directory set to the extension's own directory -- verified by Zed's official
-// test-extension, which asserts current_dir().file_name() == the extension id.
-// This holds for BOTH dev extensions (a junction/symlink to the repo, so cwd is
-// the repo root) and published extensions (an extracted tarball). So we store a
-// relative path and absolutize it at call time via std::env::current_dir().
+// directory, and the Command struct has no cwd field. The extension process's
+// working directory varies by Zed version and install mode:
+//   - dev extension (junction/symlink to the repo): cwd == repo root, where
+//     extension.toml + lsp-server/ live.
+//   - dev extension (newer Zed): cwd == the per-extension npm work dir
+//     (…/extensions/work/<id>/), which only contains node_modules.
+//   - published extension: cwd == the extracted tarball root.
+//
+// To stay robust across these, `resolve_server_path` checks the cwd and walks
+// up its ancestors looking for the nearest directory containing
+// `lsp-server/dist/server.js`.
 //
 // Requirements for the server to run (see lsp-server/README.md):
 //   - lsp-server/dist/server.js must exist (built via `npm run build` and
@@ -19,6 +23,26 @@ use zed::{LanguageServerId, Result, Worktree};
 //     the guard below via zed::npm_install_package.
 const SERVER_PATH: &str = "lsp-server/dist/server.js";
 const WEB_TREE_SITTER_VERSION: &str = "0.26.8";
+
+/// Resolve the absolute path to the bundled LSP server (`lsp-server/dist/server.js`).
+///
+/// The extension process's working directory is not reliably the extension
+/// source root: in some Zed versions / install modes it is the per-extension
+/// npm work dir (`…/extensions/work/<id>/`) which only holds `node_modules`,
+/// not the extension's own assets. Walk up from the cwd looking for the first
+/// ancestor that contains the server file, and also accept the cwd itself.
+fn resolve_server_path() -> Option<String> {
+    let cwd = std::env::current_dir().ok()?;
+    let mut dir: Option<&std::path::Path> = Some(&cwd);
+    while let Some(candidate) = dir {
+        let server_file = candidate.join(SERVER_PATH);
+        if server_file.is_file() {
+            return Some(server_file.to_string_lossy().to_string());
+        }
+        dir = candidate.parent();
+    }
+    None
+}
 
 struct SasExtension;
 
@@ -41,12 +65,17 @@ impl zed::Extension for SasExtension {
             zed::npm_install_package("web-tree-sitter", WEB_TREE_SITTER_VERSION)?;
         }
 
-        // Absolutize the relative server path against the extension's directory.
-        let server_abs = std::env::current_dir()
-            .map_err(|e| format!("failed to resolve extension directory: {e}"))?
-            .join(SERVER_PATH)
-            .to_string_lossy()
-            .to_string();
+        // Resolve the bundled server. The extension process's cwd varies by Zed
+        // version and install mode (repo root, per-extension npm work dir, or
+        // extracted tarball). `resolve_server_path` walks up from the cwd to find
+        // the nearest ancestor containing the server file.
+        let server_abs = resolve_server_path().ok_or_else(|| {
+            format!(
+                "could not locate the bundled LSP server at {SERVER_PATH} starting from the \
+                 extension working directory. Ensure dist/server.js is built \
+                 (cd lsp-server && npm run build) and committed/installed alongside the extension."
+            )
+        })?;
 
         Ok(zed::Command {
             command: zed::node_binary_path()?,
