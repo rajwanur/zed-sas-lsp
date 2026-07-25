@@ -148,4 +148,52 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       expect(result).not.toBeNull();
     });
   });
+
+  // Regression: hovering a PROC/data-set OPTION keyword must show option
+  // documentation, NOT the DATA *procedure* (Issue 1). And statement keywords
+  // (libname/set/length) must render as statements, not functions (Issue 2).
+  describe("context-aware option + statement hovers", () => {
+    it("`data=` in a PROC shows OPTION documentation, not the DATA procedure", () => {
+      // proc print data=sashelp.cars;  — 'data' at line 0, char 11
+      const code = "proc print data=sashelp.cars;\nrun;\n";
+      const result = hover(code, 0, 11);
+      expect(result).not.toBeNull();
+      const md = (result!.contents as { value: string }).value;
+      expect(md).toContain("DATA=");
+      expect(md.toLowerCase()).toContain("option");
+      // Must NOT render the DATA *procedure* hover (the original bug).
+      expect(md).not.toMatch(/PROC DATA/i);
+      expect(md).not.toMatch(/\*\(procedure\)/i);
+    });
+
+    it("`keep=` data-set option shows data-set option documentation", () => {
+      // data b; set a(keep=x y); run;  — 'keep' at line 1, char 9
+      const code = "data b;\n  set a(keep=x y);\nrun;\n";
+      const result = hover(code, 1, 9);
+      expect(result).not.toBeNull();
+      const md = (result!.contents as { value: string }).value.toLowerCase();
+      expect(md).toContain("option");
+    });
+
+    it("a `libname` statement renders as a statement, not a function", () => {
+      const code = 'libname mylib "c:/x";\n';
+      const result = hover(code, 0, 2);
+      expect(result).not.toBeNull();
+      const md = (result!.contents as { value: string }).value.toLowerCase();
+      expect(md).toContain("statement");
+      expect(md).not.toMatch(/\*\(function\)/i);
+    });
+
+    it("a genuine `length(x)` call renders as a function, not a statement", () => {
+      // data a; y = length(x); run;  — 'length' at line 1, char 7
+      const code = "data a;\n  y = length(x);\nrun;\n";
+      const result = hover(code, 1, 7);
+      // A function hover may or may not have catalog docs, but it must never
+      // classify as a statement.
+      if (result) {
+        const md = (result!.contents as { value: string }).value.toLowerCase();
+        expect(md).not.toMatch(/\*\(statement\)/i);
+      }
+    });
+  });
 });
