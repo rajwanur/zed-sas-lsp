@@ -4,22 +4,25 @@ use zed::{LanguageServerId, Result, Worktree};
 // Path to the bundled LSP server, RELATIVE to the extension's own directory.
 //
 // zed_extension_api 0.7.0 exposes no way to query the extension's install
-// directory, and the Command struct has no cwd field. Worse, none of the
-// usual process-level path APIs are reliable under Zed's wasm runtime:
+// directory, and the Command struct has no cwd field. Under Zed's wasm
+// runtime the usual path APIs are NOT reliable:
 //   - std::env::var is documented by Zed as "not yield[ing] the expected
-//     results" for wasm extensions.
-//   - current_dir() typically points at the per-extension npm work dir
-//     (`…/extensions/work/zed-sas/`), which only holds node_modules -- not
-//     the extension's own assets.
+//     results" -- empirically LOCALAPPDATA / USERPROFILE / HOME all come back
+//     empty, so any env-var-derived anchor is useless.
 //   - current_exe() under WASI reflects the host runtime, not the wasm.
+//   - current_dir() DOES work, but points at the per-extension npm work dir
+//     (`…/extensions/work/zed-sas/`), which only holds node_modules -- not
+//     the extension's own assets. Walking UP from it never reaches the server.
 //
-// The one thing that IS stable across install modes is the on-disk layout:
-// the extension's own directory always contains extension.toml and (for a
-// dev extension) a symlink to the repo that holds lsp-server/dist/server.js.
-// So `resolve_server_path` searches a broad set of candidate anchors --
-// current_exe, current_dir, and the standard Zed extension roots derived
-// from LOCALAPPDATA / XDG / HOME -- walking each up to the filesystem root,
-// and returns the first ancestor that actually contains the server file.
+// The one reliable signal is current_dir + the on-disk Zed layout: the work
+// dir's ancestors include the Zed extensions root (`…/Zed/extensions`), under
+// which `installed/<id>` holds the extension's real directory (a symlink to
+// the repo for a dev extension; an extracted tarball for a published one).
+// So resolve_server_path walks up from current_dir and, at EACH ancestor,
+// probes both the ancestor itself AND its `installed/<id>` / `work/<id>`
+// siblings for the server file. When the walk reaches the Zed root, the
+// `installed/zed-sas` sibling resolves the symlink and the server is found.
+//
 // On failure it reports every path it examined so the next failure is
 // self-diagnosing.
 //
@@ -32,88 +35,61 @@ const SERVER_PATH: &str = "lsp-server/dist/server.js";
 const EXTENSION_ID: &str = "zed-sas";
 const WEB_TREE_SITTER_VERSION: &str = "0.26.8";
 
-/// Standard Zed per-user extension roots, derived from the platform's usual
-/// env vars. Zed places dev/installed extensions under `<root>/installed/<id>`
-/// and npm staging under `<root>/work/<id>`. Returning these lets the search
-/// reach the extension even when current_exe/current_dir both miss.
-fn zed_extension_roots() -> Vec<std::path::PathBuf> {
-    let mut roots = Vec::new();
-
-    // Windows: %LOCALAPPDATA%\Zed\extensions
-    if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        roots.push(std::path::PathBuf::from(&local).join("Zed").join("extensions"));
-        // Also accept the roaming AppData variant just in case.
-        roots.push(std::path::PathBuf::from(local));
+/// Probe `dir` and its `installed/<id>` / `work/<id>` siblings for the server
+/// file. Returns the first hit. `tried` accumulates every path examined (for
+/// the failure diagnostic). `seen` dedupes across the whole search.
+fn probe_dir(
+    dir: &std::path::Path,
+    tried: &mut Vec<String>,
+    seen: &mut std::collections::HashSet<std::path::PathBuf>,
+) -> Option<String> {
+    // The directory itself (handles cwd == extension root, e.g. published ext).
+    let candidates = [
+        dir.to_path_buf(),
+        dir.join("installed").join(EXTENSION_ID),
+        dir.join("work").join(EXTENSION_ID),
+    ];
+    for candidate in candidates {
+        if !seen.insert(candidate.clone()) {
+            continue;
+        }
+        let server_file = candidate.join(SERVER_PATH);
+        let display = server_file.to_string_lossy().to_string();
+        if server_file.is_file() {
+            return Some(display);
+        }
+        tried.push(display);
     }
-    if let Ok(home) = std::env::var("USERPROFILE") {
-        roots.push(
-            std::path::PathBuf::from(&home)
-                .join("AppData")
-                .join("Local")
-                .join("Zed")
-                .join("extensions"),
-        );
-    }
-
-    // macOS: ~/Library/Application Support/Zed/extensions
-    if let Ok(home) = std::env::var("HOME") {
-        let h = std::path::PathBuf::from(&home);
-        roots.push(
-            h.join("Library")
-                .join("Application Support")
-                .join("Zed")
-                .join("extensions"),
-        );
-        // Linux: $XDG_CONFIG_HOME/zed/extensions or ~/.config/zed/extensions
-        let xdg = std::env::var("XDG_CONFIG_HOME")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|_| h.join(".config"));
-        roots.push(xdg.join("zed").join("extensions"));
-        roots.push(xdg.join("Zed").join("extensions"));
-    }
-
-    roots
+    None
 }
 
 /// Resolve the absolute path to the bundled LSP server (`lsp-server/dist/server.js`).
 ///
-/// Returns `Ok(path)` for the first filesystem location that actually contains
-/// the server file, or `Err(tried)` listing every directory examined so the
-/// failure mode is self-diagnosing. Anchors searched (each walked up to the
-/// filesystem root): current_exe's parent, current_dir, and for each Zed
-/// extension root its `installed/<id>` and `work/<id>` subdirectories.
+/// Walks up from `current_dir()` (the only reliable path signal under Zed's
+/// wasm runtime), probing each ancestor -- and that ancestor's `installed/<id>`
+/// and `work/<id>` siblings -- for the server file. This finds the server via
+/// the Zed extensions root (`…/Zed/extensions/installed/zed-sas`, a symlink to
+/// the repo for a dev extension) regardless of which per-extension subdir the
+/// cwd happens to point at.
+///
+/// Returns `Err(tried)` listing every path examined so a failure is
+/// self-diagnosing.
 fn resolve_server_path() -> std::result::Result<String, Vec<String>> {
-    // Build the ordered list of search anchors.
-    let mut anchors: Vec<std::path::PathBuf> = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(parent) = exe.parent() {
-            anchors.push(parent.to_path_buf());
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        anchors.push(cwd);
-    }
-    for root in zed_extension_roots() {
-        anchors.push(root.join("installed").join(EXTENSION_ID));
-        anchors.push(root.join("work").join(EXTENSION_ID));
-        anchors.push(root);
-    }
-
     let mut tried: Vec<String> = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    for start in &anchors {
-        let mut dir: Option<&std::path::Path> = Some(start.as_path());
-        while let Some(candidate) = dir {
-            if seen.insert(candidate.to_path_buf()) {
-                let server_file = candidate.join(SERVER_PATH);
-                let display = server_file.to_string_lossy().to_string();
-                if server_file.is_file() {
-                    return Ok(display);
-                }
-                tried.push(display);
-            }
-            dir = candidate.parent();
+
+    let start = std::env::current_dir().map_err(|_| {
+        // current_dir itself failed -- nothing else to try.
+        tried.push("<current_dir unavailable>".to_string());
+        tried.clone()
+    })?;
+
+    let mut dir: Option<&std::path::Path> = Some(&start);
+    while let Some(candidate) = dir {
+        if let Some(hit) = probe_dir(candidate, &mut tried, &mut seen) {
+            return Ok(hit);
         }
+        dir = candidate.parent();
     }
     Err(tried)
 }
@@ -139,18 +115,21 @@ impl zed::Extension for SasExtension {
             zed::npm_install_package("web-tree-sitter", WEB_TREE_SITTER_VERSION)?;
         }
 
-        // Resolve the bundled server. None of current_exe / current_dir / env
-        // vars are fully reliable under Zed's wasm runtime, so resolve_server_path
-        // searches current_exe's parent, current_dir, and the standard Zed
-        // extension roots (installed/<id>, work/<id>), walking each up to the
-        // filesystem root. On failure it returns every path it examined.
+        // Resolve the bundled server. Under Zed's wasm runtime, current_dir is
+        // the only reliable path signal (env vars come back empty, current_exe
+        // reflects the host). It points at the per-extension npm work dir, so
+        // resolve_server_path walks UP from it and probes each ancestor plus its
+        // installed/<id> and work/<id> siblings -- hitting the Zed extensions
+        // root, where installed/zed-sas is a symlink to the repo. On failure it
+        // returns every path it examined.
         let server_abs = match resolve_server_path() {
             Ok(p) => p,
             Err(tried) => {
                 return Err(format!(
                     "could not locate the bundled LSP server at {SERVER_PATH}. \
-                     Searched {} location(s) (current_exe parent, current_dir, and the \
-                     standard Zed extension roots), none contained the file:\n  - {}\n\
+                     Searched {} location(s) by walking up from the extension working \
+                     directory and probing each ancestor plus its installed/{EXTENSION_ID} \
+                     and work/{EXTENSION_ID} siblings, none contained the file:\n  - {}\n\
                      Ensure dist/server.js is built (cd lsp-server && npm run build) and \
                      committed/installed alongside the extension.",
                     tried.len(),
