@@ -42,17 +42,9 @@ git add lsp-server/dist/server.js
 git commit -m "build(lsp): rebuild dist/server.js"
 ```
 
-Forgetting this step means the extension runs stale server code. The extension crate (`src/lib.rs`) locates the server by walking up from the extension process's working directory looking for `lsp-server/dist/server.js`, and installs `web-tree-sitter` into the extension's `node_modules` on first start.
+Forgetting this step means the extension runs stale server code. The extension crate (`src/lib.rs`) locates the server via `resolve_server_path()` (see `src/lib.rs`), which searches several anchors — `current_exe`'s parent, `current_dir`, and the standard Zed per-user extension roots (`<root>/installed/zed-sas`, `<root>/work/zed-sas`, derived from `LOCALAPPDATA` / `HOME` / `XDG_CONFIG_HOME`) — walking each up to the filesystem root and returning the first ancestor containing `lsp-server/dist/server.js`. This resolves correctly across dev extensions (symlinked to the repo), published extensions (extracted tarball), and the npm-work-dir cwd case, without any manual asset copying. It also installs `web-tree-sitter` into the extension's `node_modules` on first start.
 
-### Dev extension: deploy assets to Zed's work dir
-
-In newer Zed versions the extension process runs with its working directory set to `…/extensions/work/zed-sas/` (the per-extension npm staging dir), which only contains `node_modules` — NOT the bundled `lsp-server/dist/server.js` or grammar WASM. After rebuilding the server and/or grammar, copy them into that work dir so the server can be located:
-
-```bash
-bash scripts/deploy-dev-extension.sh
-```
-
-This copies `lsp-server/dist/server.js` and `lsp-server/grammars/*.wasm` into the Zed work dir. Then reload Zed (or restart the SAS language server) to pick up the changes. Re-run it after every `npm run build`, grammar rebuild, or `cargo build --target wasm32-wasip2`.
+> Note: if the server ever fails to load, the error message lists every path `resolve_server_path` examined, which pinpoints whether the issue is a missing build artifact or an unexpected Zed layout.
 
 ## Running Standalone
 
