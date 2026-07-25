@@ -676,6 +676,24 @@ run;
     });
   });
 
+  // Regression: an identifier that prefixes a control keyword (`dow` -> `do`)
+  // lexes as `do` + `w` and collapses into an ERROR node. The linter must NOT
+  // report this as an unmatched DO block (the variable is not a loop opener).
+  describe("Keyword-prefix false-positive suppression (Issue: dow variable)", () => {
+    it("does NOT flag `dow = ...;` as an unmatched DO block", () => {
+      const diags = getLinterDiagnostics("data a;\n  dow = dayofweek;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.unmatched-do")).toBe(true);
+    });
+    it("does NOT flag `iff = 2;` (if-prefix variable)", () => {
+      const diags = getLinterDiagnostics("data a;\n  iff = 2;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.unmatched-do")).toBe(true);
+    });
+    it("STILL flags a genuine unmatched DO (no END)", () => {
+      const diags = getLinterDiagnostics("data a;\n  do i = 1 to 5;\n    x = i;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.unmatched-do")).toBe(true);
+    });
+  });
+
   it("produces zero diagnostics for valid SAS code", () => {
     const code = `%let myvar = 42;
 %macro test(param1);

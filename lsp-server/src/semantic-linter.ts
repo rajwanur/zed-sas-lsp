@@ -51,6 +51,59 @@ function findAllOptionKeyNodes(node: SyntaxNode): SyntaxNode[] {
   return out;
 }
 
+/**
+ * Detect whether a `do`/`%do` keyword node inside an ERROR subtree is actually a
+ * prefix-split artifact rather than a genuine DO statement.
+ *
+ * The SAS grammar does not use tree-sitter's `word` reserved-word mechanism, so
+ * keyword regexes prefix-match: `dow` lexes as `do` (keyword) + `w` (identifier),
+ * `iff` as `if` + `f`, etc. When such a split happens the surrounding assignment
+ * collapses into an ERROR node whose leading child is the bare keyword. A real
+ * DO/IF statement is always followed by whitespace (or `;`) before its next
+ * token, so a zero-width gap between the keyword and the next sibling token
+ * signals a mis-tokenization, not a real block opener.
+ *
+ * Returns true when the keyword node is immediately adjacent (no character gap)
+ * to the next sibling that is an identifier or name character -- i.e. it was
+ * split off from a longer identifier.
+ */
+function isKeywordPrefixSplit(keywordNode: SyntaxNode): boolean {
+  // Find the next sibling token by position. We cannot use parent.children +
+  // indexOf because tree-sitter returns fresh wrapper objects per call, so node
+  // identity is not stable across `.children` accesses. Instead, walk the
+  // parent's children and find the one whose start position immediately follows
+  // the keyword's end position.
+  const parent = keywordNode.parent;
+  if (!parent) return false;
+  const kEnd = keywordNode.endPosition;
+  let next: SyntaxNode | null = null;
+  for (const child of parent.children) {
+    // Skip the keyword itself (match by position, not identity).
+    if (child.startPosition.row === keywordNode.startPosition.row &&
+        child.startPosition.column === keywordNode.startPosition.column &&
+        child.type === keywordNode.type) {
+      continue;
+    }
+    // The next sibling is the first child that starts at or after the keyword end.
+    if (child.startPosition.row > kEnd.row ||
+        (child.startPosition.row === kEnd.row && child.startPosition.column >= kEnd.column)) {
+      next = child;
+      break;
+    }
+  }
+  if (!next) return false;
+  // Same row, zero column gap between the keyword end and the next token start,
+  // and the next token begins with an identifier character => the two were one
+  // word. The next token may be an identifier, a single letter, or a named
+  // expression node (e.g. binary_expression "f = 2" from `iff`) whose text
+  // starts with the continuation of the split identifier.
+  const sameRow = kEnd.row === next.startPosition.row;
+  const adjacent = kEnd.column === next.startPosition.column;
+  if (!sameRow || !adjacent) return false;
+  const nextStart = next.text.charAt(0);
+  return /[a-zA-Z0-9_]/.test(nextStart);
+}
+
 /** Infer the proc name from a *_step node type (e.g. proc_generic_step ->
  *  'generic'). NOTE: the primary code path reads the proc name from the step's
  *  'name' field (proc_generic_step exposes field('name', $.proc_name)); this is
@@ -307,7 +360,15 @@ const unmatchedBlocksRule: LintRule = {
       }
       if (hasDo && !hasEnd) {
         const doNode = error.children.find(c => c.text.toLowerCase() === "do" || c.text.toLowerCase() === "%do");
-        if (doNode) {
+        // Defense-in-depth against keyword-prefix mis-tokenization: when the
+        // grammar lacks `word`-based reserved-word handling, an identifier like
+        // `dow` lexes as `do` (keyword) + `w` (identifier) and the whole
+        // assignment collapses into an ERROR node whose first child is a bare
+        // `do` token. A real DO statement is always followed by whitespace
+        // before its next token, so if the `do`/`%do` token is immediately
+        // adjacent (no gap) to the following token, it is a prefix-split
+        // artifact -- do NOT report it as an unmatched DO block.
+        if (doNode && !isKeywordPrefixSplit(doNode)) {
           diagnostics.push({
             severity: WARNING,
             range: nodeToRange(doNode),

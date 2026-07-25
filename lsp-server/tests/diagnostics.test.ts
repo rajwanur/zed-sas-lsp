@@ -125,4 +125,23 @@ describe("Syntax error diagnostics (DIAG-01)", () => {
     expect(diags[0].severity).toBe(1);
     expect(diags[0].source).toBe("sas");
   });
+
+  // Regression: an identifier that prefixes a control keyword (`dow` -> `do`)
+  // lexes as `do` + `w` and collapses into an ERROR node. That ERROR node is a
+  // false positive (the source is valid SAS), so it must NOT be reported as a
+  // syntax error. See isPrefixSplitError in diagnostics.ts.
+  describe("Keyword-prefix false-positive suppression (Issue: dow variable)", () => {
+    it("does NOT report `dow = ...;` as a syntax error", () => {
+      const diags = getDiagnostics("data a;\n  dow = dayofweek;\nrun;\n");
+      expect(diags).toHaveLength(0);
+    });
+    it("does NOT report `iff = 2;` as a syntax error", () => {
+      const diags = getDiagnostics("data a;\n  iff = 2;\nrun;\n");
+      expect(diags).toHaveLength(0);
+    });
+    it("STILL reports a genuine syntax error (broken DATA step)", () => {
+      const diags = getDiagnostics("data a\nrun;");
+      expect(diags.length).toBeGreaterThan(0);
+    });
+  });
 });

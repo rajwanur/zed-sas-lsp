@@ -49,11 +49,62 @@ function deriveDiagnosticCode(node: SyntaxNode): string {
  * Per D-07: Suppresses cascading errors -- when an ERROR node is found,
  * its children are NOT walked. Only the outermost error per subtree is reported.
  */
+/**
+ * Detect whether an ERROR node is the result of a keyword-prefix mis-tokenization
+ * rather than a genuine syntax error.
+ *
+ * The SAS grammar does not use tree-sitter's `word` reserved-word mechanism, so
+ * keyword regexes prefix-match: an assignment like `dow = dayofweek;` lexes as
+ * `do` (keyword) + `w` (identifier), and the parser, committing to a DO block,
+ * collapses the statement into an ERROR node whose leading child is the bare
+ * keyword token. The signature is: the ERROR's first child is an anonymous
+ * statement/control keyword (do/if/set/...) that is immediately adjacent (no
+ * whitespace gap) to a following identifier-like token -- i.e. the two were one
+ * identifier that got split. Such ERROR nodes are false positives (the source is
+ * valid SAS) and should not be reported as syntax errors.
+ */
+const PREFIX_SPLIT_KEYWORDS = new Set([
+  "do", "if", "set", "merge", "input", "array", "output", "length", "format",
+  "keep", "drop", "retain", "by", "run", "label", "attrib", "call", "return",
+  "goto", "select", "else", "end", "then", "while", "until", "to",
+]);
+
+function isPrefixSplitError(node: SyntaxNode): boolean {
+  const children = node.children;
+  if (children.length < 2) return false;
+  const first = children[0];
+  const second = children[1];
+  // The leading keyword is an anonymous (non-named) token whose text is a known
+  // statement/control keyword.
+  if (first.isNamed) return false;
+  const kw = first.text.toLowerCase();
+  if (!PREFIX_SPLIT_KEYWORDS.has(kw)) return false;
+  // Immediately adjacent (same row, zero column gap) to the next token. When a
+  // keyword like `if` is split off the front of `iff`, the next token (`f`,
+  // `binary_expression "f = 2"`, etc.) starts at the keyword's end column with
+  // no whitespace between them -- the two were one identifier. A real keyword
+  // statement is always followed by whitespace (or `;`) before its next token.
+  const sameRow = first.endPosition.row === second.startPosition.row;
+  const adjacent = first.endPosition.column === second.startPosition.column;
+  if (!sameRow || !adjacent) return false;
+  // Confirm the next token begins with an identifier character (the tail of the
+  // split identifier). The next token may itself be a named node (identifier,
+  // binary_expression, expression) whose text starts with the continuation.
+  const nextStart = second.text.charAt(0);
+  return /[a-zA-Z0-9_]/.test(nextStart);
+}
+
 export function collectErrors(rootNode: SyntaxNode): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   function walk(node: SyntaxNode): void {
     if (node.isError) {
+      // Suppress false-positive syntax errors caused by keyword-prefix
+      // mis-tokenization (e.g. `dow = 1;` lexing as `do` + `w`). The source is
+      // valid SAS; only the lexer/parser mis-split the identifier.
+      if (isPrefixSplitError(node)) {
+        return;
+      }
       diagnostics.push({
         severity: 1 as DiagnosticSeverity, // Error = 1
         range: nodeToRange(node),
