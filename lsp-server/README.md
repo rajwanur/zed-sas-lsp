@@ -44,31 +44,27 @@ git commit -m "build(lsp): rebuild dist/server.js"
 
 Forgetting this step means the extension runs stale server code.
 
-### Dev extension: deploy assets into Zed's work dir (required)
+### Dev extension: server delivery via local npm tarball
 
-Zed runs the `sas-language-server` wasm extension inside a **WASI sandbox** whose only visible directory is the per-extension npm work dir (`…/Zed/extensions/work/zed-sas/`), which by default contains only `node_modules`. The bundled `server.js`, the grammar WASM, and the catalog data all live in the repo (`lsp-server/...`) and are **invisible to the sandbox** — `Path::is_file()` returns false for them even though they exist on the real filesystem, and `zed_extension_api` 0.7.0 exposes no read/copy API to relocate them at runtime. (Empirically, env vars also come back empty under the wasm runtime, so env-derived anchors are useless; `current_dir` is the only reliable signal, and it points at this work dir.)
+Zed runs the `sas-language-server` wasm extension inside a **WASI sandbox** whose only visible directory is the per-extension npm work dir (`…/Zed/extensions/work/zed-sas/`). Zed **wipes this work dir on every reinstall** (except `node_modules`), so any manually-copied assets vanish. The only durable location is `node_modules`, and the only API that writes there is `zed::npm_install_package`.
 
-So for a dev extension, after every rebuild you must **copy the built assets into that work dir** so the server can be located and read its grammar/data. The extension's `resolve_server_path()` (in `src/lib.rs`) resolves `lsp-server/dist/server.js` relative to `current_dir()` (the work dir), with a walk-up fallback for published-extension mode.
+The extension therefore delivers the server as a **local npm tarball**: on first run it calls `npm_install_package("file:<repo>/lsp-server/sas-lsp-server-<ver>.tgz", ...)` which installs the server (server.js + grammar WASM + catalog data, all bundled in the tarball) into `node_modules/sas-lsp-server/`, then launches `node node_modules/sas-lsp-server/dist/server.js --stdio`. This mirrors how Zed's official HTML extension installs its JS server from npm, except we install from a local tarball (no public npm publish needed). The host npm process runs outside the WASI sandbox and can read the absolute tarball path via the `installed/zed-sas` symlink to the repo.
 
-```powershell
-# Windows PowerShell (full deploy, ~22 MB catalog data included):
-powershell -ExecutionPolicy Bypass -File scripts\deploy-dev-extension.ps1
-
-# Rapid iteration -- server.js + grammar only (hover docs will be empty):
-powershell -ExecutionPolicy Bypass -File scripts\deploy-dev-extension.ps1 -Quick
-```
+To build the tarball after changing server code:
 
 ```bash
-# macOS / Linux (or Git Bash):
-bash scripts/deploy-dev-extension.sh          # full deploy
-bash scripts/deploy-dev-extension.sh --quick  # skip catalog data
+cd lsp-server
+npm run build          # rebuilds dist/server.js
+npm pack               # produces sas-lsp-server-<version>.tgz
 ```
 
-Run this after every `npm run build`, grammar rebuild, or `cargo build --target wasm32-wasip2 --release`. Then reload Zed (or restart the SAS language server) to pick up the changes. The script auto-detects the Zed work dir across Windows / macOS / Linux; pass `-WorkDir` / `--work-dir` to override.
+(`npm run pack:tarball` does both in one step.) The tarball path is derived from the version in `lsp-server/package.json`; update `PACKAGE_VERSION` in `src/lib.rs` to match when you bump it. The repo path is resolved at runtime from the Worktree's real shell environment (LOCALAPPDATA / HOME / …) → Zed extensions root → `installed/zed-sas` symlink.
 
-> If the server ever fails to load, the error message lists every path `resolve_server_path` examined — that pinpoints whether the issue is a missing deploy vs. an unexpected Zed layout.
+After rebuilding the tarball, **reinstall the dev extension in Zed** — Zed recreates the work dir, the extension's `language_server_command` runs, installs the fresh tarball into `node_modules`, and launches the server. No manual file copying is needed.
 
-The extension also installs `web-tree-sitter` into the work dir's `node_modules` on first start.
+> If the server fails to load, the error message pinpoints which step failed: missing shell env vars, missing tarball, or `npm_install_package` rejecting the `file:` URL. The last case would require falling back to publishing `sas-lsp-server` to the public npm registry and installing by name.
+
+The extension also installs `web-tree-sitter` (the one esbuild `external`) into the work dir's `node_modules` on first start.
 
 ## Running Standalone
 
