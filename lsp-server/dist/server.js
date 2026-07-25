@@ -9232,7 +9232,12 @@ var SYMBOL_KINDS = {
   MACRO_FUNCTION: "macro-function",
   KEYWORD: "keyword",
   STATEMENT: "statement",
-  FORMAT: "format"
+  FORMAT: "format",
+  // A PROC/data-set option keyword (e.g. data=, out=, keep=, where=) classified
+  // by its syntactic context (ancestor proc_option/proc_option_key/
+  // data_set_option) rather than its text. Distinct from KEYWORD/STATEMENT so
+  // the hover renderer can look up option-specific documentation.
+  OPTION: "option"
 };
 
 // src/diagnostics.ts
@@ -9260,10 +9265,55 @@ function deriveDiagnosticCode(node) {
   }
   return DIAGNOSTIC_CODES.SYNTAX_ERROR;
 }
+var PREFIX_SPLIT_KEYWORDS = /* @__PURE__ */ new Set([
+  "do",
+  "if",
+  "set",
+  "merge",
+  "input",
+  "array",
+  "output",
+  "length",
+  "format",
+  "keep",
+  "drop",
+  "retain",
+  "by",
+  "run",
+  "label",
+  "attrib",
+  "call",
+  "return",
+  "goto",
+  "select",
+  "else",
+  "end",
+  "then",
+  "while",
+  "until",
+  "to"
+]);
+function isPrefixSplitError(node) {
+  const children = node.children;
+  if (children.length < 2) return false;
+  const first = children[0];
+  const second = children[1];
+  if (first.isNamed) return false;
+  const kw = first.text.toLowerCase();
+  if (!PREFIX_SPLIT_KEYWORDS.has(kw)) return false;
+  const sameRow = first.endPosition.row === second.startPosition.row;
+  const adjacent = first.endPosition.column === second.startPosition.column;
+  if (!sameRow || !adjacent) return false;
+  const nextStart = second.text.charAt(0);
+  return /[a-zA-Z0-9_]/.test(nextStart);
+}
 function collectErrors(rootNode) {
   const diagnostics = [];
   function walk(node) {
     if (node.isError) {
+      if (isPrefixSplitError(node)) {
+        return;
+      }
       diagnostics.push({
         severity: 1,
         // Error = 1
@@ -20255,6 +20305,27 @@ function findAllOptionKeyNodes(node) {
   walk(node);
   return out;
 }
+function isKeywordPrefixSplit(keywordNode) {
+  const parent = keywordNode.parent;
+  if (!parent) return false;
+  const kEnd = keywordNode.endPosition;
+  let next = null;
+  for (const child of parent.children) {
+    if (child.startPosition.row === keywordNode.startPosition.row && child.startPosition.column === keywordNode.startPosition.column && child.type === keywordNode.type) {
+      continue;
+    }
+    if (child.startPosition.row > kEnd.row || child.startPosition.row === kEnd.row && child.startPosition.column >= kEnd.column) {
+      next = child;
+      break;
+    }
+  }
+  if (!next) return false;
+  const sameRow = kEnd.row === next.startPosition.row;
+  const adjacent = kEnd.column === next.startPosition.column;
+  if (!sameRow || !adjacent) return false;
+  const nextStart = next.text.charAt(0);
+  return /[a-zA-Z0-9_]/.test(nextStart);
+}
 function inferProcNameFromStep(node) {
   const m = node.type.match(/^proc_(.+)_step$/);
   return m ? m[1] : "";
@@ -20463,7 +20534,7 @@ var unmatchedBlocksRule = {
       }
       if (hasDo && !hasEnd) {
         const doNode = error.children.find((c) => c.text.toLowerCase() === "do" || c.text.toLowerCase() === "%do");
-        if (doNode) {
+        if (doNode && !isKeywordPrefixSplit(doNode)) {
           diagnostics.push({
             severity: WARNING,
             range: nodeToRange(doNode),
@@ -21188,6 +21259,10 @@ function loadCatalogData(dataRootOverride) {
       if (name) pubsdataStatements.set(name, stmt);
     }
   }
+  const dataStepOptions = indexServerData("SASDataStepOptions.json");
+  for (const [k, v] of indexServerData("SASDataStepOptions2.json")) {
+    if (!dataStepOptions.has(k)) dataStepOptions.set(k, v);
+  }
   const loaded = {
     procedures: indexServerData("SASProcedures.json"),
     functions: indexServerData("SASFunctions.json"),
@@ -21201,6 +21276,8 @@ function loadCatalogData(dataRootOverride) {
     autoVariables: indexServerData("SASAutoVariables.json"),
     callRoutines: indexServerData("SASCallRoutines.json"),
     sqlKeywords: indexServerData("SQLKeywords.json"),
+    dataStepOptions,
+    dataSetOptions: indexServerData("SASDataSetOptions.json"),
     pubsdataFunctions,
     pubsdataProcedures,
     pubsdataStatements
@@ -22345,6 +22422,33 @@ var FUNCTION_CATALOG = __merged.functions;
 var AUTO_MACRO_VARS = __merged.autoMacroVars;
 
 // src/analysis/cursor-symbol.ts
+var OPTION_CONTEXT_TYPES = /* @__PURE__ */ new Set([
+  NODE_TYPES.proc_options,
+  NODE_TYPES.proc_option,
+  NODE_TYPES.proc_option_key,
+  NODE_TYPES.proc_option_flag,
+  NODE_TYPES.data_set_option
+]);
+function ancestorTypes(node) {
+  const types = [];
+  let cur = node;
+  while (cur) {
+    types.push(cur.type);
+    cur = cur.parent;
+  }
+  return types;
+}
+function isInOptionContext(node) {
+  return ancestorTypes(node).some((t) => OPTION_CONTEXT_TYPES.has(t));
+}
+function nearestStatementAncestor(node) {
+  let cur = node;
+  while (cur) {
+    if (cur.isNamed && cur.type.endsWith("_statement")) return cur;
+    cur = cur.parent;
+  }
+  return null;
+}
 function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
   const row = position.line;
   const col = position.character;
@@ -22354,17 +22458,27 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
       const text = rawNode.text;
       if (text && /^[a-zA-Z_]+$/.test(text)) {
         const upper = text.toUpperCase();
+        if (isInOptionContext(rawNode)) {
+          return { name: text, kind: SYMBOL_KINDS.OPTION, range: nodeToRange(rawNode) };
+        }
+        const stmtAncestor = nearestStatementAncestor(rawNode);
+        if (stmtAncestor) {
+          const stmt = loadCatalogDataStmt(upper);
+          if (stmt) {
+            return { name: text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(rawNode) };
+          }
+        }
         if (PROC_CATALOG[upper]) {
           return { name: text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(rawNode) };
         }
-        if (FUNCTION_CATALOG[upper]) {
+        if (FUNCTION_CATALOG[upper] && !stmtAncestor) {
           return { name: text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(rawNode) };
         }
         if (isKeyword(text)) {
           return { name: text, kind: SYMBOL_KINDS.KEYWORD, range: nodeToRange(rawNode) };
         }
-        const stmt = loadCatalogDataStmt(upper);
-        if (stmt) {
+        const stmt2 = loadCatalogDataStmt(upper);
+        if (stmt2) {
           return { name: text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(rawNode) };
         }
       }
@@ -22402,10 +22516,25 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
       if (macroEntry) {
         return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node) };
       }
+      if (isInOptionContext(node)) {
+        return { name: node.text, kind: SYMBOL_KINDS.OPTION, range: nodeToRange(node) };
+      }
+      if (ancestorTypes(node).includes(NODE_TYPES.function_call)) {
+        if (FUNCTION_CATALOG[node.text.toUpperCase()]) {
+          return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node) };
+        }
+      }
+      const stmtAncestor = nearestStatementAncestor(node);
+      if (stmtAncestor) {
+        const stmt = loadCatalogDataStmt(node.text.toUpperCase());
+        if (stmt) {
+          return { name: node.text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(node) };
+        }
+      }
       if (PROC_CATALOG[node.text.toUpperCase()]) {
         return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node) };
       }
-      if (FUNCTION_CATALOG[node.text.toUpperCase()]) {
+      if (FUNCTION_CATALOG[node.text.toUpperCase()] && !stmtAncestor) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node) };
       }
       if (isKeyword(node.text)) {
@@ -22694,6 +22823,16 @@ function renderStatementHover(stmt) {
     lines.push("**Arguments:**");
     lines.push("");
     renderArgList(stmt.arguments, lines, 0);
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+function renderOptionHover(name, help, kindLabel) {
+  const lines = [];
+  lines.push(`### ${name} *(${kindLabel})*`);
+  lines.push("");
+  if (help) {
+    lines.push(help);
     lines.push("");
   }
   return lines.join("\n").trim();
@@ -23329,6 +23468,21 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
         renderFunctionHover(entry ?? synthFunction(cursor.name), pub)
       );
     }
+    case SYMBOL_KINDS.OPTION: {
+      const key = `${cursor.name.toUpperCase()}=`;
+      const stepOpt = data.dataStepOptions.get(key);
+      const setOpt = data.dataSetOptions.get(key);
+      if (stepOpt || setOpt) {
+        const help = stepOpt ?? setOpt ?? "";
+        const label = stepOpt ? "DATA step option" : "data set option";
+        return buildHover(cursor.range, renderOptionHover(key, help, label));
+      }
+      const fallback = COMMON_PROC_OPTIONS[key];
+      if (fallback) {
+        return buildHover(cursor.range, renderOptionHover(key, fallback.help, fallback.label));
+      }
+      return null;
+    }
     case SYMBOL_KINDS.MACRO_FUNCTION: {
       const pub = data.pubsdataFunctions.get(cursor.name.toUpperCase());
       const flatHelp = data.macroFunctions.get(cursor.name.toUpperCase());
@@ -23367,6 +23521,16 @@ function synthProc(name) {
 function synthFunction(name) {
   return { name: name.toUpperCase(), params: [], returnType: "any", description: "" };
 }
+var COMMON_PROC_OPTIONS = {
+  "DATA=": {
+    help: "Specifies the input SAS data set (or view) that the procedure reads. May be a one-level name (e.g. `mydata`) or a two-level `library.dataset` reference; macro variable references (`&ds`) are allowed.",
+    label: "PROC option"
+  },
+  "OUT=": {
+    help: "Specifies the name of the output SAS data set that the procedure creates.",
+    label: "PROC option"
+  }
+};
 
 // node_modules/vscode-uri/lib/esm/index.mjs
 var LIB;
