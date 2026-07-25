@@ -135,6 +135,7 @@
 ; is not repeated here.
 "library" @keyword
 "file" @keyword
+"infile" @keyword
 "memtype" @keyword
 
 ; --- Function calls (base SAS) ---
