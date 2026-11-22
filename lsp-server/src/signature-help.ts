@@ -10,6 +10,7 @@ import { FUNCTION_CATALOG } from "./catalogs.js";
 import { loadCatalogData } from "./catalog-provider.js";
 import { SymbolIndex } from "./symbol-index.js";
 import { SYMBOL_KINDS } from "./analysis/node-types.js";
+import { cleanDocText, cleanSyntaxHelp, decodeHtmlEntities } from "./doc-renderer.js";
 
 /**
  * Per COMP-03: Signature help handler for built-in SAS functions,
@@ -99,19 +100,23 @@ export function handleSignatureHelp(
       const args = pubMacro.syntax?.arguments ?? [];
       const paramLabels = args.map(a => {
         const type = a.type ?? a.dataTypes?.[0] ?? "any";
-        return `${a.name ?? "arg"}: ${type}${a.optional === false ? "" : "?"}`;
+        return `${decodeHtmlEntities(a.name ?? "arg")}: ${type}${a.optional === false ? "" : "?"}`;
       });
       const parameters = args.map(a =>
         ParameterInformation.create(
-          `${a.name ?? "arg"}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
-          a.description,
+          `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
+          a.description ? cleanDocText(a.description) : undefined,
         ),
       );
       return {
         signatures: [
           {
             label: `%${upper}(${paramLabels.join(", ")})`,
-            documentation: pubMacro.description ?? pubMacro.syntax?.help,
+            documentation: pubMacro.description
+              ? cleanDocText(pubMacro.description)
+              : pubMacro.syntax?.help
+                ? cleanSyntaxHelp(pubMacro.syntax.help)
+                : undefined,
             parameters,
           },
         ],
@@ -127,7 +132,7 @@ export function handleSignatureHelp(
         signatures: [
           {
             label: `%${upper}(...)`,
-            documentation: flatMacroHelp,
+            documentation: cleanDocText(flatMacroHelp),
             parameters: [],
           },
         ],
@@ -142,15 +147,15 @@ export function handleSignatureHelp(
   const entry = FUNCTION_CATALOG[upper];
   if (entry) {
     const paramLabels = entry.params.map(p =>
-      `${p.name}: ${p.type}${p.required ? "" : "?"}`,
+      `${decodeHtmlEntities(p.name)}: ${p.type}${p.required ? "" : "?"}`,
     );
     const label = `${entry.name}(${paramLabels.join(", ")})`;
     const parameters = entry.params.map(p =>
-      ParameterInformation.create(`${p.name}: ${p.type}`),
+      ParameterInformation.create(`${decodeHtmlEntities(p.name)}: ${p.type}`),
     );
     const sig: SignatureInformation = {
       label,
-      documentation: entry.description,
+      documentation: cleanDocText(entry.description),
       parameters,
     };
     return {
@@ -165,19 +170,23 @@ export function handleSignatureHelp(
   if (pubFn) {
     const args = pubFn.syntax?.arguments ?? [];
     const paramLabels = args.map(a =>
-      `${a.name ?? "arg"}: ${a.type ?? a.dataTypes?.[0] ?? "any"}${a.optional === false ? "" : "?"}`,
+      `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}${a.optional === false ? "" : "?"}`,
     );
     const parameters = args.map(a =>
       ParameterInformation.create(
-        `${a.name ?? "arg"}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
-        a.description,
+        `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
+        a.description ? cleanDocText(a.description) : undefined,
       ),
     );
     return {
       signatures: [
         {
           label: `${upper}(${paramLabels.join(", ")})`,
-          documentation: pubFn.description ?? pubFn.syntax?.help,
+          documentation: pubFn.description
+            ? cleanDocText(pubFn.description)
+            : pubFn.syntax?.help
+              ? cleanSyntaxHelp(pubFn.syntax.help)
+              : undefined,
           parameters,
         },
       ],

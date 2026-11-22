@@ -27,6 +27,7 @@ import {
 } from "./catalog-provider.js";
 import {
   toMarkup,
+  cleanDocText,
   renderFunctionHover,
   renderProcHover,
   renderStatementHover,
@@ -302,7 +303,9 @@ export function handleHover(
       if (autocallHelp) {
         return buildHover(
           cursor.range,
-          renderUserSymbolHover(`%${cursor.name.toUpperCase()}`, "autocall macro", [autocallHelp]),
+          renderUserSymbolHover(`%${cursor.name.toUpperCase()}`, "autocall macro", [
+            cleanDocText(autocallHelp),
+          ]),
         );
       }
       return null;
@@ -339,7 +342,7 @@ export function handleHover(
         return buildHover(
           cursor.range,
           renderUserSymbolHover(`&${autoEntry?.name ?? upper}`, "automatic macro variable", [
-            autoDesc ?? "",
+            autoDesc ? cleanDocText(autoDesc) : "",
           ]),
         );
       }

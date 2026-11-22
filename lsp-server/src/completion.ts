@@ -14,7 +14,7 @@ import {
   FUNCTION_CATALOG,
   AUTO_MACRO_VARS,
 } from "./catalogs.js";
-import { formatFunctionDoc } from "./doc-renderer.js";
+import { cleanDocText, cleanSyntaxHelp, formatFunctionDoc } from "./doc-renderer.js";
 import { loadCatalogData } from "./catalog-provider.js";
 import { getAncestorsAtPosition } from "./analysis/ast-helpers.js";
 import { classifyZone, type Zone } from "./analysis/cursor-symbol.js";
@@ -90,13 +90,13 @@ export function handleResolve(item: CompletionItem): CompletionItem {
   if (data?.type === "function" && data.name) {
     const entry = FUNCTION_CATALOG[data.name.toUpperCase()];
     if (entry) {
-      item.detail = entry.description;
+      item.detail = cleanDocText(entry.description);
       item.documentation = formatFunctionDoc(entry);
     }
   } else if (data?.type === "proc" && data.name) {
     const entry = PROC_CATALOG[data.name.toUpperCase()];
     if (entry) {
-      item.detail = entry.description;
+      item.detail = cleanDocText(entry.description);
     }
   } else if (data?.type === "macro_function" && data.name) {
     const catalogData = loadCatalogData();
@@ -104,8 +104,10 @@ export function handleResolve(item: CompletionItem): CompletionItem {
     const pub = catalogData.pubsdataFunctions.get(key) ?? catalogData.pubsdataFunctions.get(`%${key}`);
     const help = catalogData.macroFunctions.get(key) ?? catalogData.macroFunctions.get(`%${key}`);
     if (pub?.description || help) {
-      item.detail = pub?.description ?? help;
-      item.documentation = pub?.syntax?.help ?? help;
+      item.detail = cleanDocText(pub?.description ?? help ?? "");
+      item.documentation = pub?.syntax?.help
+        ? cleanSyntaxHelp(pub.syntax.help)
+        : cleanDocText(help ?? "");
     }
   } else if (data?.type === "statement" && data.name) {
     const catalogData = loadCatalogData();
@@ -116,17 +118,19 @@ export function handleResolve(item: CompletionItem): CompletionItem {
       catalogData.globalStatements.get(key) ??
       catalogData.macroStatements.get(key);
     if (pubStmt?.description || flat) {
-      item.detail = pubStmt?.description ?? flat;
-      item.documentation = pubStmt?.help ?? flat;
+      item.detail = cleanDocText(pubStmt?.description ?? flat ?? "");
+      item.documentation = pubStmt?.help
+        ? cleanSyntaxHelp(pubStmt.help)
+        : cleanDocText(flat ?? "");
     }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
     if (PROC_CATALOG[upper]) {
-      item.detail = PROC_CATALOG[upper].description;
+      item.detail = cleanDocText(PROC_CATALOG[upper].description);
       item.data = { type: "proc", name: upper };
     } else if (FUNCTION_CATALOG[upper]) {
       const entry = FUNCTION_CATALOG[upper];
-      item.detail = entry.description;
+      item.detail = cleanDocText(entry.description);
       item.documentation = formatFunctionDoc(entry);
       item.data = { type: "function", name: upper };
     }
@@ -351,7 +355,7 @@ function appendZoneStatements(items: CompletionItem[], zone: Zone, procName?: st
             addItem({
               label: stmt.name,
               kind: CompletionItemKind.Keyword,
-              detail: stmt.description,
+              detail: stmt.description ? cleanDocText(stmt.description) : undefined,
               data: { type: "statement", name: stmt.name },
             });
           }
@@ -361,7 +365,7 @@ function appendZoneStatements(items: CompletionItem[], zone: Zone, procName?: st
                 addItem({
                   label: arg.name,
                   kind: CompletionItemKind.Property,
-                  detail: arg.description,
+                  detail: arg.description ? cleanDocText(arg.description) : undefined,
                   data: { type: "option", name: arg.name },
                 });
               }

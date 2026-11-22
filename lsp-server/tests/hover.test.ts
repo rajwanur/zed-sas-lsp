@@ -418,4 +418,51 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       }
     });
   });
+
+  describe("Documentation sanitization & layout", () => {
+    it("decodes HTML entities and strips italic *...* markers in function and statement syntax", () => {
+      const fnCode = [
+        "data a;",
+        "  y = yrdif(s, e, 'ACT/ACT');",
+        "  c = compress(x, ' ', 'k');",
+        "  n = intck('day', s, e);",
+        "  m = allcomb(5, 2, of x1-x5);",
+        "run;",
+      ].join("\n");
+
+      for (const [lineIdx, fnName] of [
+        [1, "yrdif"],
+        [2, "compress"],
+        [3, "intck"],
+        [4, "allcomb"],
+      ] as const) {
+        const col = fnCode.split("\n")[lineIdx].indexOf(fnName) + 1;
+        const res = hover(fnCode, lineIdx, col);
+        expect(res).not.toBeNull();
+        const md = (res!.contents as { value: string }).value;
+        expect(md).not.toMatch(/&(?:lt|gt|amp|quot|apos);/i);
+        expect(md).not.toMatch(/<\/?(?:i|b|sub|sup)\s*>|<br\s*\/?>/i);
+        expect(md).toContain("- `");
+        expect(md).not.toContain("| Name |");
+      }
+
+      const yrdifMd = (hover(fnCode, 1, fnCode.split("\n")[1].indexOf("yrdif") + 1)!.contents as { value: string }).value;
+      expect(yrdifMd).toContain("YRDIF (start-date, end-date, <basis>)");
+
+      const allcombMd = (hover(fnCode, 4, fnCode.split("\n")[4].indexOf("allcomb") + 1)!.contents as { value: string }).value;
+      expect(allcombMd).toContain("ALLCOMB (count, k, variable-1, …, variable-n)");
+
+      const lenStmtHover = hover("data a;\n  length c $10;\nrun;\n", 1, 2);
+      expect(lenStmtHover).not.toBeNull();
+      const lenMd = (lenStmtHover!.contents as { value: string }).value;
+      expect(lenMd).not.toMatch(/&(?:lt|gt|amp|quot|apos);/i);
+      expect(lenMd).toContain("LENGTH  variable-specification(s)<DEFAULT=n>;");
+
+      const titleStmtHover = hover("title 'Summary';\n", 0, 1);
+      expect(titleStmtHover).not.toBeNull();
+      const titleMd = (titleStmtHover!.contents as { value: string }).value;
+      expect(titleMd).not.toMatch(/&(?:lt|gt|amp|quot|apos);/i);
+      expect(titleMd).toContain("TITLE <1-10><ods-format-options><text-options><'text-string'>;");
+    });
+  });
 });
