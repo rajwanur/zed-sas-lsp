@@ -44,50 +44,88 @@ const EXTENSION_ID: &str = "zed-sas";
 const SERVER_PATH: &str = "node_modules/sas-lsp-server/dist/server.js";
 // Where the tarball is expected to live in the repo, relative to the repo root.
 const TARBALL_REL: &str = "lsp-server/sas-lsp-server-0.1.0.tgz";
+const STAMP_PATH: &str = "node_modules/.sas-lsp-stamp";
+// Bump whenever the bundled LSP server or grammar WASM changes so Zed
+// reinstalls the refreshed local tarball instead of reusing stale node_modules/.
+const BUILD_STAMP: &str = "0.1.0-2026.11.22-v2";
 
-/// Look up a key in an EnvVars (which is a Vec<(String, String)>, not a map).
+/// Look up a key in an EnvVars (which is a Vec<(String, String)>, not a map),
+/// preferring an exact match and falling back to ASCII case-insensitive match.
 fn env_get<'a>(env: &'a EnvVars, key: &str) -> Option<&'a str> {
     env.iter()
         .find_map(|(k, v)| if k == key { Some(v.as_str()) } else { None })
+        .or_else(|| {
+            env.iter().find_map(|(k, v)| {
+                if k.eq_ignore_ascii_case(key) {
+                    Some(v.as_str())
+                } else {
+                    None
+                }
+            })
+        })
 }
 
 /// Standard Zed per-user extension roots, derived from a REAL environment
-/// (the Worktree's shell_env, not the sandboxed std::env). Zed places dev /
-/// installed extensions under `<root>/installed/<id>` (a symlink to the repo
-/// for a dev extension; an extracted tarball for a published one).
+/// (the Worktree's shell_env, not the sandboxed std::env) and scoped to the
+/// host OS. Zed places dev / installed extensions under `<root>/installed/<id>`
+/// (a symlink to the repo for a dev extension; an extracted tarball for a
+/// published one).
 fn zed_extension_roots(shell_env: &EnvVars) -> Vec<PathBuf> {
     let mut roots = Vec::new();
-    let mut push = |p: PathBuf| roots.push(p);
+    let (os, _arch) = zed::current_platform();
 
-    // Windows: %LOCALAPPDATA%\Zed\extensions and the roaming AppData variant.
-    if let Some(local) = env_get(shell_env, "LOCALAPPDATA") {
-        push(PathBuf::from(local).join("Zed").join("extensions"));
+    match os {
+        zed::Os::Windows => {
+            if let Some(local) = env_get(shell_env, "LOCALAPPDATA").filter(|v| !v.is_empty()) {
+                roots.push(PathBuf::from(local).join("Zed").join("extensions"));
+            }
+            if let Some(profile) = env_get(shell_env, "USERPROFILE").filter(|v| !v.is_empty()) {
+                roots.push(
+                    PathBuf::from(profile)
+                        .join("AppData")
+                        .join("Local")
+                        .join("Zed")
+                        .join("extensions"),
+                );
+            }
+        }
+        zed::Os::Mac => {
+            if let Some(home) = env_get(shell_env, "HOME").filter(|v| !v.is_empty()) {
+                roots.push(
+                    PathBuf::from(home)
+                        .join("Library")
+                        .join("Application Support")
+                        .join("Zed")
+                        .join("extensions"),
+                );
+            }
+        }
+        zed::Os::Linux => {
+            if let Some(xdg_data) = env_get(shell_env, "XDG_DATA_HOME").filter(|v| !v.is_empty()) {
+                roots.push(PathBuf::from(xdg_data).join("zed").join("extensions"));
+            } else if let Some(home) = env_get(shell_env, "HOME").filter(|v| !v.is_empty()) {
+                roots.push(
+                    PathBuf::from(home)
+                        .join(".local")
+                        .join("share")
+                        .join("zed")
+                        .join("extensions"),
+                );
+            }
+
+            if let Some(xdg_cfg) = env_get(shell_env, "XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
+                roots.push(PathBuf::from(xdg_cfg).join("zed").join("extensions"));
+            } else if let Some(home) = env_get(shell_env, "HOME").filter(|v| !v.is_empty()) {
+                roots.push(
+                    PathBuf::from(home)
+                        .join(".config")
+                        .join("zed")
+                        .join("extensions"),
+                );
+            }
+        }
     }
-    if let Some(profile) = env_get(shell_env, "USERPROFILE") {
-        push(
-            PathBuf::from(profile)
-                .join("AppData")
-                .join("Local")
-                .join("Zed")
-                .join("extensions"),
-        );
-    }
-    // macOS: ~/Library/Application Support/Zed/extensions
-    // Linux: $XDG_CONFIG_HOME/zed/extensions or ~/.config/zed/extensions
-    if let Some(home) = env_get(shell_env, "HOME") {
-        let h = PathBuf::from(home);
-        push(
-            h.join("Library")
-                .join("Application Support")
-                .join("Zed")
-                .join("extensions"),
-        );
-        let xdg = env_get(shell_env, "XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| h.join(".config"));
-        push(xdg.join("zed").join("extensions"));
-        push(xdg.join("Zed").join("extensions"));
-    }
+
     roots
 }
 
@@ -132,12 +170,21 @@ impl SasExtension {
             return Ok(());
         }
 
-        // node_modules/sas-lsp-server/dist/server.js already present? Then an
-        // earlier install (this session or a prior one) left it in place.
-        if std::fs::metadata(SERVER_PATH).is_ok_and(|s| s.is_file()) {
+        // Skip reinstall only when both the server bundle and matching build
+        // stamp are present inside the work dir's durable node_modules/.
+        let server_present = std::fs::metadata(SERVER_PATH).is_ok_and(|s| s.is_file());
+        let stamp_matches = std::fs::read_to_string(STAMP_PATH)
+            .ok()
+            .is_some_and(|s| s.trim() == BUILD_STAMP);
+        if server_present && stamp_matches {
             self.installed_server = true;
             return Ok(());
         }
+
+        // Clear any prior extracted package and lockfile so npm cleanly unpacks
+        // the refreshed local tarball for the same package version.
+        let _ = std::fs::remove_dir_all("node_modules/sas-lsp-server");
+        let _ = std::fs::remove_file("package-lock.json");
 
         // Locate the local tarball in the repo via the Worktree's real shell env.
         // NOTE: we cannot stat the tarball from inside the WASI sandbox (it's
@@ -169,7 +216,7 @@ impl SasExtension {
                 return Err(format!(
                     "npm_install_package failed for install spec ({install_spec}): \
                      {err}. Verify the tarball exists at {tarball_path} \
-                     (cd lsp-server && npm run build && npm pack). The install \
+                     (cd lsp-server && bun run build && npm pack). The install \
                      uses npm's native file:-tarball syntax, so the concatenated \
                      spec must be valid for `npm install <spec>`. If file:-URL \
                      tarball installs are still rejected by the Zed extension \
@@ -188,6 +235,7 @@ impl SasExtension {
                  node_modules. The tarball may have an unexpected layout."
             ));
         }
+        let _ = std::fs::write(STAMP_PATH, BUILD_STAMP);
         self.installed_server = true;
         Ok(())
     }
