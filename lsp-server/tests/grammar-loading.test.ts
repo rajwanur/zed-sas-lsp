@@ -24,7 +24,7 @@ describe("Grammar loading", () => {
   });
 
   it("detects ERROR nodes in invalid SAS", () => {
-    const tree = parser.parse("data a\nrun;");
+    const tree = parser.parse("data a\n  x = 1;\nrun;\n");
     expect(tree).not.toBeNull();
     expect(tree!.rootNode.hasError).toBe(true);
     let foundError = false;
@@ -40,8 +40,8 @@ describe("Grammar loading", () => {
   });
 
   it("detects MISSING nodes for incomplete constructs", () => {
-    // "proc ;" produces a MISSING identifier node inside proc_name
-    const tree = parser.parse("proc ;\nrun;\n");
+    // Unmatched parenthesis produces a MISSING ")" node
+    const tree = parser.parse("data a;\n  x = (1 + 2;\nrun;\n");
     expect(tree).not.toBeNull();
     let foundMissing = false;
     function walk(node: any): void {
