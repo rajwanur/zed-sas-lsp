@@ -35,6 +35,50 @@ export function utf16ColToUtf8(lineText: string, utf16Col: number): number {
 }
 
 /**
+ * Convert a UTF-8 byte offset within a line (sent by a client that negotiated
+ * `utf-8` position encoding, such as Zed) to a UTF-16 code-unit column for
+ * querying `web-tree-sitter` positions.
+ */
+export function utf8ColToUtf16(lineText: string, utf8Col: number): number {
+  if (utf8Col <= 0) return 0;
+  let bytes = 0;
+  let i = 0;
+  while (i < lineText.length && bytes < utf8Col) {
+    const cp = lineText.codePointAt(i)!;
+    const charBytes = cp <= 0x7f ? 1 : cp <= 0x7ff ? 2 : cp <= 0xffff ? 3 : 4;
+    const charUnits = cp > 0xffff ? 2 : 1;
+    if (bytes + charBytes > utf8Col) break;
+    bytes += charBytes;
+    i += charUnits;
+  }
+  return i;
+}
+
+/**
+ * Convert an incoming LSP Position to a `web-tree-sitter` `{ row, column }`
+ * point (UTF-16 code units). Converts from UTF-8 bytes when the negotiated
+ * encoding is `utf-8`.
+ */
+export function lspPosToTsPoint(
+  position: LspPosition,
+  sourceText?: string,
+): { row: number; column: number } {
+  if (negotiatedEncoding === "utf-8" && sourceText !== undefined) {
+    const lineText = sourceText.split(/\r?\n/)[position.line];
+    if (lineText !== undefined) {
+      return {
+        row: position.line,
+        column: utf8ColToUtf16(lineText, position.character),
+      };
+    }
+  }
+  return {
+    row: position.line,
+    column: position.character,
+  };
+}
+
+/**
  * Convert a tree-sitter SyntaxNode to an LSP Range.
  * `web-tree-sitter` natively reports columns in UTF-16 code units; when the
  * client negotiated `utf-8` and `sourceText` is supplied, columns are converted

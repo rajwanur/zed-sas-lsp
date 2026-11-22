@@ -114,8 +114,9 @@ export function findReferencedVars(bodyNodes: SyntaxNode[]): Set<string> {
 
 /**
  * Find the deepest node at a given position (row, column).
- * Walks down the tree, descending into the child that contains the position,
- * until reaching a leaf node.
+ * Walks down the tree using half-open `[start, end)` containment first so
+ * punctuation tokens never shadow the first character of the following token,
+ * falling back to exclusive-end boundary matching only for word-like tokens.
  */
 export function findNodeAtPosition(rootNode: SyntaxNode, row: number, column: number): SyntaxNode | null {
   let node: SyntaxNode | null = rootNode;
@@ -130,7 +131,9 @@ export function findNodeAtPosition(rootNode: SyntaxNode, row: number, column: nu
     if (row === startRow && column < startCol) return null;
     if (row === endRow && column > endCol) return null;
 
-    let foundChild = false;
+    let nextChild: SyntaxNode | null = null;
+
+    // Pass 1: strict half-open [start, end) match.
     for (const child of node.children) {
       const childStartRow = child.startPosition.row;
       const childStartCol = child.startPosition.column;
@@ -139,14 +142,31 @@ export function findNodeAtPosition(rootNode: SyntaxNode, row: number, column: nu
 
       if (row < childStartRow || row > childEndRow) continue;
       if (row === childStartRow && column < childStartCol) continue;
-      if (row === childEndRow && column > childEndCol) continue;
+      if (row === childEndRow && column >= childEndCol) continue;
 
-      node = child;
-      foundChild = true;
+      nextChild = child;
       break;
     }
 
-    if (!foundChild) return node;
+    // Pass 2: trailing-edge fallback only when no half-open child matched and
+    // the child contains word/macro characters (never bare punctuation like `(` or `,`).
+    if (!nextChild) {
+      for (const child of node.children) {
+        const childStartRow = child.startPosition.row;
+        const childStartCol = child.startPosition.column;
+        const childEndRow = child.endPosition.row;
+        const childEndCol = child.endPosition.column;
+
+        if (childStartRow === childEndRow && childStartCol === childEndCol) continue;
+        if (row === childEndRow && column === childEndCol && /[a-zA-Z0-9_%&]/.test(child.text)) {
+          nextChild = child;
+          break;
+        }
+      }
+    }
+
+    if (!nextChild) return node;
+    node = nextChild;
   }
 
   return null;

@@ -63,7 +63,7 @@ export function setupDocuments(
 
       // Per D-06: Update symbol index on document change
       if (symbolIndex) {
-        symbolIndex.updateFile(uri, tree!.rootNode);
+        symbolIndex.updateFile(uri, tree!.rootNode, sourceText);
       }
     }, 500);
 
@@ -74,9 +74,10 @@ export function setupDocuments(
   // Per D-06: Index symbols when document opens
   documents.onDidOpen((event) => {
     if (!parser) return;
-    const tree = parser.parse(event.document.getText());
+    const text = event.document.getText();
+    const tree = parser.parse(text);
     if (tree && symbolIndex) {
-      symbolIndex.updateFile(event.document.uri, tree.rootNode);
+      symbolIndex.updateFile(event.document.uri, tree.rootNode, text);
     }
   });
 
