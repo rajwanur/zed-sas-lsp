@@ -408,6 +408,36 @@ function extractSymbols(rootNode: SyntaxNode, uri: string, sourceText?: string):
     }
   }
 
+  // 5. PROC FCMP user functions and subroutines (FCMP_FUNCTION kind)
+  for (const blockType of [NODE_TYPES.fcmp_function_block, NODE_TYPES.fcmp_subroutine_block]) {
+    const blocks = findNodesByType(rootNode, blockType);
+    const kindLabel = blockType === NODE_TYPES.fcmp_subroutine_block ? "subroutine" : "function";
+    for (const block of blocks) {
+      const nameNode = block.childForFieldName("name");
+      if (!nameNode) continue;
+      const params: MacroParamSignature[] = [];
+      let inParens = false;
+      for (const child of block.children) {
+        if (child.type === "(") {
+          inParens = true;
+          continue;
+        }
+        if (child.type === ")") break;
+        if (inParens && child.type === NODE_TYPES.identifier) {
+          params.push({ name: child.text });
+        }
+      }
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.FCMP_FUNCTION,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: kindLabel,
+        ...(params.length > 0 ? { params } : {}),
+      });
+    }
+  }
+
   return entries;
 }
 

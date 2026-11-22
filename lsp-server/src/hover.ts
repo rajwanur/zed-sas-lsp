@@ -9,7 +9,9 @@ import path from "node:path";
 import { SymbolIndex } from "./symbol-index.js";
 import { SYMBOL_KINDS } from "./analysis/node-types.js";
 import { identifyCursorSymbol } from "./analysis/cursor-symbol.js";
-import { nodeToRange } from "./utils/position.js";
+import { findNodeAtPosition } from "./analysis/ast-helpers.js";
+import { resolveMacroVarInScope, resolveDataStepVariable } from "./analysis/local-symbols.js";
+import { nodeToRange, lspPosToTsPoint } from "./utils/position.js";
 import {
   PROC_CATALOG,
   FUNCTION_CATALOG,
@@ -127,8 +129,12 @@ export function handleHover(
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
-  const tree = parser.parse(doc.getText());
+  const docText = doc.getText();
+  const tree = parser.parse(docText);
   if (!tree) return null;
+
+  const tsPos = lspPosToTsPoint(params.position, docText);
+  const cursorNode = findNodeAtPosition(tree.rootNode, tsPos.row, tsPos.column);
 
   const cursor = identifyCursorSymbol(
     params.position,
@@ -147,6 +153,14 @@ export function handleHover(
       const pub = data.pubsdataProcedures.get(upper);
       if (!entry && !pub) return null;
       return buildHover(cursor.range, renderProcHover(entry ?? synthProc(cursor.name), pub));
+    }
+
+    case SYMBOL_KINDS.FCMP_FUNCTION: {
+      const fcmpEntry = symbolIndex
+        .lookup(cursor.name)
+        .find(e => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
+      if (!fcmpEntry) return null;
+      return renderFcmpEntryHover(fcmpEntry, cursor.range);
     }
 
     case SYMBOL_KINDS.FUNCTION: {
@@ -169,6 +183,12 @@ export function handleHover(
             "CALL routine",
           ),
         );
+      }
+      const fcmpEntry = symbolIndex
+        .lookup(cursor.name)
+        .find(e => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
+      if (fcmpEntry) {
+        return renderFcmpEntryHover(fcmpEntry, cursor.range);
       }
       return null;
     }
@@ -290,6 +310,28 @@ export function handleHover(
 
     case SYMBOL_KINDS.VARIABLE:
     case SYMBOL_KINDS.PARAMETER: {
+      const resolved = resolveMacroVarInScope(tree.rootNode, cursorNode, cursor.name);
+      if (resolved) {
+        const fileName = path.basename(params.textDocument.uri) || params.textDocument.uri;
+        const subtitle =
+          resolved.kind === "parameter"
+            ? `macro parameter (${resolved.scopeLabel})`
+            : `macro variable (${resolved.scopeLabel})`;
+        const details = [
+          `Declared via \`${resolved.declaredVia}\` in \`${fileName}\` at line ${resolved.line + 1}`,
+        ];
+        if (resolved.defaultValue !== undefined) {
+          details.push(`Default: \`${resolved.defaultValue}\``);
+        }
+        if (resolved.value !== undefined) {
+          details.push(`Value: \`${resolved.value}\``);
+        }
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`&${resolved.name}`, subtitle, details),
+        );
+      }
+
       const upper = cursor.name.toUpperCase();
       const autoEntry = AUTO_MACRO_VARS.find(v => v.name.toUpperCase() === upper);
       const autoDesc = autoEntry?.description || data.autoVariables.get(upper);
@@ -301,6 +343,7 @@ export function handleHover(
           ]),
         );
       }
+
       const symEntry = symbolIndex
         .lookup(cursor.name)
         .find(e => e.kind === SYMBOL_KINDS.VARIABLE || e.kind === SYMBOL_KINDS.PARAMETER);
@@ -317,12 +360,81 @@ export function handleHover(
           ]),
         );
       }
+
+      if (cursor.isExplicitMacroRef) {
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`&${cursor.name}`, "macro variable", [
+            "No static declaration found in current file or workspace.",
+          ]),
+        );
+      }
       return null;
+    }
+
+    case SYMBOL_KINDS.DATA_VARIABLE: {
+      const info = resolveDataStepVariable(cursorNode, cursor.name);
+      if (!info) return null;
+      const details: string[] = [];
+      if (info.isFcmpParam) {
+        details.push(`Parameter of \`${info.stepLabel}\``);
+      }
+      if (info.isArray && info.arrayDecl) {
+        details.push(`Array: \`${info.arrayDecl}\``);
+      }
+      if (info.varType || info.length) {
+        const typeStr = info.varType ?? "";
+        const lenStr = info.length ? ` (\`${info.length}\`)` : "";
+        details.push(`Type: ${typeStr}${lenStr}`.trim());
+      }
+      if (info.format) {
+        details.push(`Format: \`${info.format}\``);
+      }
+      if (info.informat) {
+        details.push(`Informat: \`${info.informat}\``);
+      }
+      if (info.label) {
+        details.push(`Label: ${info.label}`);
+      }
+      if (info.retained) {
+        details.push(
+          `Retained${info.retainInitial ? ` (initial: \`${info.retainInitial}\`)` : ""}`,
+        );
+      }
+      if (info.assignedLine !== undefined) {
+        const exprPart = info.assignedExpr ? `: \`${info.assignedExpr}\`` : "";
+        details.push(`Assigned at line ${info.assignedLine + 1} in \`${info.stepLabel}\`${exprPart}`);
+      } else if (info.declaredLine !== undefined) {
+        details.push(`Declared at line ${info.declaredLine + 1} in \`${info.stepLabel}\``);
+      }
+      const subtitle = info.isArray
+        ? "DATA step array"
+        : info.isFcmpParam
+          ? "FCMP parameter"
+          : "DATA step variable";
+      return buildHover(
+        cursor.range,
+        renderUserSymbolHover(info.name, subtitle, details),
+      );
     }
 
     default:
       return null;
   }
+}
+
+function renderFcmpEntryHover(
+  entry: { name: string; scope: string; uri: string; range: { start: { line: number } }; params?: Array<{ name: string }> },
+  range: ReturnType<typeof nodeToRange>,
+): Hover {
+  const paramsStr = (entry.params ?? []).map(p => p.name).join(", ");
+  const fileName = path.basename(entry.uri) || entry.uri;
+  return buildHover(
+    range,
+    renderUserSymbolHover(`${entry.name}(${paramsStr})`, `PROC FCMP ${entry.scope}`, [
+      `Defined in \`${fileName}\` at line ${entry.range.start.line + 1}`,
+    ]),
+  );
 }
 
 function buildHover(range: ReturnType<typeof nodeToRange>, markdown: string): Hover {

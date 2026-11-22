@@ -53,6 +53,16 @@ export const NODE_TYPES = {
   if_statement: "if_statement",
   set_statement: "set_statement",
   merge_statement: "merge_statement",
+  length_statement: "length_statement",
+  format_statement: "format_statement",
+  informat_statement: "informat_statement",
+  label_statement: "label_statement",
+  attrib_statement: "attrib_statement",
+  retain_statement: "retain_statement",
+  array_statement: "array_statement",
+  keep_statement: "keep_statement",
+  drop_statement: "drop_statement",
+  var_range: "var_range",
   bare_statement: "bare_statement",
   identifier: "identifier",
   expression: "expression",
@@ -164,6 +174,8 @@ export const SYMBOL_KINDS = {
   // data_set_option) rather than its text. Distinct from KEYWORD/STATEMENT so
   // the hover renderer can look up option-specific documentation.
   OPTION: "option",
+  DATA_VARIABLE: "data-variable",
+  FCMP_FUNCTION: "fcmp-function",
 } as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[keyof typeof SYMBOL_KINDS];

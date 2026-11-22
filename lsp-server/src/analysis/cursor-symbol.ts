@@ -4,8 +4,7 @@
  */
 
 import type { Node as SyntaxNode } from "web-tree-sitter";
-import type { TextDocument } from "vscode-languageserver/node.js";
-import type { Range } from "vscode-languageserver/node.js";
+import type { TextDocument, Range } from "vscode-languageserver/node.js";
 import type { SymbolIndex } from "../symbol-index.js";
 import {
   NODE_TYPES,
@@ -13,7 +12,7 @@ import {
   type SymbolKind,
 } from "./node-types.js";
 import { findNodeAtPosition } from "./ast-helpers.js";
-import { nodeToRange } from "../utils/position.js";
+import { nodeToRange, lspPosToTsPoint, tsPointToLsp } from "../utils/position.js";
 import {
   SAS_KEYWORDS,
   PROC_CATALOG,
@@ -21,27 +20,92 @@ import {
 } from "../catalogs.js";
 import { loadCatalogData, type PubsdataStatement } from "../catalog-provider.js";
 
-const OPTION_CONTEXT_TYPES = new Set<string>([
-  NODE_TYPES.proc_options,
-  NODE_TYPES.proc_option,
-  NODE_TYPES.proc_option_key,
-  NODE_TYPES.proc_option_flag,
-  NODE_TYPES.data_set_option,
-  NODE_TYPES.data_set_option_key,
-]);
-
-function ancestorTypes(node: SyntaxNode | null): string[] {
-  const types: string[] = [];
+/**
+ * True only when `node` sits inside a PROC or dataset option KEY (`proc_option_key`,
+ * `data_set_option_key`, or `proc_option_flag` key), never when it is the option
+ * value on the RHS of `=`.
+ */
+function isOptionKeyContext(node: SyntaxNode | null): boolean {
   let cur: SyntaxNode | null = node;
   while (cur) {
-    types.push(cur.type);
+    if (
+      cur.type === NODE_TYPES.proc_option_key ||
+      cur.type === NODE_TYPES.data_set_option_key
+    ) {
+      return true;
+    }
+    if (
+      cur.type === NODE_TYPES.proc_option ||
+      cur.type === NODE_TYPES.data_set_option ||
+      cur.type === NODE_TYPES.proc_options ||
+      cur.type === NODE_TYPES.statement
+    ) {
+      break;
+    }
     cur = cur.parent;
   }
-  return types;
+  return false;
 }
 
-function isInOptionContext(node: SyntaxNode | null): boolean {
-  return ancestorTypes(node).some(t => OPTION_CONTEXT_TYPES.has(t));
+function isInDataSetRef(node: SyntaxNode | null): boolean {
+  let cur: SyntaxNode | null = node;
+  while (cur) {
+    if (
+      cur.type === NODE_TYPES.data_name ||
+      cur.type === NODE_TYPES.data_reference
+    ) {
+      return true;
+    }
+    if (
+      cur.type === NODE_TYPES.data_step ||
+      cur.type === NODE_TYPES.proc_step ||
+      cur.type === NODE_TYPES.macro_definition
+    ) {
+      break;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function isInsideDataOrFcmpStep(node: SyntaxNode | null): boolean {
+  let cur: SyntaxNode | null = node;
+  while (cur) {
+    if (
+      cur.type === NODE_TYPES.data_step ||
+      cur.type === NODE_TYPES.fcmp_function_block ||
+      cur.type === NODE_TYPES.fcmp_subroutine_block
+    ) {
+      return true;
+    }
+    if (
+      cur.type === NODE_TYPES.proc_step ||
+      cur.type === NODE_TYPES.macro_definition
+    ) {
+      return false;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
+
+function isMacroDoLoopVar(node: SyntaxNode): boolean {
+  const parent = node.parent;
+  if (!parent || parent.type !== NODE_TYPES.macro_do_block) return false;
+  const children = parent.children;
+  return (
+    children.length >= 3 &&
+    children[0].text.toLowerCase() === "%do" &&
+    children[1].startIndex === node.startIndex &&
+    children[2].type === "="
+  );
+}
+
+function isSqlIntoVar(node: SyntaxNode): boolean {
+  const parent = node.parent;
+  if (!parent || parent.type !== NODE_TYPES.sql_into_clause) return false;
+  const prev = node.previousSibling;
+  return prev !== null && prev.type === ":";
 }
 
 function nearestStatementAncestor(node: SyntaxNode | null): SyntaxNode | null {
@@ -75,6 +139,8 @@ export interface CursorSymbol {
   range: Range;
   /** Enclosing PROC name when inside a `proc_generic_step` (for per-PROC docs). */
   contextProc?: string;
+  /** True when the cursor is on an explicit `&var` macro variable reference. */
+  isExplicitMacroRef?: boolean;
 }
 
 function cleanNodeRange(node: SyntaxNode, docText?: string): Range {
@@ -86,15 +152,56 @@ function cleanNodeRange(node: SyntaxNode, docText?: string): Range {
   return range;
 }
 
+function detectMacroRefInToken(
+  tokenNode: SyntaxNode,
+  tsRow: number,
+  tsCol: number,
+  docText: string,
+  symbolIndex: SymbolIndex,
+): CursorSymbol | null {
+  const startRow = tokenNode.startPosition.row;
+  const startCol = tokenNode.startPosition.column;
+  const rawLines = tokenNode.text.split("\n");
+  const lineOffset = tsRow - startRow;
+  if (lineOffset < 0 || lineOffset >= rawLines.length) return null;
+
+  const lineSlice = rawLines[lineOffset];
+  const lineStartCol = lineOffset === 0 ? startCol : 0;
+  const colInSlice = tsCol - lineStartCol;
+  if (colInSlice < 0 || colInSlice > lineSlice.length) return null;
+
+  const re = /&+([a-zA-Z_][a-zA-Z0-9_]*)\.?/g;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(lineSlice)) !== null) {
+    const mStart = match.index;
+    const mEnd = match.index + match[0].length;
+    if (colInSlice >= mStart && colInSlice < mEnd) {
+      const name = match[1];
+      const varEntry = symbolIndex
+        .lookup(name)
+        .find(e => e.kind === SYMBOL_KINDS.VARIABLE || e.kind === SYMBOL_KINDS.PARAMETER);
+      return {
+        name,
+        kind: varEntry?.kind ?? SYMBOL_KINDS.VARIABLE,
+        range: {
+          start: tsPointToLsp({ row: tsRow, column: lineStartCol + mStart }, docText),
+          end: tsPointToLsp({ row: tsRow, column: lineStartCol + mEnd }, docText),
+        },
+        isExplicitMacroRef: true,
+      };
+    }
+  }
+  return null;
+}
+
 export function identifyCursorSymbol(
   position: { line: number; character: number },
   document: TextDocument,
   rootNode: SyntaxNode,
   symbolIndex: SymbolIndex,
 ): CursorSymbol | null {
-  const row = position.line;
-  const col = position.character;
   const docText = document.getText();
+  const { row, column: col } = lspPosToTsPoint(position, docText);
 
   const rawNode = findNodeAtPosition(rootNode, row, col);
   if (rawNode) {
@@ -105,6 +212,15 @@ export function identifyCursorSymbol(
         kind: SYMBOL_KINDS.FORMAT,
         range: cleanNodeRange(rawNode, docText),
       };
+    }
+
+    if (
+      rawNode.type === NODE_TYPES.double_quoted_string ||
+      rawNode.type === NODE_TYPES.macro_text_token ||
+      rawNode.type === NODE_TYPES.macro_quoted_text_token
+    ) {
+      const inlineVar = detectMacroRefInToken(rawNode, row, col, docText, symbolIndex);
+      if (inlineVar) return inlineVar;
     }
 
     if (rawNode.type === NODE_TYPES.macro_call_name) {
@@ -148,7 +264,7 @@ export function identifyCursorSymbol(
         const upper = text.toUpperCase();
         const procCtx = enclosingProcName(rawNode);
 
-        if (isInOptionContext(rawNode)) {
+        if (isOptionKeyContext(rawNode)) {
           return {
             name: text,
             kind: SYMBOL_KINDS.OPTION,
@@ -158,29 +274,25 @@ export function identifyCursorSymbol(
         }
 
         const stmtAncestor = nearestStatementAncestor(rawNode);
-        if (stmtAncestor) {
-          if (procCtx || loadCatalogDataStmt(upper)) {
-            return {
-              name: text,
-              kind: SYMBOL_KINDS.STATEMENT,
-              range: nodeToRange(rawNode, docText),
-              contextProc: procCtx,
-            };
-          }
-        }
-
-        if (PROC_CATALOG[upper]) {
+        const insideFunctionArgs = rawNode.parent?.type === NODE_TYPES.function_call;
+        if (
+          stmtAncestor &&
+          !insideFunctionArgs &&
+          (stmtAncestor.startIndex === rawNode.startIndex || Boolean(procCtx)) &&
+          (procCtx || loadCatalogDataStmt(upper))
+        ) {
           return {
             name: text,
-            kind: SYMBOL_KINDS.PROC,
+            kind: SYMBOL_KINDS.STATEMENT,
             range: nodeToRange(rawNode, docText),
+            contextProc: procCtx,
           };
         }
 
-        if (FUNCTION_CATALOG[upper] && !stmtAncestor) {
+        if (PROC_CATALOG[upper] && rawNode.parent?.type === NODE_TYPES.proc_name) {
           return {
             name: text,
-            kind: SYMBOL_KINDS.FUNCTION,
+            kind: SYMBOL_KINDS.PROC,
             range: nodeToRange(rawNode, docText),
           };
         }
@@ -229,11 +341,12 @@ export function identifyCursorSymbol(
           name,
           kind: varEntry?.kind ?? SYMBOL_KINDS.VARIABLE,
           range: cleanNodeRange(macroVarNode, docText),
+          isExplicitMacroRef: true,
         };
       }
     }
 
-    // Case 2: identifier in macro, call, option, proc, statement, or function contexts
+    // Case 2: identifier ordered from tightest syntactic role to broadest fallback
     if (node.type === NODE_TYPES.identifier) {
       const parent = node.parent;
       const procCtx = enclosingProcName(node);
@@ -244,8 +357,46 @@ export function identifyCursorSymbol(
       if (parent?.type === NODE_TYPES.macro_parameter) {
         return { name: node.text, kind: SYMBOL_KINDS.PARAMETER, range: nodeToRange(node, docText) };
       }
-      if (parent?.type === NODE_TYPES.macro_let_statement) {
-        return { name: node.text, kind: SYMBOL_KINDS.VARIABLE, range: nodeToRange(node, docText) };
+      if (
+        parent?.type === NODE_TYPES.macro_let_statement &&
+        parent.childForFieldName("name")?.startIndex === node.startIndex
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          range: nodeToRange(node, docText),
+          isExplicitMacroRef: true,
+        };
+      }
+      if (
+        parent?.type === NODE_TYPES.macro_local_statement ||
+        parent?.type === NODE_TYPES.macro_global_statement
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          range: nodeToRange(node, docText),
+          isExplicitMacroRef: true,
+        };
+      }
+      if (isMacroDoLoopVar(node) || isSqlIntoVar(node)) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          range: nodeToRange(node, docText),
+          isExplicitMacroRef: true,
+        };
+      }
+      if (
+        (parent?.type === NODE_TYPES.fcmp_function_block ||
+          parent?.type === NODE_TYPES.fcmp_subroutine_block) &&
+        parent.childForFieldName("name")?.startIndex === node.startIndex
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.FCMP_FUNCTION,
+          range: nodeToRange(node, docText),
+        };
       }
       if (
         parent?.type === NODE_TYPES.call_statement &&
@@ -253,14 +404,21 @@ export function identifyCursorSymbol(
       ) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
-
-      const entries = symbolIndex.lookup(node.text);
-      const macroEntry = entries.find(e => e.kind === SYMBOL_KINDS.MACRO);
-      if (macroEntry) {
-        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
+      if (
+        parent?.type === NODE_TYPES.proc_name ||
+        (parent?.type === NODE_TYPES.proc_generic_step &&
+          parent.childForFieldName("name")?.startIndex === node.startIndex)
+      ) {
+        return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node, docText) };
+      }
+      if (
+        parent?.type === NODE_TYPES.function_call &&
+        parent.childForFieldName("name")?.startIndex === node.startIndex
+      ) {
+        return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
 
-      if (isInOptionContext(node)) {
+      if (isOptionKeyContext(node)) {
         return {
           name: node.text,
           kind: SYMBOL_KINDS.OPTION,
@@ -269,25 +427,36 @@ export function identifyCursorSymbol(
         };
       }
 
-      if (ancestorTypes(node).includes(NODE_TYPES.function_call)) {
-        const fnNameNode = parent?.type === NODE_TYPES.function_call ? parent.childForFieldName("name") : null;
-        if (!fnNameNode || fnNameNode.startIndex === node.startIndex) {
-          if (FUNCTION_CATALOG[node.text.toUpperCase()]) {
-            return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
-          }
-        }
+      const stmtAncestor = nearestStatementAncestor(node);
+      if (
+        stmtAncestor &&
+        stmtAncestor.type !== NODE_TYPES.assignment_statement &&
+        stmtAncestor.type !== "sum_statement" &&
+        stmtAncestor.type !== "expression_statement" &&
+        stmtAncestor.startIndex === node.startIndex &&
+        loadCatalogDataStmt(node.text.toUpperCase())
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.STATEMENT,
+          range: nodeToRange(node, docText),
+          contextProc: procCtx,
+        };
       }
 
-      const stmtAncestor = nearestStatementAncestor(node);
-      if (stmtAncestor) {
-        if (loadCatalogDataStmt(node.text.toUpperCase())) {
-          return {
-            name: node.text,
-            kind: SYMBOL_KINDS.STATEMENT,
-            range: nodeToRange(node, docText),
-            contextProc: procCtx,
-          };
-        }
+      if (isInsideDataOrFcmpStep(node) && !isInDataSetRef(node)) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.DATA_VARIABLE,
+          range: nodeToRange(node, docText),
+        };
+      }
+
+      const macroEntry = symbolIndex
+        .lookup(node.text)
+        .find(e => e.kind === SYMBOL_KINDS.MACRO);
+      if (macroEntry) {
+        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
       }
 
       if (PROC_CATALOG[node.text.toUpperCase()]) {
@@ -313,12 +482,12 @@ export function identifyCursorSymbol(
       return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node, docText) };
     }
 
-    // Case 4: function_call node -> FUNCTION
+    // Case 4: function_call node -> FUNCTION (only when cursor is directly on call or its name)
     if (node.type === NODE_TYPES.function_call) {
       const nameNode = node.childForFieldName("name") ?? node.children.find(c => c.isNamed);
       const name = nameNode?.text ?? "";
-      if (name) {
-        return { name, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+      if (name && (rawNode === node || rawNode.startIndex === nameNode?.startIndex)) {
+        return { name, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(nameNode ?? node, docText) };
       }
     }
 
@@ -330,17 +499,15 @@ export function identifyCursorSymbol(
       const nameNode = node.childForFieldName("name") ?? node.children.find(c => c.isNamed);
       const rawName = (nameNode?.text ?? "").trim();
       const name = rawName.startsWith("%") ? rawName.slice(1) : rawName;
-      if (name) {
+      if (name && (rawNode === node || rawNode.startIndex === nameNode?.startIndex)) {
         return { name, kind: SYMBOL_KINDS.MACRO_FUNCTION, range: cleanNodeRange(node, docText) };
       }
     }
   }
 
-  // Case 6: text-based macro call detection inside macro_text/strings
-  const lineText = document.getText({
-    start: { line: row, character: 0 },
-    end: { line: row, character: col + 100 },
-  });
+  // Case 6: text-based macro call detection inside macro_text/strings (using UTF-16 tsCol)
+  const docLines = docText.split(/\r?\n/);
+  const lineText = docLines[row] ?? "";
   const macroPattern = /%([a-zA-Z_][a-zA-Z0-9_]*)/g;
   let match: RegExpExecArray | null;
   while ((match = macroPattern.exec(lineText)) !== null) {
@@ -355,7 +522,10 @@ export function identifyCursorSymbol(
         return {
           name: macroName,
           kind: SYMBOL_KINDS.MACRO,
-          range: { start: { line: row, character: matchStart }, end: { line: row, character: matchEnd } },
+          range: {
+            start: tsPointToLsp({ row, column: matchStart }, docText),
+            end: tsPointToLsp({ row, column: matchEnd }, docText),
+          },
         };
       }
     }
