@@ -4,10 +4,12 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import {
   handleFormat,
+  handleRangeFormat,
   computeIndentEdits,
   computeAlignmentEdits,
   collectVerbatimRanges,
 } from "../src/formatting.js";
+import { utf16ColToUtf8, nodeToRange, setEncoding, getEncoding } from "../src/utils/position.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -272,5 +274,81 @@ describe("Formatting (FMT-01)", () => {
     // Data lines should be protected
     expect(ranges.has(3)).toBe(true); // "1 2"
     expect(ranges.has(4)).toBe(true); // "3 4"
+  });
+
+  // --- Phase 3: select, FCMP, GTL, CRLF, range formatting & UTF-16 ---
+
+  it("indents SELECT/WHEN/END, FCMP functions, and GTL define blocks", () => {
+    const input = [
+      "data a;",
+      "select (x);",
+      "when (1) y = 1;",
+      "otherwise y = 0;",
+      "end;",
+      "run;",
+      "proc fcmp outlib=work.f.p;",
+      "function f(z);",
+      "return (z);",
+      "endsub;",
+      "run;",
+    ].join("\n");
+    const formatted = formatCode(input);
+    const lines = formatted.split("\n");
+    expect(lines[1]).toBe("  select (x);");
+    expect(lines[2]).toBe("    when (1) y = 1;");
+    expect(lines[4]).toBe("  end;");
+    expect(lines[7]).toBe("  function f(z);");
+    expect(lines[8]).toBe("    return (z);");
+    expect(lines[9]).toBe("  endsub;");
+  });
+
+  it("aligns equals signs cleanly on CRLF documents without corrupting line endings", () => {
+    const input = "data a;\r\nx=1;\r\nlongvar=2;\r\nrun;";
+    const tree = parser.parse(input);
+    const indentEdits = computeIndentEdits(tree!.rootNode, input, 2);
+    const allEdits = computeAlignmentEdits(tree!.rootNode, input, indentEdits, 2);
+    const xEdit = allEdits.find(e => e.range.start.line === 1);
+    expect(xEdit?.newText).toBe("  x      =");
+    expect(xEdit?.newText).not.toContain("\r");
+  });
+
+  it("handleRangeFormat scopes formatting edits to the requested line range", () => {
+    const code = "data a;\nx = 1;\nrun;\ndata b;\ny = 2;\nrun;\n";
+    const docs = {
+      get: () => ({ getText: () => code, uri: "file:///r.sas", version: 1 }),
+    } as any;
+    const edits = handleRangeFormat(
+      {
+        textDocument: { uri: "file:///r.sas" },
+        range: { start: { line: 4, character: 0 }, end: { line: 5, character: 4 } },
+        options: { tabSize: 2, insertSpaces: true },
+      },
+      docs,
+      parser
+    );
+    expect(edits).not.toBeNull();
+    expect(edits!.every(e => e.range.start.line >= 4 && e.range.start.line <= 5)).toBe(true);
+    expect(edits!.some(e => e.range.start.line === 4)).toBe(true);
+  });
+
+  it("maps web-tree-sitter UTF-16 columns to UTF-16 and UTF-8 byte columns for non-ASCII lines", () => {
+    const prevEnc = getEncoding();
+    try {
+      const codeAssign = `data a;\n  label = "é 🚀"; z = 1;\nrun;\n`;
+      const assignLine = codeAssign.split("\n")[1];
+      const utf16ColOfZ = assignLine.indexOf("z = 1;");
+      const utf8ByteColOfZ = Buffer.byteLength(assignLine.slice(0, utf16ColOfZ), "utf8");
+      const treeAssign = parser.parse(codeAssign)!;
+      const secondAssign = treeAssign.rootNode.children[0].children.filter(c => c.type === "assignment_statement")[1];
+
+      setEncoding("utf-16");
+      expect(nodeToRange(secondAssign, codeAssign).start.character).toBe(utf16ColOfZ);
+
+      setEncoding("utf-8");
+      expect(utf16ColToUtf8(assignLine, utf16ColOfZ)).toBe(utf8ByteColOfZ);
+      expect(nodeToRange(secondAssign, codeAssign).start.character).toBe(utf8ByteColOfZ);
+    } finally {
+      setEncoding(prevEnc);
+    }
   });
 });

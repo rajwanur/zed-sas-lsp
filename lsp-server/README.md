@@ -1,125 +1,127 @@
 # sas-lsp-server
 
-Language Server Protocol implementation for SAS. Provides diagnostics, navigation, completion, signature help, and formatting for SAS programs.
+Language Server Protocol implementation for SAS. Provides diagnostics, hover documentation, navigation, symbols, zone-aware completion, signature help, code actions, and formatting for SAS programs.
 
-Used by the [zed-sas](https://github.com/rajwanur/zed-sas) Zed extension, but can also run standalone with any LSP-compatible editor.
+Used by the [zed-sas](https://github.com/rajwanur/zed-sas) Zed extension, and can also run standalone with any LSP-compatible editor.
 
 ## Server Capabilities
 
 | Capability | Details |
 |------------|---------|
-| **Diagnostics** | Parse errors from tree-sitter plus 4 semantic rules: undeclared variables, %MEND label mismatches, unused macro parameters, unmatched DO/END blocks |
-| **Code actions** | 7 quick fixes for common syntax errors |
-| **Go to Definition** | Macros, data steps, PROC definitions |
-| **Find References** | All usages of a symbol across the workspace |
-| **Rename** | Rename macros, variables, and dataset references |
-| **Completion** | 116 keywords, 20 PROCs, 98 built-in functions, macro variables (&name), library/dataset names |
-| **Signature help** | Parameter hints for built-in functions and procedures |
-| **Formatting** | Statement alignment and DO/END block indentation |
-| **Document symbols** | Macro definitions, data steps, PROC steps, global statements |
-| **Workspace symbols** | Full-text search across workspace symbol index |
+| **Diagnostics** | Parse errors (`ERROR`/`MISSING` with cascade suppression) plus 9 semantic lint rules: undeclared macro vars (scope-isolated macros, `%GLOBAL`, `SQL INTO :var`, `CALL SYMPUT/SYMPUTX`, `%do` loop vars), `%MEND` labels, unused macro params, unmatched `DO`/`%DO`/`SELECT`/GTL blocks, unbalanced `PROC`/`RUN`/`QUIT`, invalid PROC options, deprecated syntax, naming checks, unreachable statements |
+| **Hover** | Syntactic hover -> Markdown docs for 197 keywords, 423 PROCs, PROC statements/options, 869 built-in/macro functions, SAS formats/informats, automatic macro variables, and workspace `%MACRO`/`%LET` definitions |
+| **Code actions** | 9 quick fixes covering `;`, `END;`, `RUN;`, `QUIT;`, `%END;`/`%MEND;`, `%MEND` label fixes, unbalanced `PROC`/`RUN`, and `%LOCAL`/`%LET` declarations |
+| **Go to Definition** | Cross-file navigation for macros, macro variables, and parameters |
+| **Find References** | Cross-file references (including unopened `.sas` files on disk) for macros, variables, datasets, and libraries |
+| **Rename** | Workspace-wide sigil-preserving rename (`%`, `&`, trailing `.`, `%MEND` labels) with `&SYS*` guard |
+| **Document & Workspace Symbols** | `textDocument/documentSymbol` outline and `workspace/symbol` index search |
+| **Completion** | Zone-aware keyword/PROC/function/statement/option completion plus `&`, `%`, and `.` triggers (`resolveProvider: true`) |
+| **Signature help** | Parameter hints on `(` and `,` for built-in functions, `%macro` functions, and user `%MACRO` definitions |
+| **Formatting** | AST-aware document formatting, range formatting, and on-type formatting (`\n`, `;`) with CRLF-safe `=` alignment and verbatim `CARDS`/`DATALINES` |
+| **Workspace watching** | `workspace/didChangeWatchedFiles` incremental index updates for `.sas` files |
 
 ## Building
 
 ```bash
-npm install
-npm run build
+bun install
+bun run build
 ```
 
-The build uses [esbuild](https://esbuild.github.io/) to bundle TypeScript into a single `dist/server.js`. The `web-tree-sitter` module is excluded from the bundle because it loads a WASM binary at runtime.
+The build uses [esbuild](https://esbuild.github.io/) to bundle TypeScript into `dist/server.js` (ESM with `createRequire` shim). `web-tree-sitter` is kept external because it loads WASM at runtime.
 
-The grammar WASM is expected at `grammars/tree-sitter-sas.wasm` (relative to the server script). This file is included in the repository.
+The grammar WASM is expected at `grammars/tree-sitter-sas.wasm` (relative to the server script).
 
-### Packaging: `dist/server.js` is committed
+### Dev extension: local npm tarball + `BUILD_STAMP`
 
-Unlike most build output, **`dist/server.js` is committed to the repository** and ships with the Zed extension package. There is no install-time build hook in `zed_extension_api 0.7.0`, so the built server must be present in the package. (The sourcemap `dist/server.js.map` stays gitignored — debug-only.)
+Zed runs the Rust extension (`src/lib.rs`) inside a WASI sandbox whose durable storage directory is the per-extension `node_modules/`. The extension resolves the host OS root via `zed::current_platform()` and installs `lsp-server/sas-lsp-server-0.1.0.tgz` via `zed::npm_install_package("sas-lsp-server", "file:<repo>/lsp-server/sas-lsp-server-0.1.0.tgz")`, gated by `BUILD_STAMP` (`node_modules/.sas-lsp-stamp`) so updates to `0.1.0` tarballs reinstall cleanly.
 
-**After editing any TypeScript in `src/`, re-run the build and commit the result:**
+To rebuild and pack the tarball after changing server code or grammar WASM:
 
 ```bash
-npm run build
-git add lsp-server/dist/server.js
-git commit -m "build(lsp): rebuild dist/server.js"
+cd lsp-server
+bun run check
+bunx vitest run
+bun run build          # rebuilds dist/server.js
+npm pack               # produces sas-lsp-server-0.1.0.tgz
 ```
 
-Forgetting this step means the extension runs stale server code. The extension crate (`src/lib.rs`) locates the server via `current_dir().join("lsp-server/dist/server.js")` at runtime, and installs `web-tree-sitter` into the extension's `node_modules` on first start, so no other manual steps are needed on the dev or published side.
+If reinstalling over a prior Zed work dir, bump `BUILD_STAMP` in `src/lib.rs`, rebuild `cargo build --target wasm32-wasip2 --release`, and reinstall the dev extension in Zed.
 
 ## Running Standalone
-
-The server communicates over stdio, which is the standard transport for LSP:
 
 ```bash
 node dist/server.js --stdio
 ```
 
-To integrate with an editor, configure it to launch `node dist/server.js --stdio` as the language server command for `.sas` files.
-
 ## Configuration
 
-The server has no external configuration file. Behavior is determined by client capabilities reported during the LSP initialization handshake.
+Behavior adjusts dynamically to client capabilities (such as `utf-8` vs `utf-16` position encoding negotiation during `initialize`).
 
 ### Workspace scanning
 
-On initialization, the server scans the workspace root for `.sas` files and builds a symbol index. This index powers go-to-definition, find-references, rename, and workspace symbol search. The scan uses case-insensitive matching to handle SAS's case-insensitive identifier rules.
-
-### Grammar loading
-
-The tree-sitter WASM grammar is loaded once during server initialization. If the WASM file is missing or fails to load, the server will start but all tree-sitter-dependent features (diagnostics, navigation, completion, formatting) will be non-functional.
+On `initialized`, the server scans the workspace root for `.sas` files (skipping hidden dirs, `.git`, `node_modules`, `target`, `dist`, `build`, `.ts-cache`, `.venv`, `__pycache__`) and builds the case-insensitive symbol index, kept current via document events and `didChangeWatchedFiles`.
 
 ## Test Suite
 
-Tests use [Vitest](https://vitest.dev/) and cover all major features:
+19 Vitest suites (**365 tests**):
 
 ```bash
-# Run all tests
-npm test
-
-# Watch mode
-npm run test:watch
-
-# Type-check only
-npm run check
+bun run check          # TypeScript check (tsc --noEmit)
+bunx vitest run        # Run all 19 suites (365 tests)
+bun run test:watch     # Watch mode
 ```
 
-| Test file | Tests |
-|-----------|-------|
-| `grammar-loading.test.ts` | WASM initialization, parse tree generation |
-| `diagnostics.test.ts` | Parse error collection, error-to-diagnostic mapping |
-| `linter.test.ts` | Semantic rules: undeclared vars, %MEND labels, unused params, DO/END matching |
-| `code-actions.test.ts` | Quick fix generation for diagnostic codes |
-| `completion.test.ts` | Keyword, PROC, function, macro variable, dataset completion |
-| `signature-help.ts` | Function/procedure parameter hints |
-| `navigation.test.ts` | Go-to-definition, references, rename, prepare-rename |
-| `formatting.test.ts` | Statement alignment, DO/END indentation |
-| `symbol-index.test.ts` | Workspace scanning, symbol lookup, case-insensitive matching |
-| `integration.test.ts` | Full server lifecycle with request/response simulation |
+| Test file | Coverage |
+|-----------|----------|
+| `grammar-loading.test.ts` | WASM init, parse tree generation, error recovery |
+| `stress-conformance.test.ts` | Conformance across `s-test/01`–`13` real/stress programs |
+| `clinical-program.test.ts` | ADaM clinical program (`test3.sas`) parse & semantic audit |
+| `query-files.test.ts` | Real `web-tree-sitter` `new Query(...)` compilation for all 6 `.scm` files |
+| `highlights.test.ts` | Token highlight assertions inside `%MACRO`, PROCs, GTL, FCMP |
+| `diagnostics.test.ts` | Syntax diagnostic mapping and cascade suppression |
+| `linter.test.ts` | Semantic rules: scoping, `%GLOBAL`, `SQL INTO`, `CALL SYMPUT`, blocks, `%MEND` |
+| `proc-options.test.ts` | Per-PROC option validation and dataset option exclusions |
+| `code-actions.test.ts` | Quick-fix code actions |
+| `completion.test.ts` | Zone-aware, `&`, `%`, `.`, and PROC option completion |
+| `cursor-symbol.test.ts` | Syntactic cursor symbol classification |
+| `hover.test.ts` | Markdown hover rendering |
+| `signature-help.test.ts` | Parameter hints for functions, `%macro` functions, and user macros |
+| `navigation.test.ts` | Go-to-definition, cross-file references, rename, document/workspace symbols |
+| `formatting.test.ts` | Indentation, CRLF-safe `=` alignment, range formatting, verbatim `CARDS` |
+| `formatting-ontype.test.ts` | On-type formatting (`\n`, `;`) |
+| `symbol-index.test.ts` | Case-insensitive workspace index updates |
+| `catalog-provider.test.ts` | SAS documentation JSON catalog loading and overlay merge |
+| `integration.test.ts` | Full LSP server pipeline integration |
 
 ## Source Files
 
 | File | Purpose |
 |------|---------|
-| `server.ts` | Main entry point. Initializes the LSP connection, loads the grammar, registers request handlers. |
-| `diagnostics.ts` | Walks the parse tree for ERROR nodes and publishes diagnostics. |
-| `semantic-linter.ts` | Four semantic rules that analyze the AST beyond parse errors. |
-| `code-actions.ts` | Maps diagnostic codes to quick fix code actions. |
-| `navigation.ts` | Go-to-definition, find-references, prepare-rename, and rename handlers. |
-| `completion.ts` | Completion provider with keyword, PROC, function, macro variable, and dataset sources. |
-| `signature-help.ts` | Signature help provider for built-in functions and procedures. |
-| `formatting.ts` | Document formatting provider with statement alignment and block indentation. |
-| `documents.ts` | Document synchronization manager (open, change, close). |
-| `catalogs.ts` | Static catalogs of 116 keywords, 20 PROCs, and 98 built-in functions. |
-| `symbol-index.ts` | Workspace symbol index with case-insensitive Map-based lookup. |
-| `analysis/ast-helpers.ts` | Tree traversal and node query utilities. |
-| `analysis/node-types.ts` | Type definitions for tree-sitter node types. |
-| `analysis/scope-tracker.ts` | Scope management with macro-local scope inheritance. |
-| `utils/position.ts` | LSP position / tree-sitter byte offset conversion. |
-| `utils/debounce.ts` | Debounce utility for diagnostics publishing. |
+| `server.ts` | LSP entry point, capabilities, workspace scan, file watcher, encoding setup |
+| `documents.ts` | Document synchronization and debounced diagnostic/index updates |
+| `diagnostics.ts` | Tree-sitter `ERROR`/`MISSING` diagnostic collection and suppression |
+| `semantic-linter.ts` | 9 semantic lint rules |
+| `code-actions.ts` | Quick-fix action providers |
+| `hover.ts` / `doc-renderer.ts` | Context-aware Markdown hover documentation |
+| `navigation.ts` | Definition, references, rename, `DocumentSymbol`, `WorkspaceSymbol` |
+| `completion.ts` | Zone-aware completion provider and lazy documentation resolve |
+| `signature-help.ts` | Signature and active parameter help |
+| `formatting.ts` / `formatting-ontype.ts` | Document, range, and on-type formatting |
+| `symbol-index.ts` | Case-insensitive workspace symbol index |
+| `catalog-provider.ts` / `catalogs.ts` | Adopted SAS docs + curated catalogs |
+| `analysis/ast-helpers.ts` | Tree traversal and macro scope helpers |
+| `analysis/cursor-symbol.ts` | Syntactic cursor classification |
+| `analysis/node-types.ts` | Grammar node type and diagnostic code constants |
+| `analysis/proc-options.ts` | Per-PROC option lookup and validation |
+| `analysis/scope-tracker.ts` | Nested macro scope tracking |
+| `utils/position.ts` | UTF-16 / UTF-8 position and range conversion |
+| `utils/debounce.ts` | Diagnostic debounce timer |
 
 ## Dependencies
 
 | Package | Version | Purpose |
 |---------|---------|---------|
-| `vscode-languageserver` | 9.0.1 | LSP protocol implementation (server side) |
-| `vscode-languageserver-textdocument` | 1.0.12 | Text document synchronization |
-| `vscode-uri` | 3.1.0 | URI parsing for file path handling |
-| `web-tree-sitter` | 0.26.8 | Tree-sitter WASM bindings for parsing |
+| `vscode-languageserver` | 9.0.1 | LSP protocol server runtime |
+| `vscode-languageserver-textdocument` | 1.0.12 | Text document sync |
+| `vscode-uri` | 3.1.0 | Cross-platform URI / file path conversion |
+| `web-tree-sitter` | 0.26.8 | Tree-sitter WASM bindings |

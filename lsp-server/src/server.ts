@@ -4,6 +4,7 @@ import {
   InitializeParams,
   InitializeResult,
   TextDocumentSyncKind,
+  FileChangeType,
 } from "vscode-languageserver/node.js";
 import { Parser, Language } from "web-tree-sitter";
 import { fileURLToPath } from "node:url";
@@ -17,10 +18,12 @@ import {
   handleReferences,
   handleRename,
   handlePrepareRename,
+  handleDocumentSymbols,
+  handleWorkspaceSymbols,
 } from "./navigation.js";
 import { handleCompletion, handleResolve } from "./completion.js";
 import { handleSignatureHelp } from "./signature-help.js";
-import { handleFormat } from "./formatting.js";
+import { handleFormat, handleRangeFormat } from "./formatting.js";
 import { handleOnTypeFormat } from "./formatting-ontype.js";
 import { handleHover } from "./hover.js";
 import { URI } from "vscode-uri";
@@ -29,24 +32,28 @@ import fs from "node:fs/promises";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GRAMMAR_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
 
+const SKIP_DIRS = new Set([
+  ".git",
+  "node_modules",
+  "target",
+  "dist",
+  "build",
+  ".ts-cache",
+  ".venv",
+  "__pycache__",
+]);
+
 const connection = createConnection(ProposedFeatures.all);
 
-// Module-level parser instance shared with navigation handlers
 let parser: Parser | null = null;
-
-// Symbol index for workspace-wide navigation
 const symbolIndex = new SymbolIndex();
-
-// Store rootUri from onInitialize for use in onInitialized
 let rootUri = "";
 
 connection.onInitialize(async (params: InitializeParams) => {
-  // Per D-19: Negotiate position encoding
   const encodings = params.capabilities.general?.positionEncodings;
   const encoding = encodings?.includes("utf-8") ? "utf-8" : "utf-16";
   setEncoding(encoding);
 
-  // Initialize parser with SAS grammar via web-tree-sitter WASM
   await Parser.init();
   parser = new Parser();
   const language = await Language.load(GRAMMAR_PATH);
@@ -57,7 +64,6 @@ connection.onInitialize(async (params: InitializeParams) => {
     `SAS LSP server initialized (encoding: ${encoding}, grammar loaded)`
   );
 
-  // Store rootUri for workspace scanning in onInitialized
   rootUri = params.rootUri ?? "";
 
   const result: InitializeResult = {
@@ -69,15 +75,18 @@ connection.onInitialize(async (params: InitializeParams) => {
       renameProvider: {
         prepareProvider: true,
       },
+      documentSymbolProvider: true,
+      workspaceSymbolProvider: true,
       completionProvider: {
-        triggerCharacters: ["&", "(", "."],
+        triggerCharacters: ["&", "%", "(", "."],
         resolveProvider: true,
       },
       signatureHelpProvider: {
-        triggerCharacters: ["("],
+        triggerCharacters: ["(", ","],
       },
       hoverProvider: true,
       documentFormattingProvider: true,
+      documentRangeFormattingProvider: true,
       documentOnTypeFormattingProvider: {
         firstTriggerCharacter: "\n",
         moreTriggerCharacter: [";"],
@@ -88,7 +97,6 @@ connection.onInitialize(async (params: InitializeParams) => {
 });
 
 connection.onInitialized(async () => {
-  // Per D-05: Scan all .sas files in workspace root to build initial symbol index
   if (rootUri) {
     try {
       const rootPath = URI.parse(rootUri).fsPath;
@@ -100,14 +108,11 @@ connection.onInitialized(async () => {
   }
 });
 
-// Wire up documents with debounced diagnostic pipeline
 const documents = setupDocuments(connection, symbolIndex);
 documents.listen(connection);
 
-// Per D-13/D-14: Register code action handler for DIAG-03 quick fixes
 connection.onCodeAction((params) => handleCodeAction(params));
 
-// Navigation handlers
 connection.onDefinition((params) =>
   handleDefinition(params, symbolIndex, documents, parser!)
 );
@@ -121,7 +126,13 @@ connection.onPrepareRename((params) =>
   handlePrepareRename(params, symbolIndex, documents, parser!)
 );
 
-// Completion and signature help handlers
+connection.onDocumentSymbol((params) =>
+  handleDocumentSymbols(params, documents, parser!)
+);
+connection.onWorkspaceSymbol((params) =>
+  handleWorkspaceSymbols(params, symbolIndex)
+);
+
 connection.onCompletion((params) =>
   handleCompletion(params, symbolIndex, documents, parser!)
 );
@@ -129,54 +140,74 @@ connection.onCompletionResolve((item) =>
   handleResolve(item)
 );
 connection.onSignatureHelp((params) =>
-  handleSignatureHelp(params, documents, parser!)
+  handleSignatureHelp(params, documents, parser!, symbolIndex)
 );
 
-// Formatting handler (FMT-01)
 connection.onDocumentFormatting((params) =>
   handleFormat(params, documents, parser!)
 );
+connection.onDocumentRangeFormatting((params) =>
+  handleRangeFormat(params, documents, parser!)
+);
 
-// On-type formatting handler (Phase 2, 2C — auto-indent on newline)
 connection.onDocumentOnTypeFormatting((params) =>
   handleOnTypeFormat(params, documents, parser!)
 );
 
-// Hover handler (Phase 2, 2A — rich documentation)
 connection.onHover((params) =>
   handleHover(params, symbolIndex, documents, parser!)
 );
 
-/**
- * Recursively scan a directory for .sas files and index them.
- * Per D-05: Called from onInitialized to build initial symbol index.
- */
+connection.onDidChangeWatchedFiles(async (params) => {
+  for (const change of params.changes) {
+    if (!change.uri.toLowerCase().endsWith(".sas")) continue;
+    if (change.type === FileChangeType.Deleted) {
+      symbolIndex.removeFile(change.uri);
+      continue;
+    }
+    try {
+      const fsPath = URI.parse(change.uri).fsPath;
+      const text = await fs.readFile(fsPath, "utf-8");
+      if (parser) {
+        const tree = parser.parse(text);
+        if (tree) {
+          const normalizedUri = URI.file(fsPath).toString();
+          symbolIndex.updateFile(normalizedUri, tree.rootNode, text);
+        }
+      }
+    } catch {
+      // Skip unreadable changed files
+    }
+  }
+});
+
 async function scanWorkspaceFiles(
   dirPath: string,
-  _rootPath: string
+  _rootPath: string,
 ): Promise<void> {
   let entries;
   try {
     entries = await fs.readdir(dirPath, { withFileTypes: true });
   } catch {
-    return; // Directory not accessible, skip
+    return;
   }
 
   for (const entry of entries) {
-    const fullPath = path.join(dirPath, entry.name);
     if (entry.isDirectory()) {
-      await scanWorkspaceFiles(fullPath, dirPath);
+      if (SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
+      await scanWorkspaceFiles(path.join(dirPath, entry.name), dirPath);
     } else if (
       entry.isFile() &&
       entry.name.toLowerCase().endsWith(".sas")
     ) {
+      const fullPath = path.join(dirPath, entry.name);
       try {
         const text = await fs.readFile(fullPath, "utf-8");
         if (parser) {
           const tree = parser.parse(text);
           if (tree) {
-            const uri = `file:///${fullPath.replace(/\\/g, "/")}`;
-            symbolIndex.updateFile(uri, tree.rootNode);
+            const uri = URI.file(fullPath).toString();
+            symbolIndex.updateFile(uri, tree.rootNode, text);
           }
         }
       } catch {

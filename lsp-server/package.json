@@ -4,8 +4,18 @@
   "description": "LSP server for SAS language diagnostics, navigation, and completion",
   "type": "module",
   "main": "dist/server.js",
+  "files": [
+    "dist/server.js",
+    "dist/server.js.map",
+    "grammars/tree-sitter-sas.wasm",
+    "src/data/server-data",
+    "src/data/pubsdata",
+    "src/data/proc-options.generated.json",
+    "src/data/proc-options-overlay.json"
+  ],
   "scripts": {
     "build": "node esbuild.config.mjs",
+    "pack:tarball": "node esbuild.config.mjs && npm pack",
     "test": "vitest run --reporter=verbose",
     "test:watch": "vitest",
     "check": "tsc --noEmit"

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { Parser, Language } from "web-tree-sitter";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import fs from "node:fs";
 
 import { findNodesByType, extractParamNames, findReferencedVars } from "../src/analysis/ast-helpers.js";
 import { ScopeTracker } from "../src/analysis/scope-tracker.js";
@@ -652,16 +653,10 @@ run;
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
-    it("does not validate options inside %macro (PROC steps inside macros are not parsed)", () => {
-      // Macro bodies intentionally do not embed $.proc_step (aggressive refactor
-      // to keep parser.c buildable as WASM). A PROC step inside a macro is
-      // matched by $.statement's bare_statement fallback, so it produces no
-      // proc_step node and the per-proc option linter cannot reach it. This is
-      // an accepted tradeoff; per-proc validation only applies to top-level
-      // PROC steps.
+    it("validates PROC options inside %macro bodies", () => {
       const code = "%macro m;\nproc copy bogusopt=x;\nrun;\n%mend;\n";
       const diags = getLinterDiagnostics(code);
-      expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+      expect(diags.some(d => d.code === "sas.semantic.invalid-proc-option")).toBe(true);
     });
 
     it("does not flag unknown proc (empty schema => no false positives)", () => {
@@ -673,6 +668,24 @@ run;
       // 'data' is in the union (valid in many procs).
       const diags = getLinterDiagnostics("proc totallyunknownproc data=x;\nrun;\n");
       expect(diags.every(d => d.code !== "sas.semantic.invalid-proc-option")).toBe(true);
+    });
+  });
+
+  // Regression: an identifier that prefixes a control keyword (`dow` -> `do`)
+  // lexes as `do` + `w` and collapses into an ERROR node. The linter must NOT
+  // report this as an unmatched DO block (the variable is not a loop opener).
+  describe("Keyword-prefix false-positive suppression (Issue: dow variable)", () => {
+    it("does NOT flag `dow = ...;` as an unmatched DO block", () => {
+      const diags = getLinterDiagnostics("data a;\n  dow = dayofweek;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.unmatched-do")).toBe(true);
+    });
+    it("does NOT flag `iff = 2;` (if-prefix variable)", () => {
+      const diags = getLinterDiagnostics("data a;\n  iff = 2;\nrun;\n");
+      expect(diags.every(d => d.code !== "sas.semantic.unmatched-do")).toBe(true);
+    });
+    it("STILL flags a genuine unmatched DO (no END)", () => {
+      const diags = getLinterDiagnostics("data a;\n  do i = 1 to 5;\n    x = i;\nrun;\n");
+      expect(diags.some(d => d.code === "sas.semantic.unmatched-do")).toBe(true);
     });
   });
 
@@ -689,5 +702,99 @@ run;
 %mend test;`;
     const diags = getLinterDiagnostics(code);
     expect(diags).toHaveLength(0);
+  });
+
+  describe("Phase 3 semantic precision & false-positive elimination", () => {
+    it("produces zero semantic warnings across test2.sas and all 13 s-test files", () => {
+      const repoRoot = path.resolve(__dirname, "../..");
+      const sTestFiles = fs
+        .readdirSync(path.join(repoRoot, "s-test"))
+        .filter(f => f.endsWith(".sas"))
+        .sort()
+        .map(f => path.join(repoRoot, "s-test", f));
+      const targets = [path.join(repoRoot, "test2.sas"), ...sTestFiles];
+
+      for (const filePath of targets) {
+        const src = fs.readFileSync(filePath, "utf8");
+        const tree = parser.parse(src);
+        const ws = lintSemantic(tree!.rootNode, src);
+        expect(ws, `${path.basename(filePath)} had unexpected warnings: ${JSON.stringify(ws.map(w => w.message))}`).toEqual([]);
+      }
+    });
+
+    it("eliminates false positives on test3.sas (0 undeclared-variable, 0 invalid-proc-option)", () => {
+      const test3Path = path.resolve(__dirname, "../../test3.sas");
+      const src = fs.readFileSync(test3Path, "utf8");
+      const tree = parser.parse(src);
+      const ws = lintSemantic(tree!.rootNode, src);
+      expect(ws.filter(w => w.code === "sas.semantic.undeclared-variable")).toHaveLength(0);
+      expect(ws.filter(w => w.code === "sas.semantic.invalid-proc-option")).toHaveLength(0);
+      expect(ws.map(w => w.code)).toEqual([
+        "sas.semantic.unused-param",
+        "sas.semantic.unused-param",
+        "sas.semantic.unused-param",
+      ]);
+    });
+
+    it("isolates nested macro scopes while inheriting outer scope", () => {
+      const validNested = `
+%macro outer(a);
+  %let outer_local = &a;
+  %macro inner(b);
+    %put &a &outer_local &b;
+  %mend inner;
+  %inner(2);
+%mend outer;
+`;
+      expect(getLinterDiagnostics(validNested)).toEqual([]);
+
+      // Inner local/param does NOT leak back out to outer macro
+      const leakedInner = `
+%macro outer(a);
+  %let x = &a;
+  %macro inner(inner_only);
+    %local inner_local;
+    %let inner_local = 1;
+    %put &inner_only &inner_local;
+  %mend inner;
+  %put &inner_local;
+%mend outer;
+`;
+      const diags = getLinterDiagnostics(leakedInner);
+      expect(diags.some(d => d.code === "sas.semantic.undeclared-variable" && d.message.includes("inner_local"))).toBe(true);
+    });
+
+    it("handles %GLOBAL inside macro, SQL INTO :var, CALL SYMPUTX, %do loops, SYSPBUFF, &&, %nrstr, REPORT options, and dataset options", () => {
+      const code = `
+%macro set_g;
+  %global gvar;
+  %let gvar = 1;
+%mend set_g;
+
+%macro pbuf / parmbuff;
+  %put &syspbuff &gvar;
+%mend pbuf;
+
+proc sql noprint;
+  select count(*) into :nobs from sashelp.class;
+quit;
+
+data _null_;
+  call symputx('dynvar', 1, 'G');
+run;
+
+%macro run_it(title_txt);
+  title "&title_txt";
+  %do i = 1 %to &nobs;
+    %let msg = %nrstr(text && literal);
+    %put &dynvar &&row_&i &msg;
+  %end;
+  proc report data=sashelp.class(keep=name age) nowd headline headskip;
+    column name age;
+  run;
+%mend run_it;
+`;
+      expect(getLinterDiagnostics(code)).toEqual([]);
+    });
   });
 });

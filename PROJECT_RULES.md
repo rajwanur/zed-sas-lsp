@@ -183,120 +183,78 @@ scripts/                  # Utility scripts
 
 ## Extension Grammar Rollout Procedure
 
-> **When to use:** After any change to the tree-sitter grammar (`D:/Work/tree-sitter-sas/grammar.js`) or the highlight queries (`languages/sas/highlights.scm`), these steps must be followed to make the change visible in Zed. Skipping steps causes silent failures — stale caches, un-recompiled grammars, or "Invalid node type" query errors that disable highlighting entirely.
+> **When to use:** After any change to the tree-sitter grammar (`grammars/sas/grammar.js`, `grammars/sas/src/scanner.c`), the Zed queries (`languages/sas/*.scm`), or the LSP server (`lsp-server/`), follow these steps so Zed picks up the updated grammar and server bundle cleanly.
 
-There are **two grammar surfaces** in this extension, and both must be updated:
+There are **two grammar surfaces** in this extension, and both must stay synchronized:
 
-1. **LSP-server-side grammar** — `lsp-server/grammars/tree-sitter-sas.wasm`. The Node LSP server loads this for diagnostics, completion, navigation.
-2. **Editor-side grammar** — compiled by Zed from the GitHub repo at the commit pinned in `extension.toml`. Zed uses this for syntax highlighting and bracket matching.
+1. **LSP-server-side grammar** — `lsp-server/grammars/tree-sitter-sas.wasm` (~4.99 MB), packed into `lsp-server/sas-lsp-server-0.1.0.tgz`.
+2. **Editor-side grammar** — compiled by Zed from `https://github.com/rajwanur/tree-sitter-sas` at the commit pinned in `extension.toml`.
 
-Both must point at the same grammar commit, or highlighting and LSP behavior will diverge.
+Both MUST point at the same commit, or highlighting and LSP analysis will diverge.
 
 ### Source of truth & build environment (Windows)
 
-There are **two grammar source trees** — editing the wrong one silently no-ops:
+| Path | Role | Action |
+|------|------|--------|
+| `grammars/sas/` | **Canonical git repo clone**, source of truth pushing to `github.com/rajwanur/tree-sitter-sas`. | Edit `grammar.js`, `src/scanner.c`, and `test/corpus/` here |
+| `lsp-server/grammars/tree-sitter-sas.wasm` | Compiled runtime WASM (LSP surface). | Rebuild via `tree-sitter build --wasm` and copy here |
+| `grammars/sas.wasm` | Zed's compiled native grammar cache (gitignored). | Delete before reinstalling the dev extension |
 
-| Path | Role | Edit it? |
-|------|------|----------|
-| `D:/Work/tree-sitter-sas/` | **Canonical git repo**, source of truth. Pushed to `github.com/rajwanur/tree-sitter-sas`. The `extension.toml` pin points at a commit here. | ✅ Make grammar changes here |
-| `D:/Work/MIC/grammars/sas/` | Checked-in mirror at the pinned commit (read-only convenience copy). Zed does **not** build from this. | ❌ Don't edit — re-syncs on pin bump |
-| `D:/Work/MIC/lsp-server/grammars/tree-sitter-sas.wasm` | Compiled runtime WASM (LSP surface). | ❌ Rebuild, don't hand-edit |
-| `D:/Work/MIC/grammars/sas.wasm` | Zed's build cache (editor surface). Gitignored. | ❌ Delete to force recompile |
-
-> **Always edit the canonical repo** (`D:/Work/tree-sitter-sas/grammar.js`), then regenerate + rebuild + push. The in-MIC mirror exists only so the pinned commit's source is browsable in the working tree.
-
-**Confirmed build tools on this machine:**
-- `cl.exe` (MSVC) is **NOT available** — native `tree-sitter parse`/`test` fail with "program not found".
-- `gcc` **IS** available at `/c/ProgramData/mingw64/mingw64/bin/gcc` → run native steps with `CC=gcc`.
-- `npx tree-sitter build --wasm` needs **no C compiler** — it uses wasi-sdk (auto-downloaded). This is the reliable path; the WASM build is not blocked by the missing `cl.exe`.
+**Build tools on Windows:**
+- Native `tree-sitter test` uses `CC=gcc` (MinGW `gcc`).
+- `npx tree-sitter build --wasm` uses `wasi-sdk` and requires no MSVC compiler.
+- LSP checks/tests/bundle use `bun`; tarball packaging uses `npm pack`.
 
 ### Step-by-step
 
 ```bash
-# 1. Rebuild the WASM from the grammar source (canonical repo)
-cd D:/Work/tree-sitter-sas
-npx tree-sitter generate        # regenerate src/parser.c, node-types.json
-CC=gcc npx tree-sitter test     # verify corpus passes (cl.exe absent on this machine)
-npx tree-sitter build --wasm    # produces tree-sitter-sas.wasm (no C compiler needed)
+# 1. Regenerate, test & build WASM in grammars/sas/
+cd grammars/sas
+npx tree-sitter generate
+CC=gcc npx tree-sitter test     # 267/267 parses passing (0 failures)
+npx tree-sitter build --wasm
 
-# 2. Copy the WASM into MIC (LSP-server-side grammar)
-cp tree-sitter-sas.wasm D:/Work/MIC/lsp-server/grammars/tree-sitter-sas.wasm
+# 2. Copy the WASM into lsp-server/grammars/
+cp tree-sitter-sas.wasm ../../lsp-server/grammars/tree-sitter-sas.wasm
 
-# 3. Push the grammar repo to GitHub (so the pinned commit is fetchable)
+# 3. Clean temp debris (.ts-cache/, log.html), commit & push grammars/sas to origin main
+rm -rf .ts-cache log.html
+git checkout -B main
+git add -A
+git commit -m "feat(grammar): <summary>"
 git push origin main
-# Capture the new HEAD hash:
 NEW_HASH=$(git rev-parse HEAD)
 
-# 4. Bump the extension.toml grammar pin (editor-side grammar)
-# Edit D:/Work/MIC/extension.toml, set:
-#   commit = "<NEW_HASH>"
-# under [grammars.sas]
+# 4. Pin commit = "<NEW_HASH>" under [grammars.sas] in extension.toml
 
-# 5. Clear Zed's stale compiled grammar cache (forces recompile)
-rm -f D:/Work/MIC/grammars/sas.wasm
-# This file is gitignored and is the build cache Zed reuses. Without
-# clearing it, Zed logs "skipping compilation ... up to date" and keeps
-# the OLD grammar, which causes "Invalid node type" query errors if the
-# highlights.scm references nodes that only exist in the new grammar.
+# 5. Clear Zed's stale compiled grammar cache (forces native recompile)
+rm -f grammars/sas.wasm
 
-# 5.5 Reset the throwaway grammar clone to the new pin (prevents the
-# "Your local changes would be overwritten by checkout" install failure).
-# D:/Work/MIC/grammars/sas/ is a standalone clone of the upstream repo at
-# the pinned commit -- NOT tracked by MIC, NOT a submodule. Zed does a
-# `git checkout <pin>` inside it during install; any local edits there
-# (e.g. from editing grammar.js in the wrong tree) block that checkout.
-# Since the canonical source of truth is D:/Work/tree-sitter-sas (pushed
-# in step 3), the in-MIC clone is always safe to hard-reset.
-git -C D:/Work/MIC/grammars/sas checkout -- .
-git -C D:/Work/MIC/grammars/sas clean -fd
-git -C D:/Work/MIC/grammars/sas checkout <NEW_HASH>
-# Sanity check: must print nothing (clean tree at the pin).
-git -C D:/Work/MIC/grammars/sas status --porcelain
+# 6. Validate LSP + queries, rebuild server bundle & pack local tarball
+cd lsp-server
+bun run check
+bunx vitest run                 # 19 suites, 365 tests (incl. query-files & highlights)
+bun run build
+npm pack                        # produces sas-lsp-server-0.1.0.tgz
 
-# 6. In Zed: REINSTALL (not reload) the dev extension
-#   Command palette -> "zed: install dev extension" -> select D:/Work/MIC
-# Only a full reinstall triggers grammar clone+compile. A reload does NOT.
+# 7. Bump BUILD_STAMP in src/lib.rs (when updating existing Zed work dirs) & build Rust wrapper
+cd ..
+cargo build --target wasm32-wasip2 --release
+
+# 8. In Zed: reinstall dev extension (Command Palette -> "zed: install dev extension")
 ```
 
 ### Verification
 
-**Corpus baseline:** `CC=gcc npx tree-sitter test` should report **172/173 parses**. The single known failure — `macro_language` → "Nested macro definition + call (G-03 Phase 1)" — is **pre-existing** (fails on every commit since `f62d302` and contains no macro keywords relevant to recent changes). Do not re-investigate it unless *that specific* nested-`%macro`/`%mend` parse regresses. If you see a *different* failure count, that's the regression to chase.
+**Corpus baseline:** `CC=gcc npx tree-sitter test` in `grammars/sas/` reports **267 / 267 parses passing (0 failures)**.
 
-After reinstall, check the Zed log (`%LocalAppData%/Zed/logs/Zed.log`) for:
-
-```
-INFO  [extension::extension_builder] compiling grammar sas for extension D:\Work\MIC
-INFO  [extension::extension_builder] checking out sas parser
-INFO  [extension::extension_builder] compiling sas parser       <-- must NOT say "skipping"
-INFO  [extension::extension_builder] compiled grammar sas
-```
-
-If you see `skipping compilation of sas parser because the existing compiled grammar is up to date`, Step 5 was missed — the stale `grammars/sas.wasm` is still present.
-
-**Failure mode to watch for:** a single bad reference in `highlights.scm` (e.g. a node type that doesn't exist in the compiled grammar) causes Zed to log `Error loading highlights query` / `Invalid node type "X"` and **disable the entire SAS language** — no highlighting, no LSP, nothing. The whole language fails on one query error, not just the bad rule.
-
-### Troubleshooting: "failed to compile grammar 'sas'"
-
-When the Zed UI shows `Failed to install dev extension: failed to compile grammar 'sas'`, the cause is **not** necessarily a grammar bug — read `Zed.log` to find which one:
-
-| `Zed.log` signature | Root cause | Fix |
-|---------------------|-----------|-----|
-| `failed to checkout revision <hash> ... Your local changes to the following files would be overwritten by checkout: grammar.js` | The throwaway clone `D:/Work/MIC/grammars/sas/` has uncommitted local edits (e.g. grammar.js was edited in the wrong tree). Zed does `git checkout <pin>` inside that clone and git refuses. | Step 5.5 above: `git -C D:/Work/MIC/grammars/sas checkout -- . && git -C D:/Work/MIC/grammars/sas clean -fd` then re-checkout the pin. That clone mirrors the upstream pin, so discarding its local edits is always safe. |
-| `skipping compilation of sas parser because the existing compiled grammar is up to date` | Stale `grammars/sas.wasm` cache (Step 5 missed). | `rm -f D:/Work/MIC/grammars/sas.wasm`, then reinstall. |
-| `Error loading highlights query` / `Invalid node type "X"` | `highlights.scm` (or another `.scm`) references a node/token that doesn't exist in the compiled grammar — usually a pin mismatch or a typo. | Confirm the pin in `extension.toml` is the commit that introduced node `X`; validate the query compiles (see "Faster query validation" under Highlights query rules). |
-| A C-compiler error during `compiling sas parser` | Genuine grammar source error. | Reproduce with `CC=gcc npx tree-sitter test` in the canonical repo; fix and re-run the whole rollout. |
-
-**Key insight:** `D:/Work/MIC/grammars/sas/` is a throwaway clone of the upstream repo, reset to the pinned commit on every install. Never edit grammar source there — always use `D:/Work/tree-sitter-sas/` (the canonical repo). Local edits in the throwaway clone silently accumulate and only surface as install failures, with an error message that doesn't name the real cause.
+After reinstall, check `%LocalAppData%/Zed/logs/Zed.log` for clean grammar checkout/compilation and LSP startup (`SAS LSP server initialized (encoding: ..., grammar loaded)`).
 
 ### Highlights query rules
 
-When adding keyword highlighting to `languages/sas/highlights.scm`:
-
-- **Prefer keyword literals** (`"var" @keyword`) over node-type captures (`(means_var_statement) @keyword`). Due to GLR conflict resolution, statements like `var` may parse as `tabulate_var_statement`, and `histogram` as `sgplot_histogram_statement` — node-type keying wouldn't fire. The keyword token is always present regardless of which statement rule wins.
-- **Verify new node types exist** before referencing them. Check with: `node -e "const j=require('./src/node-types.json'); console.log(j.some(e=>e.type==='X'&&e.named===false))"` in the grammar repo after `tree-sitter generate`. Anonymous keyword types have `"named": false`.
-- **Validate the query compiles** with the tree-sitter highlighter before rolling out: copy `highlights.scm` into `D:/Work/tree-sitter-sas/queries/` and run `npx tree-sitter highlight <sample.sas>`. ANSI-colored output = captures fired.
-- **Faster query validation (no Zed round-trip):** load the rebuilt WASM via `web-tree-sitter` and construct a `Query` from the `.scm` — it **throws** on any unknown node type, catching the "disables the whole language" failure before reinstall. Run a `Query.captures()` pass over a macro-heavy sample and print captures whose node text starts with `%` to confirm each keyword token maps to the intended capture name. (Snippet lives in session history; the key API is `{ Parser, Language, Query }` from `web-tree-sitter`, WASM at `lsp-server/grammars/tree-sitter-sas.wasm`.)
-- **Container vs. token precedence:** Zed resolves overlapping captures **last-wins** (entries later in the file win at overlapping ranges). This is how to make individual keyword tokens stand out from a tinted container — e.g. `(macro_definition) @preproc` tints the whole block, then `"%do" @keyword` placed *later* overrides `@preproc` at the `%do` token's exact range. Put token-level literal captures **after** container captures in the file. (Applied: macro keywords `%do %if %mend …` and macro functions `%sysfunc %scan …`.)
+- **No broad container `@preproc` overrides:** Never wrap `(macro_definition)`, `(macro_do_block)`, `(macro_if_statement)`, `(macro_else_clause)`, etc. in container `@preproc` captures that override nested DATA/PROC/expression highlighting inside macro bodies.
+- **Verify node types exist** in `grammars/sas/src/node-types.json` after `tree-sitter generate`.
+- **Validate query compilation:** Run `cd lsp-server && bunx vitest run tests/query-files.test.ts tests/highlights.test.ts` — `web-tree-sitter`'s `new Query(...)` throws immediately on any unknown node type or literal before Zed loads it.
 
 ---
 

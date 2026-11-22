@@ -24,30 +24,76 @@ export const NODE_TYPES = {
   macro_if_statement: "macro_if_statement",
   macro_expression: "macro_expression",
   macro_function_call: "macro_function_call",
+  macro_function_name: "macro_function_name",
+  macro_quoting_function: "macro_quoting_function",
+  macro_call_statement: "macro_call_statement",
+  macro_call_name: "macro_call_name",
+  macro_label_statement: "macro_label_statement",
+  macro_goto_statement: "macro_goto_statement",
+  macro_return_statement: "macro_return_statement",
+  macro_abort_statement: "macro_abort_statement",
+  macro_symdel_statement: "macro_symdel_statement",
+  macro_compound_name: "macro_compound_name",
+  macro_text: "macro_text",
+  macro_text_token: "macro_text_token",
+  macro_quoted_text: "macro_quoted_text",
+  macro_quoted_text_token: "macro_quoted_text_token",
   macro_comment: "macro_comment",
 
   // DATA step
   do_block: "do_block",
+  select_statement: "select_statement",
+  when_clause: "when_clause",
+  otherwise_clause: "otherwise_clause",
   statement: "statement",
   assignment_statement: "assignment_statement",
+  call_statement: "call_statement",
   cards_statement: "cards_statement",
   cards4_statement: "cards4_statement",
   if_statement: "if_statement",
   set_statement: "set_statement",
   merge_statement: "merge_statement",
+  length_statement: "length_statement",
+  format_statement: "format_statement",
+  informat_statement: "informat_statement",
+  label_statement: "label_statement",
+  attrib_statement: "attrib_statement",
+  retain_statement: "retain_statement",
+  array_statement: "array_statement",
+  keep_statement: "keep_statement",
+  drop_statement: "drop_statement",
+  var_range: "var_range",
+  bare_statement: "bare_statement",
   identifier: "identifier",
   expression: "expression",
   function_call: "function_call",
+  comparison_operator: "comparison_operator",
+  format_specifier: "format_specifier",
   quoted_string: "quoted_string",
+  double_quoted_string: "double_quoted_string",
+  single_quoted_string: "single_quoted_string",
   number: "number",
 
   // PROC step
+  proc_generic_step: "proc_generic_step",
   proc_body: "proc_body",
   proc_name: "proc_name",
   proc_options: "proc_options",
   proc_option: "proc_option",
   proc_option_key: "proc_option_key",
   proc_option_flag: "proc_option_flag",
+  proc_statement: "proc_statement",
+  proc_statement_keyword: "proc_statement_keyword",
+  proc_select_statement: "proc_select_statement",
+  proc_output_statement: "proc_output_statement",
+  fcmp_function_block: "fcmp_function_block",
+  fcmp_subroutine_block: "fcmp_subroutine_block",
+  gtl_define_block: "gtl_define_block",
+  report_compute_statement: "report_compute_statement",
+  sql_into_clause: "sql_into_clause",
+  sql_select_statement: "sql_select_statement",
+  sql_create_table: "sql_create_table",
+  sql_create_view: "sql_create_view",
   // Per-proc structs were collapsed into the single proc_generic_step /
   // proc_option_key / proc_option_flag rules (aggressive refactor to shrink
   // parser.c STATE_COUNT). The proc name is read from the generic step's
@@ -58,9 +104,11 @@ export const NODE_TYPES = {
   global_statement: "global_statement",
   libname_statement: "libname_statement",
   filename_statement: "filename_statement",
+  include_statement: "include_statement",
   options_statement: "options_statement",
   title_statement: "title_statement",
   footnote_statement: "footnote_statement",
+  x_statement: "x_statement",
 
   // Comments
   line_comment: "line_comment",
@@ -70,6 +118,7 @@ export const NODE_TYPES = {
   data_name: "data_name",
   data_reference: "data_reference",
   data_set_option: "data_set_option",
+  data_set_option_key: "data_set_option_key",
 } as const;
 
 export type NodeType = (typeof NODE_TYPES)[keyof typeof NODE_TYPES];
@@ -120,6 +169,13 @@ export const SYMBOL_KINDS = {
   KEYWORD: "keyword",
   STATEMENT: "statement",
   FORMAT: "format",
+  // A PROC/data-set option keyword (e.g. data=, out=, keep=, where=) classified
+  // by its syntactic context (ancestor proc_option/proc_option_key/
+  // data_set_option) rather than its text. Distinct from KEYWORD/STATEMENT so
+  // the hover renderer can look up option-specific documentation.
+  OPTION: "option",
+  DATA_VARIABLE: "data-variable",
+  FCMP_FUNCTION: "fcmp-function",
 } as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[keyof typeof SYMBOL_KINDS];

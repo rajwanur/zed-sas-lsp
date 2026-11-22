@@ -28,7 +28,7 @@ describe("Syntax error diagnostics (DIAG-01)", () => {
   });
 
   it("detects syntax errors in invalid SAS", () => {
-    const diags = getDiagnostics("data a\nrun;");
+    const diags = getDiagnostics("data a\n  x = 1;\nrun;\n");
     expect(diags.length).toBeGreaterThan(0);
     expect(diags[0].severity).toBe(1); // Error
     expect(diags[0].source).toBe("sas");
@@ -49,22 +49,18 @@ describe("Syntax error diagnostics (DIAG-01)", () => {
   });
 
   it("produces user-friendly messages (D-08)", () => {
-    const diags = getDiagnostics("data a\nrun;");
-    if (diags.length > 0) {
-      // Message should not be raw like "ERROR node" or "UNEXPECTED"
-      expect(diags[0].message).not.toContain("UNEXPECTED");
-    }
+    const diags = getDiagnostics("data a\n  x = 1;\nrun;\n");
+    expect(diags.length).toBeGreaterThan(0);
+    // Message should not contain raw uppercase "UNEXPECTED"
+    expect(diags[0].message).not.toContain("UNEXPECTED");
   });
 
   it("assigns diagnostic codes for code action linkage", () => {
-    const diags = getDiagnostics("data a\nrun;");
-    if (diags.length > 0) {
-      // Every diagnostic should have a code
-      expect(diags[0].code).toBeDefined();
-      expect(typeof diags[0].code).toBe("string");
-      // Code should follow sas.*.* convention
-      expect(diags[0].code).toMatch(/^sas\./);
-    }
+    const diags = getDiagnostics("data a\n  x = 1;\nrun;\n");
+    expect(diags.length).toBeGreaterThan(0);
+    expect(diags[0].code).toBeDefined();
+    expect(typeof diags[0].code).toBe("string");
+    expect(diags[0].code).toMatch(/^sas\./);
   });
 
   it("detects MISSING nodes in incomplete proc statement", () => {
@@ -124,5 +120,24 @@ describe("Syntax error diagnostics (DIAG-01)", () => {
     expect(diags.length).toBeGreaterThan(0);
     expect(diags[0].severity).toBe(1);
     expect(diags[0].source).toBe("sas");
+  });
+
+  // Regression: an identifier that prefixes a control keyword (`dow` -> `do`)
+  // lexes as `do` + `w` and collapses into an ERROR node. That ERROR node is a
+  // false positive (the source is valid SAS), so it must NOT be reported as a
+  // syntax error. See isPrefixSplitError in diagnostics.ts.
+  describe("Keyword-prefix false-positive suppression (Issue: dow variable)", () => {
+    it("does NOT report `dow = ...;` as a syntax error", () => {
+      const diags = getDiagnostics("data a;\n  dow = dayofweek;\nrun;\n");
+      expect(diags).toHaveLength(0);
+    });
+    it("does NOT report `iff = 2;` as a syntax error", () => {
+      const diags = getDiagnostics("data a;\n  iff = 2;\nrun;\n");
+      expect(diags).toHaveLength(0);
+    });
+    it("STILL reports a genuine syntax error (broken DATA step)", () => {
+      const diags = getDiagnostics("data a\n  x = 1;\nrun;\n");
+      expect(diags.length).toBeGreaterThan(0);
+    });
   });
 });

@@ -174,6 +174,17 @@ export interface LoadedCatalogData {
   autoVariables: Map<string, string>; // SASAutoVariables.json: name → help
   callRoutines: Map<string, string>; // SASCallRoutines.json
   sqlKeywords: Map<string, string>; // SQLKeywords.json
+  /**
+   * DATA-step options (SASDataStepOptions.json + SASDataStepOptions2.json),
+   * keyed by UPPER-CASE name WITH the trailing `=` preserved (e.g. "DATA=").
+   * Used to render option hovers for `data=`/`out=` in PROC and DATA steps.
+   */
+  dataStepOptions: Map<string, string>;
+  /**
+   * Data-set options (SASDataSetOptions.json), keyed by UPPER-CASE name WITH
+   * the trailing `=` preserved (e.g. "KEEP=", "RENAME=", "WHERE=").
+   */
+  dataSetOptions: Map<string, string>;
   /** pubsdata/Functions/en/base.json + macro.json: name → function doc. */
   pubsdataFunctions: Map<string, PubsdataFunction>;
   /** pubsdata/Procedures/en/<NAME>.json: name → procedure doc. */
@@ -244,6 +255,16 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     }
   }
 
+  // DATA-step options span two files (SASDataStepOptions.json +
+  // SASDataStepOptions2.json); merge them into one map. Keys are stored WITH a
+  // trailing '=' (e.g. "DATA=", "OBS=") in the source, so they are preserved
+  // verbatim (upper-cased) and the hover lookup appends '=' to the cursor
+  // keyword to match.
+  const dataStepOptions = indexServerData("SASDataStepOptions.json");
+  for (const [k, v] of indexServerData("SASDataStepOptions2.json")) {
+    if (!dataStepOptions.has(k)) dataStepOptions.set(k, v);
+  }
+
   const loaded: LoadedCatalogData = {
     procedures: indexServerData("SASProcedures.json"),
     functions: indexServerData("SASFunctions.json"),
@@ -257,6 +278,8 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     autoVariables: indexServerData("SASAutoVariables.json"),
     callRoutines: indexServerData("SASCallRoutines.json"),
     sqlKeywords: indexServerData("SQLKeywords.json"),
+    dataStepOptions,
+    dataSetOptions: indexServerData("SASDataSetOptions.json"),
     pubsdataFunctions,
     pubsdataProcedures,
     pubsdataStatements,

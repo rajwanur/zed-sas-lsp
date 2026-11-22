@@ -369,4 +369,55 @@ describe("Completion Handler", () => {
       expect(item.documentation).toBeDefined();
     });
   });
+
+  describe("Phase 3 completions (% trigger & PROC-specific)", () => {
+    it("% trigger returns user macros, directives, and macro functions", () => {
+      const code = "%macro my_helper(x, y=1);\n%mend my_helper;\n%\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 2, character: 1 },
+          context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "%" },
+        },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      expect(result!.some(i => i.label === "my_helper" && i.kind === CompletionItemKind.Function)).toBe(true);
+      expect(result!.some(i => i.label === "let" && i.kind === CompletionItemKind.Keyword)).toBe(true);
+      expect(result!.some(i => i.label.toLowerCase() === "sysfunc" && i.kind === CompletionItemKind.Function)).toBe(true);
+      for (const item of result!) {
+        expect((item.data as any)?.type).toBeDefined();
+        expect((item.data as any)?.name).toBeDefined();
+      }
+    });
+
+    it("inside PROC MEANS offers PROC-specific statements and options", () => {
+      const code = "proc means data=sashelp.class;\n  var age;\nrun;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 2 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        index,
+        documents,
+        parser
+      );
+
+      expect(result).not.toBeNull();
+      expect(result!.some(i => i.label.toUpperCase() === "CLASS" && i.kind === CompletionItemKind.Keyword)).toBe(true);
+      expect(result!.some(i => i.kind === CompletionItemKind.Property)).toBe(true);
+    });
+  });
 });

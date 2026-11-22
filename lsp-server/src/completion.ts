@@ -7,110 +7,130 @@ import {
 import type { Parser } from "web-tree-sitter";
 import type { TextDocuments, TextDocument } from "vscode-languageserver/node.js";
 import { SymbolIndex } from "./symbol-index.js";
-import { SYMBOL_KINDS } from "./analysis/node-types.js";
+import { NODE_TYPES, SYMBOL_KINDS } from "./analysis/node-types.js";
 import {
   SAS_KEYWORDS,
   PROC_CATALOG,
   FUNCTION_CATALOG,
   AUTO_MACRO_VARS,
 } from "./catalogs.js";
-// Phase 2: formatFunctionDoc extracted to the shared doc-renderer module so
-// hover (2A) can reuse it. The FunctionEntry type is no longer needed here.
-import { formatFunctionDoc } from "./doc-renderer.js";
-// Phase 2 (2B): zone-based completion. Zones are derived from CST containment
-// via the shared cursor-symbol module, and zone-relevant catalog slices come
-// from the adopted JSON via catalog-provider.
+import { cleanDocText, cleanSyntaxHelp, formatFunctionDoc } from "./doc-renderer.js";
 import { loadCatalogData } from "./catalog-provider.js";
-import {
-  getAncestorsAtPosition,
-} from "./analysis/ast-helpers.js";
+import { getAncestorsAtPosition } from "./analysis/ast-helpers.js";
 import { classifyZone, type Zone } from "./analysis/cursor-symbol.js";
 
+const MACRO_DIRECTIVE_COMPLETIONS = [
+  "macro", "mend", "let", "local", "global", "put",
+  "do", "end", "to", "by", "while", "until",
+  "if", "then", "else", "goto", "return", "abort", "symdel", "include",
+];
+
 /**
- * Per COMP-01, COMP-02, COMP-04: Completion handler that routes by trigger character.
- * Per D-01: & -> macro vars, . -> datasets, ( -> null (signature help),
- *           default -> keywords/PROCs/functions filtered by zone (2B).
+ * Completion handler routing by trigger character:
+ * `&` -> macro vars, `%` -> user macros + directives + macro functions,
+ * `.` -> datasets, `(` -> null (defer to signature help), default -> zone-filtered.
  */
 export function handleCompletion(
   params: CompletionParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  parser: Parser
+  parser: Parser,
 ): CompletionItem[] | null {
   const triggerKind = params.context?.triggerKind;
   const triggerChar = params.context?.triggerCharacter;
 
-  // Per RESEARCH Pitfall 1: let signature help handle "(" trigger
   if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === "(") {
     return null;
   }
 
-  // & trigger: macro variable completions (COMP-02)
   if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === "&") {
     return getMacroVariableCompletions(symbolIndex);
   }
 
-  // . trigger: dataset completions (COMP-04)
+  if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === "%") {
+    return getMacroCompletions(symbolIndex);
+  }
+
   if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return null;
     return getDatasetCompletions(doc, params.position, symbolIndex);
   }
 
-  // Default (Invoked/typing): classify the cursor's zone from CST ancestors
-  // and offer completions filtered by zone (2B).
-  const zone = computeZone(documents, params, parser);
-  return getDefaultCompletions(zone);
+  const { zone, procName } = computeZoneAndProc(documents, params, parser);
+  return getDefaultCompletions(zone, procName);
 }
 
-/**
- * Compute the cursor's zone by parsing the document and walking the ancestor
- * chain. Returns "global" when the document can't be loaded or parsed (safe
- * fallback — offers the full unfiltered completion set).
- */
-function computeZone(
+function computeZoneAndProc(
   documents: TextDocuments<TextDocument>,
   params: CompletionParams,
   parser: Parser,
-): Zone {
+): { zone: Zone; procName?: string } {
   const doc = documents.get(params.textDocument.uri);
-  if (!doc) return "global";
+  if (!doc) return { zone: "global" };
   const tree = parser.parse(doc.getText());
-  if (!tree) return "global";
+  if (!tree) return { zone: "global" };
   const ancestors = getAncestorsAtPosition(
     tree.rootNode,
     params.position.line,
     params.position.character,
   );
-  return classifyZone(ancestors);
+  const zone = classifyZone(ancestors);
+  let procName: string | undefined;
+  if (zone === "proc") {
+    const procStep = ancestors.find(n => n.type === NODE_TYPES.proc_generic_step);
+    procName = procStep?.childForFieldName("name")?.text;
+  }
+  return { zone, procName };
 }
 
-/**
- * Per D-02: resolve handler adds detail and documentation to completion items.
- */
 export function handleResolve(item: CompletionItem): CompletionItem {
   const data = item.data as { type?: string; name?: string } | undefined;
 
   if (data?.type === "function" && data.name) {
     const entry = FUNCTION_CATALOG[data.name.toUpperCase()];
     if (entry) {
-      item.detail = entry.description;
+      item.detail = cleanDocText(entry.description);
       item.documentation = formatFunctionDoc(entry);
     }
   } else if (data?.type === "proc" && data.name) {
     const entry = PROC_CATALOG[data.name.toUpperCase()];
     if (entry) {
-      item.detail = entry.description;
+      item.detail = cleanDocText(entry.description);
+    }
+  } else if (data?.type === "macro_function" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.toUpperCase();
+    const pub = catalogData.pubsdataFunctions.get(key) ?? catalogData.pubsdataFunctions.get(`%${key}`);
+    const help = catalogData.macroFunctions.get(key) ?? catalogData.macroFunctions.get(`%${key}`);
+    if (pub?.description || help) {
+      item.detail = cleanDocText(pub?.description ?? help ?? "");
+      item.documentation = pub?.syntax?.help
+        ? cleanSyntaxHelp(pub.syntax.help)
+        : cleanDocText(help ?? "");
+    }
+  } else if (data?.type === "statement" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.toUpperCase();
+    const pubStmt = catalogData.pubsdataStatements.get(key);
+    const flat =
+      catalogData.dataStepStatements.get(key) ??
+      catalogData.globalStatements.get(key) ??
+      catalogData.macroStatements.get(key);
+    if (pubStmt?.description || flat) {
+      item.detail = cleanDocText(pubStmt?.description ?? flat ?? "");
+      item.documentation = pubStmt?.help
+        ? cleanSyntaxHelp(pubStmt.help)
+        : cleanDocText(flat ?? "");
     }
   } else if (!data?.type && item.label) {
-    // Fallback: search catalogs by label
     const upper = item.label.toUpperCase();
     if (PROC_CATALOG[upper]) {
-      item.detail = PROC_CATALOG[upper].description;
+      item.detail = cleanDocText(PROC_CATALOG[upper].description);
       item.data = { type: "proc", name: upper };
     } else if (FUNCTION_CATALOG[upper]) {
       const entry = FUNCTION_CATALOG[upper];
-      item.detail = entry.description;
+      item.detail = cleanDocText(entry.description);
       item.documentation = formatFunctionDoc(entry);
       item.data = { type: "function", name: upper };
     }
@@ -119,31 +139,76 @@ export function handleResolve(item: CompletionItem): CompletionItem {
   return item;
 }
 
-function getMacroVariableCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
+function getMacroCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
   const items: CompletionItem[] = [];
-
-  // Workspace %LET variables from SymbolIndex
-  // Scan all entries for variable kinds
   const seen = new Set<string>();
-  // Access the private symbols map indirectly by scanning known %LET patterns
-  // Instead, we'll iterate over all indexed files' symbols
-  for (const varName of getAllVariableNames(symbolIndex)) {
-    if (seen.has(varName.toLowerCase())) continue;
-    seen.add(varName.toLowerCase());
-    const entries = symbolIndex.lookup(varName);
-    const varEntry = entries.find(e => e.kind === SYMBOL_KINDS.VARIABLE);
-    if (varEntry) {
-      const detail = `${varEntry.uri}:${varEntry.range.start.line + 1}`;
-      items.push({
-        label: varEntry.name,
-        kind: CompletionItemKind.Variable,
-        detail,
-        data: { type: "variable", name: varEntry.name },
-      });
-    }
+  const data = loadCatalogData();
+
+  // 1. Workspace user-defined macros
+  for (const entry of symbolIndex.getSymbolsByKind(SYMBOL_KINDS.MACRO)) {
+    const lower = entry.name.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    const sig = (entry.params ?? [])
+      .map(p => (p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name))
+      .join(", ");
+    items.push({
+      label: entry.name,
+      kind: CompletionItemKind.Function,
+      detail: `%${entry.name}(${sig}) — ${entry.uri}:${entry.range.start.line + 1}`,
+      data: { type: "macro", name: entry.name },
+    });
   }
 
-  // Automatic macro variables (COMP-02)
+  // 2. Macro directives (%macro, %let, %do, ...)
+  for (const dir of MACRO_DIRECTIVE_COMPLETIONS) {
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    items.push({
+      label: dir,
+      kind: CompletionItemKind.Keyword,
+      detail: data.macroStatements.get(`%${dir.toUpperCase()}`) ?? "Macro directive",
+      data: { type: "statement", name: `%${dir.toUpperCase()}` },
+    });
+  }
+
+  // 3. Built-in macro functions (%sysfunc, %scan, %bquote, ...)
+  for (const [key, help] of data.macroFunctions.entries()) {
+    const clean = key.replace(/^%+/, "");
+    const lower = clean.toLowerCase();
+    if (!clean || seen.has(lower)) continue;
+    seen.add(lower);
+    items.push({
+      label: clean,
+      kind: CompletionItemKind.Function,
+      detail: help,
+      data: { type: "macro_function", name: key },
+    });
+  }
+
+  return items;
+}
+
+function getMacroVariableCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
+  const items: CompletionItem[] = [];
+  const seen = new Set<string>();
+
+  for (const varEntry of [
+    ...symbolIndex.getSymbolsByKind(SYMBOL_KINDS.VARIABLE),
+    ...symbolIndex.getSymbolsByKind(SYMBOL_KINDS.PARAMETER),
+  ]) {
+    const lower = varEntry.name.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    const detail = `${varEntry.uri}:${varEntry.range.start.line + 1}`;
+    items.push({
+      label: varEntry.name,
+      kind: CompletionItemKind.Variable,
+      detail,
+      data: { type: "variable", name: varEntry.name },
+    });
+  }
+
   for (const autoVar of AUTO_MACRO_VARS) {
     if (seen.has(autoVar.name.toLowerCase())) continue;
     seen.add(autoVar.name.toLowerCase());
@@ -158,38 +223,19 @@ function getMacroVariableCompletions(symbolIndex: SymbolIndex): CompletionItem[]
   return items;
 }
 
-/**
- * Extract all unique variable names from the symbol index.
- */
-function getAllVariableNames(symbolIndex: SymbolIndex): string[] {
-  const names: string[] = [];
-  const symbolsMap = (symbolIndex as any).symbols as Map<string, any[]>;
-  if (symbolsMap) {
-    for (const [, entries] of symbolsMap) {
-      for (const entry of entries) {
-        if (entry.kind === SYMBOL_KINDS.VARIABLE) {
-          names.push(entry.name);
-        }
-      }
-    }
-  }
-  return names;
-}
-
 function getDatasetCompletions(
   doc: TextDocument,
   position: { line: number; character: number },
-  symbolIndex: SymbolIndex
+  symbolIndex: SymbolIndex,
 ): CompletionItem[] {
   const lineText = getLineText(doc, position);
   const libRef = extractLibraryRefBeforeDot(lineText, position.character);
 
   const items: CompletionItem[] = [];
   const seen = new Set<string>();
+  const datasets = symbolIndex.getSymbolsByKind(SYMBOL_KINDS.DATASET);
 
   if (libRef) {
-    // Get datasets scoped to this library
-    const datasets = getAllDatasetEntries(symbolIndex);
     for (const ds of datasets) {
       if (ds.scope.toLowerCase() === libRef.toLowerCase()) {
         if (seen.has(ds.name.toLowerCase())) continue;
@@ -204,9 +250,7 @@ function getDatasetCompletions(
     }
   }
 
-  // Per D-11: fallback to all workspace datasets if no library-specific ones found
   if (items.length === 0) {
-    const datasets = getAllDatasetEntries(symbolIndex);
     for (const ds of datasets) {
       if (seen.has(ds.name.toLowerCase())) continue;
       seen.add(ds.name.toLowerCase());
@@ -222,26 +266,9 @@ function getDatasetCompletions(
   return items;
 }
 
-/**
- * Per COMP-01 + Phase 2 (2B): build the default completion set, filtered by
- * the cursor's zone.
- *
- * - global: keywords + PROCs + functions (the original unfiltered behavior —
- *   this is also the fallback, so existing completion tests at top level stay
- *   valid).
- * - data: DATA-step statements (SET/MERGE/KEEP/...) + functions + a small set
- *   of always-relevant keywords. PROCs omitted (you don't start a PROC inside
- *   a DATA step).
- * - proc: PROC-specific statements + options from the adopted data catalogs +
- *   functions. PROCs omitted mid-step.
- * - macro: macro statements + macro functions from the adopted JSON.
- */
-function getDefaultCompletions(zone: Zone): CompletionItem[] {
+function getDefaultCompletions(zone: Zone, procName?: string): CompletionItem[] {
   const items: CompletionItem[] = [];
 
-  // Keywords — global offers all; data/macro offer a context-relevant subset
-  // plus the full set is deliberately NOT pruned away (users do sometimes type
-  // RUN/END across zones), but the ordering surfaces zone-relevant ones first.
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
       items.push({
@@ -252,9 +279,6 @@ function getDefaultCompletions(zone: Zone): CompletionItem[] {
     }
   }
 
-  // PROC names — offered at global scope (where you start a PROC) and inside
-  // macro bodies (macros often wrap PROCs). Omitted inside DATA/PROC steps
-  // where starting a new PROC is not meaningful mid-statement.
   if (zone === "global" || zone === "macro") {
     for (const [name] of Object.entries(PROC_CATALOG)) {
       items.push({
@@ -265,7 +289,6 @@ function getDefaultCompletions(zone: Zone): CompletionItem[] {
     }
   }
 
-  // Functions — offered everywhere (function calls appear in all zones).
   for (const [name, entry] of Object.entries(FUNCTION_CATALOG)) {
     const paramPreview = entry.params.map(p => p.name).join(", ");
     items.push({
@@ -276,36 +299,89 @@ function getDefaultCompletions(zone: Zone): CompletionItem[] {
     });
   }
 
-  // Zone-specific statement completions from the adopted JSON catalogs.
-  appendZoneStatements(items, zone);
-
+  appendZoneStatements(items, zone, procName);
   return items;
 }
 
-/**
- * Append zone-specific statement/keyword completions sourced from the adopted
- * server/data JSON (DATA-step statements, macro statements/functions, SQL
- * keywords). These appear as CompletionItemKind.Keyword items with
- * data.type "statement" so hover/resolve can later look them up.
- */
-function appendZoneStatements(items: CompletionItem[], zone: Zone): void {
+function appendZoneStatements(items: CompletionItem[], zone: Zone, procName?: string): void {
   const data = loadCatalogData();
-  const sources: Array<{ map: Map<string, string>; label: string }> = [];
-  if (zone === "data") {
-    sources.push({ map: data.dataStepStatements, label: "data-step statement" });
-  } else if (zone === "macro") {
-    sources.push({ map: data.macroStatements, label: "macro statement" });
-    sources.push({ map: data.macroFunctions, label: "macro function" });
-  } else if (zone === "proc") {
-    sources.push({ map: data.sqlKeywords, label: "SQL keyword" });
+  const byKey = new Map<string, CompletionItem>();
+  for (const item of items) {
+    byKey.set(`${item.kind}:${item.label.toUpperCase()}`, item);
   }
-  for (const { map } of sources) {
-    for (const name of map.keys()) {
-      items.push({
+
+  const addItem = (item: CompletionItem): void => {
+    const key = `${item.kind}:${item.label.toUpperCase()}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.data = item.data;
+      if (item.detail && !existing.detail) existing.detail = item.detail;
+      return;
+    }
+    byKey.set(key, item);
+    items.push(item);
+  };
+
+  if (zone === "data") {
+    for (const name of data.dataStepStatements.keys()) {
+      addItem({
         label: name,
         kind: CompletionItemKind.Keyword,
         data: { type: "statement", name },
       });
+    }
+  } else if (zone === "macro") {
+    for (const name of data.macroStatements.keys()) {
+      addItem({
+        label: name,
+        kind: CompletionItemKind.Keyword,
+        data: { type: "statement", name },
+      });
+    }
+    for (const name of data.macroFunctions.keys()) {
+      addItem({
+        label: name,
+        kind: CompletionItemKind.Keyword,
+        data: { type: "macro_function", name },
+      });
+    }
+  } else if (zone === "proc") {
+    const procUpper = procName?.toUpperCase();
+    if (procUpper) {
+      const pubProc = data.pubsdataProcedures.get(procUpper);
+      if (pubProc?.statements) {
+        for (const stmt of pubProc.statements) {
+          if (stmt.name && !/^PROC\b/i.test(stmt.name)) {
+            addItem({
+              label: stmt.name,
+              kind: CompletionItemKind.Keyword,
+              detail: stmt.description ? cleanDocText(stmt.description) : undefined,
+              data: { type: "statement", name: stmt.name },
+            });
+          }
+          if (stmt.name && /^PROC\b/i.test(stmt.name) && stmt.arguments) {
+            for (const arg of stmt.arguments) {
+              if (arg.name && !arg.placeholder) {
+                addItem({
+                  label: arg.name,
+                  kind: CompletionItemKind.Property,
+                  detail: arg.description ? cleanDocText(arg.description) : undefined,
+                  data: { type: "option", name: arg.name },
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+    if (!procUpper || procUpper === "SQL") {
+      for (const name of data.sqlKeywords.keys()) {
+        addItem({
+          label: name,
+          kind: CompletionItemKind.Keyword,
+          data: { type: "statement", name },
+        });
+      }
     }
   }
 }
@@ -317,12 +393,7 @@ function getLineText(doc: TextDocument, position: { line: number; character: num
   });
 }
 
-/**
- * Per RESEARCH Pitfall 5: find identifier immediately before the dot position.
- * Only activate if preceding text looks like a library reference (identifier chars).
- */
 function extractLibraryRefBeforeDot(lineText: string, dotChar: number): string | null {
-  // Walk backward from dotChar - 1, collecting identifier chars
   let i = dotChar - 1;
   let id = "";
   while (i >= 0 && /[a-zA-Z0-9_]/.test(lineText[i])) {
@@ -330,24 +401,4 @@ function extractLibraryRefBeforeDot(lineText: string, dotChar: number): string |
     i--;
   }
   return id.length > 0 ? id : null;
-}
-
-/**
- * Get all dataset entries from the symbol index.
- * Uses a practical approach since SymbolIndex doesn't expose iteration.
- */
-function getAllDatasetEntries(symbolIndex: SymbolIndex): Array<{ name: string; scope: string }> {
-  // Access the internal symbols map via (symbolIndex as any)
-  const entries: Array<{ name: string; scope: string }> = [];
-  const symbolsMap = (symbolIndex as any).symbols as Map<string, any[]>;
-  if (symbolsMap) {
-    for (const [, symbolEntries] of symbolsMap) {
-      for (const entry of symbolEntries) {
-        if (entry.kind === SYMBOL_KINDS.DATASET) {
-          entries.push({ name: entry.name, scope: entry.scope });
-        }
-      }
-    }
-  }
-  return entries;
 }

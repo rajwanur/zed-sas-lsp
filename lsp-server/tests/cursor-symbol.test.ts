@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 import { getAncestorsAtPosition } from "../src/analysis/ast-helpers.js";
-import { classifyZone, type Zone } from "../src/analysis/cursor-symbol.js";
+import { classifyZone, identifyCursorSymbol, type Zone } from "../src/analysis/cursor-symbol.js";
+import { SymbolIndex } from "../src/symbol-index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -98,6 +99,53 @@ describe("cursor-symbol helpers (Phase 2 Task 1)", () => {
 
     it("returns 'global' for an empty ancestor chain", () => {
       expect(classifyZone([])).toBe("global");
+    });
+  });
+
+  // Regression coverage for context-aware cursor-symbol classification. These
+  // cases guard against the original text-only classifier that mis-reported:
+  //  - `data=` inside a PROC as the DATA *procedure* (Issue 1)
+  //  - `libname`/`set`/`length` statements as *functions* (Issue 2)
+  //  - a genuine `length(x)` call as a statement
+  describe("identifyCursorSymbol — context-aware classification", () => {
+    function identify(code: string, line: number, character: number) {
+      const tree = parser.parse(code)!;
+      const doc = { getText: () => code, uri: "file:///t.sas", version: 1 } as any;
+      return identifyCursorSymbol({ line, character }, doc, tree.rootNode, new SymbolIndex());
+    }
+
+    it("classifies `data=` inside a PROC as OPTION, not PROC", () => {
+      // proc print data=sashelp.cars;  — 'data' keyword at line 0, char 11
+      const sym = identify("proc print data=sashelp.cars;\nrun;\n", 0, 11);
+      expect(sym?.kind).toBe("option");
+    });
+
+    it("classifies `keep=` inside a data_set_option as OPTION", () => {
+      // data b; set a(keep=x y); run;  — 'keep' at line 1, char 9
+      const sym = identify("data b;\n  set a(keep=x y);\nrun;\n", 1, 9);
+      expect(sym?.kind).toBe("option");
+    });
+
+    it("classifies a leading `libname` statement keyword as STATEMENT, not FUNCTION", () => {
+      const sym = identify('libname mylib "c:/x";\n', 0, 2);
+      expect(sym?.kind).toBe("statement");
+    });
+
+    it("classifies a leading `set` statement keyword as STATEMENT, not FUNCTION", () => {
+      const sym = identify("data b;\n  set a;\nrun;\n", 1, 2);
+      expect(sym?.kind).toBe("statement");
+    });
+
+    it("classifies a leading `length` statement keyword as STATEMENT, not FUNCTION", () => {
+      // length x 8;  — 'length' at line 0, char 0
+      const sym = identify("data a;\n  length x 8;\nrun;\n", 1, 2);
+      expect(sym?.kind).toBe("statement");
+    });
+
+    it("classifies a genuine `length(x)` function call as FUNCTION, not STATEMENT", () => {
+      // data a; y = length(x); run;  — 'length' at line 1, char 7
+      const sym = identify("data a;\n  y = length(x);\nrun;\n", 1, 7);
+      expect(sym?.kind).toBe("function");
     });
   });
 });

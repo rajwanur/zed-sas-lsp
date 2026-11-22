@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { SymbolIndex } from "../src/symbol-index.js";
 import { handleHover } from "../src/hover.js";
+import { setEncoding } from "../src/utils/position.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -111,10 +112,10 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
   });
 
   describe("Unknown-identifier behavior (HOV-03)", () => {
-    it("returns null when hovering an unknown identifier with no catalog match", () => {
-      // A plain variable name has no catalog documentation.
-      const code = "data a;\n  myvar = 1;\nrun;\n";
-      const result = hover(code, 1, 2);
+    it("returns null when hovering an undeclared/unassigned identifier with no catalog match", () => {
+      // An unattributed/unassigned identifier has no local or catalog metadata.
+      const code = "data a;\n  set b;\n  keep totally_unknown_xyz;\nrun;\n";
+      const result = hover(code, 2, 9);
       expect(result).toBeNull();
     });
   });
@@ -146,6 +147,322 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       const code = "data a;\n  x = 1;\nrun;\n";
       const result = hover(code, 2, 1);
       expect(result).not.toBeNull();
+    });
+  });
+
+  // Regression: hovering a PROC/data-set OPTION keyword must show option
+  // documentation, NOT the DATA *procedure* (Issue 1). And statement keywords
+  // (libname/set/length) must render as statements, not functions (Issue 2).
+  describe("context-aware option + statement hovers", () => {
+    it("`data=` in a PROC shows OPTION documentation, not the DATA procedure", () => {
+      // proc print data=sashelp.cars;  — 'data' at line 0, char 11
+      const code = "proc print data=sashelp.cars;\nrun;\n";
+      const result = hover(code, 0, 11);
+      expect(result).not.toBeNull();
+      const md = (result!.contents as { value: string }).value;
+      expect(md).toContain("DATA=");
+      expect(md.toLowerCase()).toContain("option");
+      // Must NOT render the DATA *procedure* hover (the original bug).
+      expect(md).not.toMatch(/PROC DATA/i);
+      expect(md).not.toMatch(/\*\(procedure\)/i);
+    });
+
+    it("`keep=` data-set option shows data-set option documentation", () => {
+      // data b; set a(keep=x y); run;  — 'keep' at line 1, char 9
+      const code = "data b;\n  set a(keep=x y);\nrun;\n";
+      const result = hover(code, 1, 9);
+      expect(result).not.toBeNull();
+      const md = (result!.contents as { value: string }).value.toLowerCase();
+      expect(md).toContain("option");
+    });
+
+    it("a `libname` statement renders as a statement, not a function", () => {
+      const code = 'libname mylib "c:/x";\n';
+      const result = hover(code, 0, 2);
+      expect(result).not.toBeNull();
+      const md = (result!.contents as { value: string }).value.toLowerCase();
+      expect(md).toContain("statement");
+      expect(md).not.toMatch(/\*\(function\)/i);
+    });
+
+    it("a genuine `length(x)` call renders as a function, not a statement", () => {
+      // data a; y = length(x); run;  — 'length' at line 1, char 7
+      const code = "data a;\n  y = length(x);\nrun;\n";
+      const result = hover(code, 1, 7);
+      // A function hover may or may not have catalog docs, but it must never
+      // classify as a statement.
+      if (result) {
+        const md = (result!.contents as { value: string }).value.toLowerCase();
+        expect(md).not.toMatch(/\*\(statement\)/i);
+      }
+    });
+  });
+
+  describe("Phase 3 enriched hovers (formats, macro funcs, user macros/vars, per-PROC options, CALL routines)", () => {
+    it("resolves format specifiers like best12. and yymmdd10.", () => {
+      const code = "data a;\n  format x best12. dt yymmdd10.;\nrun;\n";
+      const resBest = hover(code, 1, 12);
+      expect(resBest).not.toBeNull();
+      expect((resBest!.contents as { value: string }).value.toLowerCase()).toContain("format");
+
+      const resDate = hover(code, 1, 24);
+      expect(resDate).not.toBeNull();
+      expect((resDate!.contents as { value: string }).value.toLowerCase()).toContain("yymmdd");
+    });
+
+    it("resolves macro functions like %sysfunc", () => {
+      const code = "%let n = %sysfunc(today());\n";
+      const res = hover(code, 0, 11);
+      expect(res).not.toBeNull();
+      const md = (res!.contents as { value: string }).value;
+      expect(md.toUpperCase()).toContain("SYSFUNC");
+    });
+
+    it("resolves user-defined %macro signature and &var / &SYSDATE hover", () => {
+      const code = `%macro summarize(ds, var=age);\n  %put &ds &sysdate;\n%mend summarize;\n%summarize(sashelp.class);\n`;
+      const macroCallHover = hover(code, 3, 3);
+      expect(macroCallHover).not.toBeNull();
+      expect((macroCallHover!.contents as { value: string }).value).toContain("%summarize(ds, var=age)");
+
+      const autoHover = hover(code, 1, 13);
+      expect(autoHover).not.toBeNull();
+      expect((autoHover!.contents as { value: string }).value).toContain("SYSDATE");
+
+      const paramHover = hover(code, 1, 8);
+      expect(paramHover).not.toBeNull();
+      expect((paramHover!.contents as { value: string }).value).toContain("&ds");
+    });
+
+    it("resolves per-PROC option hover inside PROC REPORT and CALL routine hover", () => {
+      const procCode = "proc report data=sashelp.class bypageno=1;\n  column name;\nrun;\n";
+      const optHover = hover(procCode, 0, 33);
+      expect(optHover).not.toBeNull();
+      expect((optHover!.contents as { value: string }).value).toContain("PROC REPORT option");
+
+      const callCode = "data _null_;\n  call symputx('a', 1);\nrun;\n";
+      const callHover = hover(callCode, 1, 9);
+      expect(callHover).not.toBeNull();
+      expect((callHover!.contents as { value: string }).value).toContain("SYMPUTX");
+    });
+  });
+
+  describe("Hover regressions (nested boundary, macro scopes, DATA vars, FCMP, UTF-8)", () => {
+    it("resolves nested function calls at the exact first character after `(`", () => {
+      const code = "data a;\n  k = upcase(trim(left(x)));\n  c = compbl(tranwrd(s, 'a', 'b'));\nrun;\n";
+      const upcaseRes = hover(code, 1, 6);
+      const trimRes = hover(code, 1, 13);
+      const leftRes = hover(code, 1, 18);
+      const compblRes = hover(code, 2, 6);
+      const tranwrdRes = hover(code, 2, 13);
+
+      expect((upcaseRes!.contents as { value: string }).value).toContain("### UPCASE");
+      expect((trimRes!.contents as { value: string }).value).toContain("### TRIM");
+      expect((leftRes!.contents as { value: string }).value).toContain("### LEFT");
+      expect((compblRes!.contents as { value: string }).value).toContain("### COMPBL");
+      expect((tranwrdRes!.contents as { value: string }).value).toContain("### TRANWRD");
+
+      const sysCode = "%let d = %sysfunc(getoption(work));\n";
+      const getOpt = hover(sysCode, 0, 18);
+      expect(getOpt).not.toBeNull();
+      expect((getOpt!.contents as { value: string }).value).toContain("### GETOPTION");
+    });
+
+    it("does not misreport outer function when hovering an argument right after `(`", () => {
+      const code = "data a;\n  s = strip(unknown_arg);\nrun;\n";
+      const res = hover(code, 1, 12);
+      expect(res).toBeNull();
+    });
+
+    it("resolves macro-local %local/%let, %do loop vars, SQL INTO :var, CALL SYMPUTX, double-quoted &var, and param at `(` boundary", () => {
+      const code = [
+        "%macro calc(ds=, limit=10);",
+        "  %local total;",
+        "  %let total = %eval(&limit + 5);",
+        "  %do idx = 1 %to &total;",
+        '    %put "Item &idx of &total in &ds";',
+        "  %end;",
+        "  proc sql noprint;",
+        "    select count(*) into :sql_cnt trimmed from &ds;",
+        "  quit;",
+        "  data _null_;",
+        '    call symputx("dyn_var", 1);',
+        "    x = &dyn_var + &sql_cnt;",
+        "  run;",
+        "%mend calc;",
+      ].join("\n");
+
+      // Parameter at first char after `(`: 'd' of ds at line 0, char 12
+      const dsParam = hover(code, 0, 12);
+      expect(dsParam).not.toBeNull();
+      expect((dsParam!.contents as { value: string }).value).toContain("&ds *(macro parameter");
+
+      // Local variable `%let` value preview at reference inside %do (line 3, &total)
+      const totalRef = hover(code, 3, 19);
+      expect(totalRef).not.toBeNull();
+      const totalMd = (totalRef!.contents as { value: string }).value;
+      expect(totalMd).toContain("local to `%calc`");
+      expect(totalMd).toContain("%eval(&limit + 5)");
+
+      // &idx inside double-quoted string in %put (and compute col dynamically)
+      const putLine = code.split("\n")[4];
+      const idxCol = putLine.indexOf("&idx") + 1;
+      const idxInStr = hover(code, 4, idxCol);
+      expect(idxInStr).not.toBeNull();
+      expect((idxInStr!.contents as { value: string }).value).toContain("&idx");
+      expect((idxInStr!.contents as { value: string }).value).toContain("%do");
+
+      // Double-quoted &var inside DATA step assignment string
+      const dsQuoteCode = '%let qvar = hello;\ndata _null_;\n  msg = "Say &qvar";\nrun;\n';
+      const dsQuoteCol = dsQuoteCode.split("\n")[2].indexOf("&qvar") + 2;
+      const dsQuoteHover = hover(dsQuoteCode, 2, dsQuoteCol);
+      expect(dsQuoteHover).not.toBeNull();
+      expect((dsQuoteHover!.contents as { value: string }).value).toContain("&qvar");
+      expect((dsQuoteHover!.contents as { value: string }).value).toContain("hello");
+
+      // &dyn_var and &sql_cnt inside macro DATA step (line 11)
+      const dynRef = hover(code, 11, 9);
+      expect(dynRef).not.toBeNull();
+      expect((dynRef!.contents as { value: string }).value).toContain("CALL SYMPUT/SYMPUTX");
+
+      const sqlRef = hover(code, 11, 20);
+      expect(sqlRef).not.toBeNull();
+      expect((sqlRef!.contents as { value: string }).value).toContain("PROC SQL INTO");
+    });
+
+    it("resolves DATA step variable declarations, attributes, arrays, and assignments without statement/PROC false positives", () => {
+      const code = [
+        "data out;",
+        "  length txt $50;",
+        "  format dt date9.;",
+        "  informat raw yymmdd10.;",
+        '  label x = "Derived";',
+        "  attrib status length=$10 format=$10.;",
+        "  retain seq 0;",
+        "  array vals{3} v1-v3;",
+        "  mean = seq + 1;",
+        "  x = vals[1];",
+        "run;",
+      ].join("\n");
+
+      const txtHover = hover(code, 1, 9);
+      expect((txtHover!.contents as { value: string }).value).toContain("Character (`$50`)");
+
+      const dtHover = hover(code, 2, 9);
+      expect((dtHover!.contents as { value: string }).value).toContain("Format: `date9.`");
+
+      const rawHover = hover(code, 3, 11);
+      expect((rawHover!.contents as { value: string }).value).toContain("Informat: `yymmdd10.`");
+
+      const statusHover = hover(code, 5, 10);
+      expect((statusHover!.contents as { value: string }).value).toContain("`$10.`");
+
+      const seqHover = hover(code, 6, 9);
+      expect((seqHover!.contents as { value: string }).value).toContain("Retained (initial: `0`)");
+
+      const arrHover = hover(code, 7, 9);
+      expect((arrHover!.contents as { value: string }).value).toContain("DATA step array");
+
+      // `mean` variable must NOT misclassify as PROC MEANS
+      const meanHover = hover(code, 8, 3);
+      expect((meanHover!.contents as { value: string }).value).toContain("DATA step variable");
+      expect((meanHover!.contents as { value: string }).value).not.toContain("PROC MEANS");
+
+      // `x` variable must NOT misclassify as global X statement
+      const xHover = hover(code, 9, 2);
+      expect((xHover!.contents as { value: string }).value).toContain("Label: \"Derived\"");
+      expect((xHover!.contents as { value: string }).value).toContain("Assigned at line 10");
+      expect((xHover!.contents as { value: string }).value).not.toContain("*(statement)*");
+    });
+
+    it("resolves user-defined PROC FCMP functions at definition and call site", () => {
+      const code = [
+        "proc fcmp outlib=work.funcs.math;",
+        "  function bmi_calc(wt, ht);",
+        "    return(wt / (ht ** 2));",
+        "  endsub;",
+        "run;",
+        "data a;",
+        "  val = bmi_calc(70, 1.75);",
+        "run;",
+      ].join("\n");
+
+      const defHover = hover(code, 1, 12);
+      expect(defHover).not.toBeNull();
+      expect((defHover!.contents as { value: string }).value).toContain("bmi_calc(wt, ht)");
+      expect((defHover!.contents as { value: string }).value).toContain("PROC FCMP function");
+
+      const callHover = hover(code, 6, 10);
+      expect(callHover).not.toBeNull();
+      expect((callHover!.contents as { value: string }).value).toContain("bmi_calc(wt, ht)");
+      expect((callHover!.contents as { value: string }).value).toContain("Defined in `t.sas` at line 2");
+    });
+
+    it("maps UTF-8 incoming hover positions accurately past multi-byte characters (Zed encoding)", () => {
+      setEncoding("utf-8");
+      try {
+        // '—' is 3 UTF-8 bytes (1 UTF-16 code unit); '±' is 2 UTF-8 bytes (1 UTF-16 unit).
+        const code = "data a;\n  /* — ± */ x = substr('abc', 1, 2);\nrun;\n";
+        const line1 = code.split("\n")[1];
+        const xUtf8Col = Buffer.byteLength(line1.slice(0, line1.indexOf("x =")), "utf8");
+        const substrUtf8Col = Buffer.byteLength(line1.slice(0, line1.indexOf("substr")), "utf8");
+
+        const xHover = hover(code, 1, xUtf8Col);
+        expect(xHover).not.toBeNull();
+        expect((xHover!.contents as { value: string }).value).toContain("### x *(DATA step variable)*");
+
+        const subHover = hover(code, 1, substrUtf8Col);
+        expect(subHover).not.toBeNull();
+        expect((subHover!.contents as { value: string }).value).toContain("### SUBSTR");
+      } finally {
+        setEncoding("utf-16");
+      }
+    });
+  });
+
+  describe("Documentation sanitization & layout", () => {
+    it("decodes HTML entities and strips italic *...* markers in function and statement syntax", () => {
+      const fnCode = [
+        "data a;",
+        "  y = yrdif(s, e, 'ACT/ACT');",
+        "  c = compress(x, ' ', 'k');",
+        "  n = intck('day', s, e);",
+        "  m = allcomb(5, 2, of x1-x5);",
+        "run;",
+      ].join("\n");
+
+      for (const [lineIdx, fnName] of [
+        [1, "yrdif"],
+        [2, "compress"],
+        [3, "intck"],
+        [4, "allcomb"],
+      ] as const) {
+        const col = fnCode.split("\n")[lineIdx].indexOf(fnName) + 1;
+        const res = hover(fnCode, lineIdx, col);
+        expect(res).not.toBeNull();
+        const md = (res!.contents as { value: string }).value;
+        expect(md).not.toMatch(/&(?:lt|gt|amp|quot|apos);/i);
+        expect(md).not.toMatch(/<\/?(?:i|b|sub|sup)\s*>|<br\s*\/?>/i);
+        expect(md).toContain("- `");
+        expect(md).not.toContain("| Name |");
+      }
+
+      const yrdifMd = (hover(fnCode, 1, fnCode.split("\n")[1].indexOf("yrdif") + 1)!.contents as { value: string }).value;
+      expect(yrdifMd).toContain("YRDIF (start-date, end-date, <basis>)");
+
+      const allcombMd = (hover(fnCode, 4, fnCode.split("\n")[4].indexOf("allcomb") + 1)!.contents as { value: string }).value;
+      expect(allcombMd).toContain("ALLCOMB (count, k, variable-1, …, variable-n)");
+
+      const lenStmtHover = hover("data a;\n  length c $10;\nrun;\n", 1, 2);
+      expect(lenStmtHover).not.toBeNull();
+      const lenMd = (lenStmtHover!.contents as { value: string }).value;
+      expect(lenMd).not.toMatch(/&(?:lt|gt|amp|quot|apos);/i);
+      expect(lenMd).toContain("LENGTH  variable-specification(s)<DEFAULT=n>;");
+
+      const titleStmtHover = hover("title 'Summary';\n", 0, 1);
+      expect(titleStmtHover).not.toBeNull();
+      const titleMd = (titleStmtHover!.contents as { value: string }).value;
+      expect(titleMd).not.toMatch(/&(?:lt|gt|amp|quot|apos);/i);
+      expect(titleMd).toContain("TITLE <1-10><ods-format-options><text-options><'text-string'>;");
     });
   });
 });

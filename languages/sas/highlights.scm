@@ -1,47 +1,62 @@
 ; SAS Syntax Highlighting for Zed
-; Source: tree-sitter-sas/src/node-types.json + Zed verified capture names
-; Ordered lowest priority (left) to highest (right) per Zed resolution rules
+; Ordered general -> specific (Zed resolves overlapping captures last-wins).
+; IMPORTANT: Never capture container blocks (macro_definition, macro_do_block, etc.)
+; or else last-wins overrides nested SAS/SQL/DATA highlighting inside macros!
 
-; --- Comments ---
-(block_comment) @comment
-(line_comment) @comment
-(macro_comment) @comment
-
-; --- Strings ---
-(quoted_string) @string
-
-; --- Numbers ---
-(number) @number
-
-; --- Punctuation ---
+; --- Punctuation & Brackets ---
 ";" @punctuation.delimiter
 "." @punctuation.delimiter
 "," @punctuation.delimiter
+":" @punctuation.delimiter
 
-; --- Operators (from binary_expression field) ---
+"(" @punctuation.bracket
+")" @punctuation.bracket
+"[" @punctuation.bracket
+"]" @punctuation.bracket
+"{" @punctuation.bracket
+"}" @punctuation.bracket
+
+; --- Operators ---
+"=" @operator
 (binary_expression operator: _ @operator)
+(unary_expression operator: _ @operator)
+(macro_binary_expression operator: _ @operator)
+(comparison_operator) @operator
 
-; --- Keywords: SAS control flow (anonymous nodes) ---
-; These are anonymous (un-named) nodes in the grammar, matched by literal.
-; Verified against tree-sitter-sas/src/node-types.json anonymous types.
+; --- Keywords: Step & Control Flow ---
+"data" @keyword
+"proc" @keyword
+"run" @keyword
+"quit" @keyword
+"cancel" @keyword
 "if" @keyword
 "then" @keyword
 "else" @keyword
 "do" @keyword
 "end" @keyword
-"run" @keyword
-"quit" @keyword
 "to" @keyword
 "by" @keyword
 "while" @keyword
 "until" @keyword
+"over" @keyword
+"select" @keyword
+"when" @keyword
+"otherwise" @keyword
+"leave" @keyword
+"continue" @keyword
 "return" @keyword
 "goto" @keyword
-"where" @keyword
+"link" @keyword
+"stop" @keyword
+"abort" @keyword
+
+; --- Keywords: DATA Step ---
 "set" @keyword
 "merge" @keyword
 "update" @keyword
 "modify" @keyword
+"where" @keyword
+"also" @keyword
 "output" @keyword
 "delete" @keyword
 "retain" @keyword
@@ -56,192 +71,199 @@
 "label" @keyword
 "input" @keyword
 "put" @keyword
+"infile" @keyword
+"file" @keyword
 "call" @keyword
-"select" @keyword
-"when" @keyword
-"otherwise" @keyword
-"not" @keyword
+"cards" @keyword
+"cards4" @keyword
+"datalines" @keyword
+"datalines4" @keyword
+"declare" @keyword
+"hash" @keyword
+"hiter" @keyword
+"descending" @keyword
+"notsorted" @keyword
+"of" @keyword
+
+; --- Keywords: Logical, Expressions & PROC SQL ---
 "and" @keyword
 "or" @keyword
+"not" @keyword
 "in" @keyword
+"between" @keyword
+"is" @keyword
+"missing" @keyword
+"null" @keyword
+"exists" @keyword
+"calculated" @keyword
+"distinct" @keyword
+"all" @keyword
+"as" @keyword
+"on" @keyword
+"asc" @keyword
+"desc" @keyword
+"case" @keyword
+"from" @keyword
+"join" @keyword
+"inner" @keyword
+"left" @keyword
+"right" @keyword
+"full" @keyword
+"outer" @keyword
+"cross" @keyword
+"group" @keyword
+"having" @keyword
+"order" @keyword
+"create" @keyword
+"table" @keyword
+"view" @keyword
+"insert" @keyword
+"into" @keyword
+"values" @keyword
+"alter" @keyword
+"connect" @keyword
+"disconnect" @keyword
+"reset" @keyword
+"describe" @keyword
+"validate" @keyword
+"union" @keyword
+"intersect" @keyword
+"except" @keyword
+"corr" @keyword
+"trimmed" @keyword
+"separated" @keyword
 
-; --- Section markers ---
-"data" @keyword
-"proc" @keyword
+; --- Keywords: Global Statements ---
+"libname" @keyword
+"filename" @keyword
+"options" @keyword
+"option" @keyword
+"title" @keyword
+"footnote" @keyword
+"ods" @keyword
+"dm" @keyword
 
-; --- PROC REPORT keywords (column/define/compute/endcomp/break/rbreak/order/line) ---
+; --- Keywords: Specialized PROCs & Consolidated PROC Statements ---
+"copy" @keyword
+"out" @keyword
+"model" @keyword
+"tables" @keyword
+"value" @keyword
+"invalue" @keyword
+"picture" @keyword
+"statgraph" @keyword
 "column" @keyword
+"columns" @keyword
 "define" @keyword
 "compute" @keyword
 "endcomp" @keyword
 "break" @keyword
 "rbreak" @keyword
-"order" @keyword
 "line" @keyword
-; DEFINE usage keywords (display/group/analysis/across/order/computed)
-(report_usage_keyword) @keyword
-
-; --- PROC MEANS / FREQ / UNIVARIATE statement keywords ---
-; Keyed off keyword literals (not node types) because GLR conflict resolution
-; routes some statements to differently-named nodes (e.g. 'var' -> tabulate_var_statement,
-; 'histogram' -> sgplot_histogram_statement). The keyword token is always present
-; regardless of which statement rule wins, so literal keying is robust.
-"var" @keyword
-"class" @keyword
-"freq" @keyword
-"weight" @keyword
-"id" @keyword
-"types" @keyword
-"ways" @keyword
-"tables" @keyword
-"exact" @keyword
-"test" @keyword
-"histogram" @keyword
-"probplot" @keyword
-"qqplot" @keyword
-"cdfplot" @keyword
-"inset" @keyword
-
-; --- PROC FCMP / TTEST / LIFETEST statement keywords (Phase 3 G15-G17) ---
-; Literal-keyword captures, valid only for keywords that the grammar registers
-; as anonymous token types. NOT all PROC statement keywords qualify: `paired`,
-; `time`, `strata` use grammar rules that get GLR-routed away at runtime (no
-; anonymous token is registered), and `outlib`/`cmplib` are consumed by
-; proc_option_key (never standalone tokens) — capturing those here makes Zed's
-; query loader reject the ENTIRE highlights query with "Invalid node type",
-; disabling all SAS highlighting. Only capture validated anonymous tokens.
+"before" @keyword
+"after" @keyword
+"display" @keyword
+"analysis" @keyword
+"across" @keyword
+"computed" @keyword
+"style" @keyword
 "function" @keyword
 "subroutine" @keyword
 "endsub" @keyword
 "outargs" @keyword
-"return" @keyword
+"index" @keyword
+"transcode" @keyword
 
-; --- PROC IMPORT / EXPORT wizard body-statement keywords (Phase 3 G19) ---
-; These were previously only recognized on the header line via proc_options;
-; G19 added them as body statements (the SAS-wizard multi-line style), so they
-; now appear as leading keywords in the proc body and need their own capture.
-"getnames" @keyword
-"datarow" @keyword
-"guessingrows" @keyword
-"putnames" @keyword
-"sheet" @keyword
-"range" @keyword
+(proc_statement_keyword) @keyword
+(report_usage_keyword) @keyword
+(x_statement) @keyword
 
-; --- Shared PROC option keywords (Phase 3 — baseline set) ---
-; Each literal here is a registered anonymous token (aliased in proc_option_key),
-; validated by the highlights.test.ts guard to prevent the "one bad literal
-; disables all highlighting" failure. Note: "in" is already captured at the
-; logical-operator group above (line 66) and is the same anonymous token, so it
-; is not repeated here.
-"library" @keyword
-"file" @keyword
-"memtype" @keyword
+; --- Macro Directives (token-level only) ---
+"%macro" @preproc
+"%mend" @preproc
+"%do" @preproc
+"%end" @preproc
+"%to" @preproc
+"%by" @preproc
+"%while" @preproc
+"%until" @preproc
+"%if" @preproc
+"%then" @preproc
+"%else" @preproc
+"%let" @preproc
+"%global" @preproc
+"%local" @preproc
+"%put" @preproc
+"%goto" @preproc
+"%return" @preproc
+"%abort" @preproc
+"%symdel" @preproc
+"%include" @preproc
 
-; --- Function calls (base SAS) ---
-(function_call
-  name: (identifier) @function)
-
-; --- Assignment targets (variable context) ---
+; --- Variables, Parameters, Properties, Constructors, Types, Functions & Labels ---
 (assignment_statement
   target: (identifier) @variable)
+(sum_statement
+  target: (identifier) @variable)
+(macro_let_statement
+  name: (identifier) @variable)
+(macro_parameter
+  name: (identifier) @variable.parameter)
 
-; --- ODS statements ---
-(ods_statement) @keyword
+(proc_option_key) @property
+(data_set_option_key) @property
 
-; --- Macro language constructs (D-02: @preproc for visual distinction) ---
-; These container captures tint the whole macro block. The individual % keyword
-; tokens are captured as @keyword in the macro-keywords section at the end of
-; this file, which takes precedence at their exact token ranges (Zed resolves
-; overlapping captures last-wins) so the keywords stand out against the tint.
-(macro_definition) @preproc
-(macro_do_block) @preproc
-(macro_let_statement) @preproc
-(macro_global_statement) @preproc
-(macro_if_statement) @preproc
-(macro_local_statement) @preproc
-(macro_call_statement) @preproc
-(macro_put_statement) @preproc
-
-; --- Macro functions (distinct from base SAS functions) ---
-; The individual %function keyword tokens are captured by the explicit literal
-; captures in the macro-keywords section at the end of this file (which fire on
-; every built-in macro function regardless of whether the name field binds).
-
-; --- Macro variable references (D-01: @constant) ---
-(macro_variable_reference) @constant
-
-; --- Section headers (D-03: @constructor for DATA/PROC names) ---
 (data_step
   name: (data_name) @constructor)
-; proc_step wraps a single proc_generic_step child. Every PROC (copy, means,
-; sql, ...) now flows through proc_generic_step, which carries the proc name as
-; field('name', $.proc_name) -- a plain identifier. So the proc-name highlight
-; comes from this field capture; no per-proc name-keyword literals are needed.
 (proc_generic_step
   name: (proc_name) @constructor)
 
-; --- PROC option keys / flags (Phase 3) — node-capture baseline.
-; The per-proc option_key / option_flag rules were collapsed into single merged
-; rules (proc_option_key / proc_option_flag) to shrink parser.c. Every
-; recognized option key (data, out, library, dbms, noprint, ...) and every
-; boolean flag is captured here by node type, so highlighting is uniform across
-; all PROCs. Node-type captures always load (never trigger "invalid node type").
-(proc_option_key) @keyword
-(proc_option_flag) @keyword
+(gtl_define_block
+  name: (identifier) @type)
 
-; --- SQL clauses (D-08: @type for visual distinction) ---
-(sql_select_list) @type
-(sql_from_clause) @type
-(sql_where_clause) @type
-(sql_join_clause) @type
-(sql_group_by_clause) @type
-(sql_having_clause) @type
-(sql_order_by_clause) @type
+(macro_definition
+  name: (identifier) @function)
+(fcmp_function_block
+  name: (identifier) @function)
+(fcmp_subroutine_block
+  name: (identifier) @function)
+(function_call
+  name: (identifier) @function)
+(call_statement
+  name: (identifier) @function)
+(method_call
+  method: (identifier) @function.method)
+(macro_function_call
+  name: (macro_function_name) @function)
+(macro_quoting_function
+  name: (macro_function_name) @function)
+(macro_call_statement
+  name: (macro_call_name) @function)
 
-; --- Format/Informat statements (D-01: @attribute) ---
-(format_statement) @attribute
-(informat_statement) @attribute
+(macro_label_statement
+  name: (macro_call_name) @label)
+(macro_goto_statement
+  (identifier) @label)
+(goto_statement
+  (identifier) @label)
+(link_statement
+  (identifier) @label)
 
-; --- Global statement keywords (highlight the container) ---
-(global_statement) @keyword
+; --- Formats, Literals, Constants, Strings & Comments (highest precedence) ---
+(format_specifier) @attribute
+(missing_value) @constant.builtin
+(number) @number
 
-; --- Macro keywords (SAS macro language: %macro/%mend/%do/%end/...) ---
-; These are anonymous (un-named) nodes in the grammar, matched by literal -- the
-; same pattern as the base-SAS control-flow keywords above. Placed last so they
-; win over the @preproc container captures at each keyword's exact token range,
-; making the macro keywords visually distinct from the tinted macro body.
-"%macro" @keyword
-"%mend" @keyword
-"%do" @keyword
-"%end" @keyword
-"%to" @keyword
-"%by" @keyword
-"%while" @keyword
-"%until" @keyword
-"%if" @keyword
-"%then" @keyword
-"%else" @keyword
-"%let" @keyword
-"%global" @keyword
-"%local" @keyword
-"%put" @keyword
+(date_literal) @string.special
+(time_literal) @string.special
+(datetime_literal) @string.special
+(hex_literal) @string.special
 
-; --- Macro function names (%sysfunc/%scan/%eval/...) ---
-; Anonymous keyword tokens for SAS built-in macro functions. Captured as
-; @function to match the named-node capture in macro_function_call above, so
-; all macro function references -- whether the named field binds or the bare
-; keyword appears -- share the function color.
-"%sysfunc" @function
-"%scan" @function
-"%substr" @function
-"%upcase" @function
-"%lowcase" @function
-"%length" @function
-"%index" @function
-"%eval" @function
-"%sysevalf" @function
-"%str" @function
-"%nrstr" @function
-"%bquote" @function
-"%nrbquote" @function
-"%unquote" @function
+(name_literal) @variable
+(quoted_string) @string
+(macro_variable_reference) @constant
+
+(block_comment) @comment
+(line_comment) @comment
+(macro_comment) @comment
+(separator_comment) @comment

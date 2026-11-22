@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 import { handleSignatureHelp } from "../src/signature-help.js";
+import { SymbolIndex } from "../src/symbol-index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -151,6 +152,40 @@ describe("Signature Help Handler", () => {
         expect(result).not.toBeNull();
         expect(result!.signatures[0].label).toContain("SUBSTR");
       }
+    });
+  });
+
+  describe("Macro signature help", () => {
+    it("returns signature help for user-defined %macro calls with active parameter tracking", () => {
+      const code = "%macro build_tbl(indata, outdata=work.out, where=%str());\n%mend build_tbl;\n%build_tbl(adam.adsl, \n";
+      const tree = parser.parse(code)!;
+      const index = new SymbolIndex();
+      index.updateFile("file:///test.sas", tree.rootNode, code);
+      const documents = createMockDocuments(new Map([["file:///test.sas", code]]));
+
+      const result = handleSignatureHelp(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 2, character: 22 } },
+        documents,
+        parser,
+        index
+      );
+
+      expect(result).not.toBeNull();
+      expect(result!.signatures[0].label).toContain("%build_tbl(indata, outdata=work.out");
+      expect(result!.signatures[0].parameters?.length).toBe(3);
+      expect(result!.activeParameter).toBe(1);
+    });
+
+    it("returns signature help for built-in macro functions like %scan(", () => {
+      const code = "%let w = %scan(&list, \n";
+      const documents = createMockDocuments(new Map([["file:///test.sas", code]]));
+      const result = handleSignatureHelp(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 22 } },
+        documents,
+        parser
+      );
+      expect(result).not.toBeNull();
+      expect(result!.signatures[0].label).toContain("%SCAN(");
     });
   });
 });

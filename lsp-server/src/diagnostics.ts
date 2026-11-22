@@ -6,7 +6,7 @@ import { DIAGNOSTIC_CODES } from "./analysis/node-types.js";
 /**
  * Derive a user-friendly error message from a tree-sitter node.
  * Per D-08: MISSING nodes get specific messages based on expected symbol.
- * ERROR nodes get a generic fallback message.
+ * ERROR nodes include a concise token snippet when available.
  */
 function deriveErrorMessage(node: SyntaxNode): string {
   if (node.isMissing) {
@@ -20,7 +20,13 @@ function deriveErrorMessage(node: SyntaxNode): string {
     if (type === "identifier") return "Missing identifier";
     return `Missing ${type}`;
   }
-  // Per D-08: Generic ERROR fallback
+
+  const rawSource = node.children.find(c => c.text.trim().length > 0)?.text ?? node.text;
+  const collapsed = rawSource.replace(/\s+/g, " ").trim();
+  const snippet = collapsed.slice(0, 24);
+  if (snippet && !snippet.includes("UNEXPECTED")) {
+    return `Syntax error: unexpected '${snippet}'`;
+  }
   return "Syntax error: unexpected construct";
 }
 
@@ -33,6 +39,7 @@ function deriveDiagnosticCode(node: SyntaxNode): string {
   if (node.isMissing) {
     if (node.type === ";") return DIAGNOSTIC_CODES.MISSING_SEMICOLON;
     if (node.type === "end") return DIAGNOSTIC_CODES.MISSING_END;
+    if (node.type === "%end" || node.type === "%mend") return DIAGNOSTIC_CODES.MISSING_MACRO_END;
     if (node.type === "run") return DIAGNOSTIC_CODES.MISSING_RUN;
     if (node.type === "quit") return DIAGNOSTIC_CODES.MISSING_QUIT;
     return DIAGNOSTIC_CODES.UNCLOSED_CONSTRUCT;
@@ -49,14 +56,14 @@ function deriveDiagnosticCode(node: SyntaxNode): string {
  * Per D-07: Suppresses cascading errors -- when an ERROR node is found,
  * its children are NOT walked. Only the outermost error per subtree is reported.
  */
-export function collectErrors(rootNode: SyntaxNode): Diagnostic[] {
+export function collectErrors(rootNode: SyntaxNode, sourceText?: string): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
 
   function walk(node: SyntaxNode): void {
     if (node.isError) {
       diagnostics.push({
         severity: 1 as DiagnosticSeverity, // Error = 1
-        range: nodeToRange(node),
+        range: nodeToRange(node, sourceText),
         message: deriveErrorMessage(node),
         source: "sas",
         code: deriveDiagnosticCode(node),
@@ -67,7 +74,7 @@ export function collectErrors(rootNode: SyntaxNode): Diagnostic[] {
     if (node.isMissing) {
       diagnostics.push({
         severity: 1 as DiagnosticSeverity,
-        range: nodeToRange(node),
+        range: nodeToRange(node, sourceText),
         message: deriveErrorMessage(node),
         source: "sas",
         code: deriveDiagnosticCode(node),

@@ -116,4 +116,72 @@ describe("Code Actions (DIAG-03)", () => {
       expect(actions.length).toBe(2);
     });
   });
+
+  describe("Phase 3 quick fixes (missing %END/%MEND, unbalanced PROC, undeclared variable)", () => {
+    it("produces %END; vs %MEND; quick fixes for missing-mend code", () => {
+      const endDiag = makeDiagnostic("sas.syntax.missing-mend");
+      endDiag.message = "Missing %END";
+      const endActions = handleCodeAction({
+        textDocument: { uri: TEST_URI },
+        range: endDiag.range,
+        context: { diagnostics: [endDiag] },
+      });
+      expect(endActions[0].title).toBe("Add missing %END;");
+      expect(endActions[0].edit!.changes![TEST_URI][0].newText).toBe("\n%end;");
+
+      const mendDiag = makeDiagnostic("sas.syntax.missing-mend");
+      mendDiag.message = "Missing %MEND";
+      const mendActions = handleCodeAction({
+        textDocument: { uri: TEST_URI },
+        range: mendDiag.range,
+        context: { diagnostics: [mendDiag] },
+      });
+      expect(mendActions[0].title).toBe("Add missing %MEND;");
+      expect(mendActions[0].edit!.changes![TEST_URI][0].newText).toBe("\n%mend;");
+    });
+
+    it("produces RUN;/QUIT; quick fix for unbalanced-proc-run", () => {
+      const diag = makeDiagnostic(
+        "sas.semantic.unbalanced-proc-run",
+        { start: { line: 0, character: 5 }, end: { line: 0, character: 8 } },
+        { insertAt: { line: 1, character: 10 }, terminator: "quit;" }
+      );
+      const actions = handleCodeAction({
+        textDocument: { uri: TEST_URI },
+        range: diag.range,
+        context: { diagnostics: [diag] },
+      });
+      expect(actions).toHaveLength(1);
+      expect(actions[0].title).toBe("Add missing QUIT;");
+      expect(actions[0].edit!.changes![TEST_URI][0].newText).toBe("\nquit;");
+    });
+
+    it("produces %LOCAL or %LET declaration quick fix for undeclared-variable", () => {
+      const localDiag = makeDiagnostic(
+        "sas.semantic.undeclared-variable",
+        { start: { line: 2, character: 6 }, end: { line: 2, character: 11 } },
+        { varName: "myvar", insideMacro: true }
+      );
+      const localActions = handleCodeAction({
+        textDocument: { uri: TEST_URI },
+        range: localDiag.range,
+        context: { diagnostics: [localDiag] },
+      });
+      expect(localActions[0].title).toBe("Declare %LOCAL myvar;");
+      expect(localActions[0].edit!.changes![TEST_URI][0].newText).toBe("%local myvar;\n");
+
+      const globalDiag = makeDiagnostic(
+        "sas.semantic.undeclared-variable",
+        { start: { line: 2, character: 6 }, end: { line: 2, character: 11 } },
+        { varName: "myvar", insideMacro: false }
+      );
+      const globalActions = handleCodeAction({
+        textDocument: { uri: TEST_URI },
+        range: globalDiag.range,
+        context: { diagnostics: [globalDiag] },
+      });
+      expect(globalActions[0].title).toBe("Declare %LET myvar = ;");
+      expect(globalActions[0].edit!.changes![TEST_URI][0].newText).toBe("%let myvar = ;\n");
+    });
+  });
 });
