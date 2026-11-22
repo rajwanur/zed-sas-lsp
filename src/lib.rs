@@ -37,17 +37,18 @@ use zed::{EnvVars, LanguageServerId, Result, Worktree};
 // repo for a dev extension.
 
 const PACKAGE_NAME: &str = "sas-lsp-server";
-const PACKAGE_VERSION: &str = "0.1.0";
 const EXTENSION_ID: &str = "zed-sas";
 
 // Where the installed server lives inside the work dir's node_modules.
 const SERVER_PATH: &str = "node_modules/sas-lsp-server/dist/server.js";
 // Where the tarball is expected to live in the repo, relative to the repo root.
 const TARBALL_REL: &str = "lsp-server/sas-lsp-server-0.1.0.tgz";
+// Direct bundled server entry point under installed/<id>/ when npm cannot run.
+const DIRECT_SERVER_REL: &str = "lsp-server/dist/server.js";
 const STAMP_PATH: &str = "node_modules/.sas-lsp-stamp";
 // Bump whenever the bundled LSP server or grammar WASM changes so Zed
 // reinstalls the refreshed local tarball instead of reusing stale node_modules/.
-const BUILD_STAMP: &str = "0.1.0-2026.11.22-v2";
+const BUILD_STAMP: &str = "0.1.0-2026.11.22-v3";
 
 /// Look up a key in an EnvVars (which is a Vec<(String, String)>, not a map),
 /// preferring an exact match and falling back to ASCII case-insensitive match.
@@ -155,20 +156,36 @@ fn resolve_repo_root(shell_env: &EnvVars) -> std::result::Result<PathBuf, String
     Ok(roots[0].join("installed").join(EXTENSION_ID))
 }
 
+/// Normalize a host filesystem path for the current platform (ensuring clean
+/// backslashes on Windows even when joining slash-separated relative segments).
+fn normalize_host_path(path: PathBuf) -> String {
+    let raw = path.to_string_lossy();
+    let (os, _arch) = zed::current_platform();
+    match os {
+        zed::Os::Windows => raw.replace('/', "\\"),
+        _ => raw.into_owned(),
+    }
+}
+
 struct SasExtension {
-    /// Cached flag: whether the server package has been installed into
-    /// node_modules during this extension instance. Avoids re-running npm on
-    /// every language_server_command call.
-    installed_server: bool,
+    /// Cached host path to the LSP server script (`dist/server.js`), avoiding
+    /// re-probing or re-running npm on every `language_server_command` call.
+    resolved_server_path: Option<String>,
 }
 
 impl SasExtension {
-    /// Ensure the server package is installed into the work dir's node_modules
-    /// from the local tarball in the repo. Idempotent: skips if already done.
-    fn ensure_server_installed(&mut self, worktree: &Worktree) -> Result<()> {
-        if self.installed_server {
-            return Ok(());
+    /// Resolve the runnable host path to `dist/server.js`. Prefers the durable
+    /// tarball extract inside `node_modules/sas-lsp-server/dist/server.js`, and
+    /// falls back to the dev extension's `installed/<id>/lsp-server/dist/server.js`
+    /// entry point if `npm_install_package` fails (e.g. broken or offline host npm).
+    fn resolve_server_path(&mut self, worktree: &Worktree) -> Result<String> {
+        if let Some(ref cached) = self.resolved_server_path {
+            return Ok(cached.clone());
         }
+
+        let work_dir =
+            std::env::current_dir().map_err(|e| format!("failed to resolve work dir: {e}"))?;
+        let work_server_abs = normalize_host_path(work_dir.join(SERVER_PATH));
 
         // Skip reinstall only when both the server bundle and matching build
         // stamp are present inside the work dir's durable node_modules/.
@@ -177,8 +194,8 @@ impl SasExtension {
             .ok()
             .is_some_and(|s| s.trim() == BUILD_STAMP);
         if server_present && stamp_matches {
-            self.installed_server = true;
-            return Ok(());
+            self.resolved_server_path = Some(work_server_abs.clone());
+            return Ok(work_server_abs);
         }
 
         // Clear any prior extracted package and lockfile so npm cleanly unpacks
@@ -186,65 +203,32 @@ impl SasExtension {
         let _ = std::fs::remove_dir_all("node_modules/sas-lsp-server");
         let _ = std::fs::remove_file("package-lock.json");
 
-        // Locate the local tarball in the repo via the Worktree's real shell env.
-        // NOTE: we cannot stat the tarball from inside the WASI sandbox (it's
-        // outside the work dir), so we construct the path and let the host npm
-        // process read it. If the tarball is missing, npm_install_package below
-        // returns an error that names the path.
+        // Locate the repo / installed extension root via the Worktree's real shell env.
         let shell_env = worktree.shell_env();
         let repo_root = resolve_repo_root(&shell_env)?;
-        let tarball = repo_root.join(TARBALL_REL);
-
-        // Build the install spec per npm's local-tarball syntax:
-        //     <package-name>@file:<absolute-path-to-tgz>
-        //
-        // The API call below concatenates `{name}@{version}` so we deliberately
-        // put the package name in `name` and `file:<tarball>` in `version`.
-        // The result handed to `npm install` is:
-        //     sas-lsp-server@file:C:\...\lsp-server\sas-lsp-server-0.1.0.tgz
-        // which is a first-class npm specifier (equivalent to
-        // `npm install sas-lsp-server@file:<path>` on the command line).
-        //
-        // Using backslashes in the file: spec is fine on Windows — npm accepts
-        // both `file:C:\path` and `file:C:/path`.
-        let tarball_path = tarball.to_string_lossy().into_owned();
+        let tarball_path = normalize_host_path(repo_root.join(TARBALL_REL));
         let version_slot = format!("file:{tarball_path}");
-        match zed::npm_install_package(PACKAGE_NAME, &version_slot) {
-            Ok(()) => {}
-            Err(err) => {
-                let install_spec = format!("{PACKAGE_NAME}@{version_slot}");
-                return Err(format!(
-                    "npm_install_package failed for install spec ({install_spec}): \
-                     {err}. Verify the tarball exists at {tarball_path} \
-                     (cd lsp-server && bun run build && npm pack). The install \
-                     uses npm's native file:-tarball syntax, so the concatenated \
-                     spec must be valid for `npm install <spec>`. If file:-URL \
-                     tarball installs are still rejected by the Zed extension \
-                     host, the fallback is to publish {PACKAGE_NAME} \
-                     v{PACKAGE_VERSION} to the npm registry and install by name \
-                     (npm_install_package(PACKAGE_NAME, PACKAGE_VERSION))."
-                ));
-            }
+
+        if zed::npm_install_package(PACKAGE_NAME, &version_slot).is_ok()
+            && std::fs::metadata(SERVER_PATH).is_ok_and(|s| s.is_file())
+        {
+            let _ = std::fs::write(STAMP_PATH, BUILD_STAMP);
+            self.resolved_server_path = Some(work_server_abs.clone());
+            return Ok(work_server_abs);
         }
 
-        // Verify the install placed the server where we expect. This path IS
-        // inside the work dir, so the sandbox can see it.
-        if !std::fs::metadata(SERVER_PATH).is_ok_and(|s| s.is_file()) {
-            return Err(format!(
-                "npm_install_package reported success but {SERVER_PATH} is not present in \
-                 node_modules. The tarball may have an unexpected layout."
-            ));
-        }
-        let _ = std::fs::write(STAMP_PATH, BUILD_STAMP);
-        self.installed_server = true;
-        Ok(())
+        // Fallback when system npm fails or tarball isn't unpacked: launch the
+        // bundled ESM server directly from `<extensions>/installed/zed-sas/lsp-server/dist/server.js`.
+        let direct_server_abs = normalize_host_path(repo_root.join(DIRECT_SERVER_REL));
+        self.resolved_server_path = Some(direct_server_abs.clone());
+        Ok(direct_server_abs)
     }
 }
 
 impl zed::Extension for SasExtension {
     fn new() -> Self {
         Self {
-            installed_server: false,
+            resolved_server_path: None,
         }
     }
 
@@ -253,15 +237,7 @@ impl zed::Extension for SasExtension {
         _language_server_id: &LanguageServerId,
         worktree: &Worktree,
     ) -> Result<zed::Command> {
-        self.ensure_server_installed(worktree)?;
-
-        // SERVER_PATH is relative to the work dir (current_dir), which is the
-        // only sandbox-visible location. Absolutize it for the node command.
-        let server_abs = std::env::current_dir()
-            .map_err(|e| format!("failed to resolve work dir: {e}"))?
-            .join(SERVER_PATH)
-            .to_string_lossy()
-            .into_owned();
+        let server_abs = self.resolve_server_path(worktree)?;
 
         Ok(zed::Command {
             command: zed::node_binary_path()?,
