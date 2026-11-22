@@ -52,8 +52,8 @@ export function setupDocuments(
 
       // Per D-15: Push diagnostics (syntax errors + semantic warnings).
       // Phase 2 (2C): pass the raw text so lint rules can do regex-level checks.
-      const syntaxDiags = collectErrors(tree!.rootNode);
-      const semanticDiags = lintSemantic(tree!.rootNode, sourceText);
+      const syntaxDiags = collectErrors(tree!.rootNode, sourceText);
+      const semanticDiags = lintSemantic(tree!.rootNode, sourceText, symbolIndex ?? undefined);
       const diagnostics = [...syntaxDiags, ...semanticDiags];
       connection.sendDiagnostics({
         uri,

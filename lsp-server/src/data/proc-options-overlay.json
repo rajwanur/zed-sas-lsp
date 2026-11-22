@@ -2,5 +2,28 @@
   "DATASETS": ["lib", "nolist", "kill"],
   "COPY": [],
   "CPORT": [],
+  "REPORT": [
+    "center",
+    "headline",
+    "headskip",
+    "list",
+    "ls",
+    "missing",
+    "named",
+    "nocenter",
+    "noheader",
+    "nowd",
+    "nowindows",
+    "out",
+    "panels",
+    "pcompress",
+    "prompt",
+    "ps",
+    "report",
+    "spanrows",
+    "split",
+    "windows",
+    "wrap"
+  ],
   "COMMENT": "Hand-curated corrections/additions over pubsdata. Merged on top of the generated list: keys here are ADDED to the per-proc set. Remove a key by setting it to { \"remove\": true } (rare). Keep entries alphabetized by proc. Empty arrays are fine for docs."
 }
