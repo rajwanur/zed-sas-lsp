@@ -6,9 +6,10 @@ Thank you for your interest in contributing. This guide covers setting up the de
 
 ### Prerequisites
 
-- **Rust** -- Install via [rustup](https://rustup.rs/). Used for the Zed extension wrapper.
-- **Node.js 20+** and **npm** -- Used for the LSP server and tree-sitter grammar tooling.
-- **Zed editor** -- For testing the extension in its target environment.
+- **Rust** (`rustup`) with `wasm32-wasip2` target (`rustup target add wasm32-wasip2`) — used for the Zed extension wrapper.
+- **Bun** — JavaScript package manager and script/test runner (`vitest`, `tsc`, `esbuild`).
+- **Node.js 20+** and **npm** — `node` runs the bundled LSP server; `npm pack` builds the local `.tgz` tarball loaded by Zed.
+- **Zed editor** — for testing the extension in its target environment.
 
 ### Initial setup
 
@@ -19,124 +20,118 @@ cd zed-sas
 
 # Install LSP server dependencies
 cd lsp-server
-npm install
+bun install
 cd ..
 
 # Build everything
-cargo build
-cd lsp-server && npm run build && cd ..
+cd lsp-server && bun run build && npm pack && cd ..
+cargo build --target wasm32-wasip2 --release
 ```
 
 ## Project Structure
 
 | Directory | Purpose |
 |-----------|---------|
-| `src/lib.rs` | Rust extension entry point. Registers with Zed and spawns the LSP server. |
-| `languages/sas/` | Zed language configuration and tree-sitter queries (highlights, brackets, folds, indents, outline, text objects). |
-| `lsp-server/` | TypeScript LSP server. All language intelligence features live here. |
-| `lsp-server/src/` | Server source code -- request handlers, diagnostics, navigation, completion, formatting. |
-| `lsp-server/src/analysis/` | AST helpers, node type definitions, scope tracking. |
-| `lsp-server/src/utils/` | Position conversion, debounce utilities. |
-| `lsp-server/src/catalogs.ts` | Static catalogs of SAS keywords, PROCs, and functions. |
-| `lsp-server/tests/` | Vitest test suites for all LSP features. |
-| `lsp-server/grammars/` | Pre-built tree-sitter WASM used by the LSP server at runtime. |
-| `tree-sitter-sas/` | Tree-sitter grammar for SAS — older dev playground (stale; the canonical grammar lives in `grammars/sas/`). |
-| `grammars/sas/` | Canonical grammar worktree (gitignored; clone of `github.com/rajwanur/tree-sitter-sas`). Where grammar edits + corpus tests go. |
+| `src/lib.rs` | Rust/WASI extension entry point. Resolves extension roots per OS, unpacks the local LSP tarball using `BUILD_STAMP` invalidation, and spawns Node. |
+| `languages/sas/` | Zed language configuration and tree-sitter queries (`highlights`, `brackets`, `indents`, `folding`, `outline`, `injections`, `textobjects`). |
+| `snippets/sas.json` | Zed snippet definitions for SAS. |
+| `lsp-server/` | TypeScript LSP server implementing diagnostics, hover, navigation, completion, signature help, code actions, symbols, and formatting. |
+| `lsp-server/src/` | Server source code (`server.ts`, feature providers, catalogs, adopted SAS documentation assets). |
+| `lsp-server/src/analysis/` | AST helpers, cursor symbol classification, centralized node types, PROC option validation, and scope tracking. |
+| `lsp-server/src/utils/` | Position encoding conversion (UTF-16 / UTF-8) and debounce utilities. |
+| `lsp-server/tests/` | 19 Vitest test suites (365 tests) covering grammar conformance, queries, and all LSP features. |
+| `lsp-server/grammars/` | Pre-built tree-sitter WASM (`tree-sitter-sas.wasm`, ~4.99 MB) used by the LSP server at runtime. |
+| `grammars/sas/` | Canonical grammar worktree (gitignored; separate clone of `github.com/rajwanur/tree-sitter-sas`). Grammar edits and corpus tests go here. |
 
 ## Running Tests
 
 ### LSP server tests
 
-The LSP server uses [Vitest](https://vitest.dev/). Tests cover all major features:
+The LSP server uses [Vitest](https://vitest.dev/):
 
 ```bash
 cd lsp-server
 
-# Run all tests once
-npm test
+# Type-check without emitting
+bun run check
+
+# Run all 19 suites (365 tests)
+bunx vitest run
 
 # Run tests in watch mode during development
-npm run test:watch
-
-# Type-check without emitting
-npm run check
+bun run test:watch
 ```
 
-Test files are in `lsp-server/tests/`:
+Test suites in `lsp-server/tests/`:
 
 | Test file | What it covers |
 |-----------|---------------|
-| `diagnostics.test.ts` | Parse error collection and diagnostic publishing |
-| `linter.test.ts` | Semantic linting rules (undeclared vars, %MEND labels, unused params, DO/END matching) |
-| `code-actions.test.ts` | Quick fix code action generation |
-| `completion.test.ts` | Keyword, PROC, function, and macro variable completion |
-| `navigation.test.ts` | Go-to-definition, references, rename |
-| `signature-help.test.ts` | Function and procedure signature help |
-| `formatting.test.ts` | Statement alignment and DO/END indentation |
-| `symbol-index.test.ts` | Workspace symbol indexing |
-| `grammar-loading.test.ts` | WASM grammar loading and parsing |
-| `integration.test.ts` | End-to-end server request handling |
+| `grammar-loading.test.ts` | WASM initialization, parse tree generation, error recovery |
+| `stress-conformance.test.ts` | Zero-error parsing across `s-test/01`–`13` real/stress programs |
+| `clinical-program.test.ts` | ADaM clinical program (`test3.sas`) parse & semantic audit |
+| `query-files.test.ts` | Live `web-tree-sitter` `new Query(...)` compilation for all 6 `.scm` files |
+| `highlights.test.ts` | Last-wins token highlight assertions inside `%MACRO`, PROCs, GTL, FCMP |
+| `diagnostics.test.ts` | Syntax diagnostics and cascading error suppression |
+| `linter.test.ts` | Semantic rules: scoping, `%GLOBAL`, `SQL INTO`, `CALL SYMPUT`, blocks, `%MEND` |
+| `proc-options.test.ts` | Per-PROC option validation and dataset option exclusions |
+| `code-actions.test.ts` | 9 quick-fix code action generators |
+| `completion.test.ts` | Zone-aware, `&`, `%`, `.`, and PROC option completions |
+| `cursor-symbol.test.ts` | Syntactic cursor symbol classification |
+| `hover.test.ts` | Markdown hover for functions, PROCs, formats, options, and macros |
+| `signature-help.test.ts` | Active parameter tracking for functions, `%macro` functions, and user macros |
+| `navigation.test.ts` | Cross-file go-to-definition, references, rename, `DocumentSymbol`, `WorkspaceSymbol` |
+| `formatting.test.ts` | Block indentation, CRLF-safe `=` alignment, range format, verbatim `CARDS` |
+| `formatting-ontype.test.ts` | On-type indentation on `\n` and `;` |
+| `symbol-index.test.ts` | Case-insensitive workspace symbol indexing |
+| `catalog-provider.test.ts` | SAS documentation JSON loading and overlay merge |
+| `integration.test.ts` | End-to-end LSP pipeline integration |
 
 ### Grammar tests
 
-The tree-sitter grammar has 162 test cases (188 parses, 187 passing) covering base SAS, macro language, FCMP, and 20+ PROCs:
+The tree-sitter grammar has 267 corpus tests passing across base SAS, expressions, macro language, macro bodies, FCMP, error recovery, regression suite, and PROC families:
 
 ```bash
-cd grammars/sas   # the canonical grammar worktree (gitignored; separate repo)
-
-# Generate parser from grammar.js
+cd grammars/sas
 npx tree-sitter generate
-
-# Run all tests
-npx tree-sitter test
+CC=gcc npx tree-sitter test
 ```
 
-### Extension tests
+### Extension tests / build check
 
-The Rust extension wrapper is minimal (one file). If you add complexity, add tests via `cargo test`.
+Verify the Rust WASI wrapper compiles cleanly without warnings:
+
+```bash
+cargo check --target wasm32-wasip2
+cargo build --target wasm32-wasip2 --release
+```
 
 ## Code Style
 
 ### TypeScript (LSP server)
 
 - **Strict mode** is enabled in `tsconfig.json`. All code must pass `tsc --noEmit`.
-- **ES modules** -- The project uses `"type": "module"` and `"module": "NodeNext"`. Use `import`/`export` syntax, not `require()`.
-- **Formatting** -- Follow the existing style: 2-space indentation, semicolons, trailing commas.
-- **Naming** -- camelCase for variables and functions, PascalCase for types and classes.
+- **ES modules** -- The project uses `"type": "module"` and `"module": "NodeNext"`. Use `import`/`export` syntax.
+- **Formatting** -- 2-space indentation, semicolons, trailing commas; camelCase for values/functions and PascalCase for types/classes.
 
 ### Rust (extension wrapper)
 
 - **Edition 2024** as specified in `Cargo.toml`.
-- Follow `cargo fmt` and `cargo clippy` recommendations.
 
 ### Tree-sitter grammar
 
-- Edit `grammar.js` only. The `src/` directory is generated by `tree-sitter generate`.
-- Every new grammar rule needs corresponding test cases in `test/` directory.
-- Run `npx tree-sitter test` after any grammar change.
+- Edit `grammar.js` and `src/scanner.c` inside `grammars/sas/`. Regenerate `src/` via `npx tree-sitter generate`.
+- Add corpus tests for new constructs in `grammars/sas/test/corpus/`.
+- Run `CC=gcc npx tree-sitter test`, rebuild WASM, push to `github.com/rajwanur/tree-sitter-sas`, and update `extension.toml`.
 
 ## Submitting Changes
 
-1. **Fork** the repository and create a branch for your change.
-2. **Write tests first.** Add or update test cases that demonstrate the behavior your change provides.
-3. **Run the full test suite** to ensure nothing is broken:
+1. **Create a branch** for your changes.
+2. **Write tests** covering new syntax, LSP intelligence, or bug fixes.
+3. **Run the full verification suite:**
    ```bash
-   cd lsp-server && npm test && cd ..
-   cd grammars/sas && CC=gcc npx tree-sitter test && cd ..
+   cd lsp-server && bun run check && bunx vitest run && cd ..
+   cd grammars/sas && CC=gcc npx tree-sitter test && cd ../..
+   cargo check --target wasm32-wasip2
    ```
-4. **Commit** with a descriptive message. Use conventional commit prefixes:
-   - `feat:` for new features
-   - `fix:` for bug fixes
-   - `test:` for test additions or corrections
-   - `refactor:` for code reorganization with no behavior change
-   - `docs:` for documentation changes
-5. **Open a pull request** against the `main` branch. Describe what the change does, why it is needed, and how you tested it.
-
-## Reporting Issues
-
-When reporting bugs, please include:
-
-- The SAS code that triggers the issue (minimal reproducible example)
-- What you expected to happen
-- What actually happened
-- Zed version and operating system
+4. **Commit** with conventional commit prefixes (`feat:`, `fix:`, `test:`, `refactor:`, `docs:`, `chore:`).
+5. **Open a pull request** describing what changed and how it was verified.
