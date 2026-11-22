@@ -48,7 +48,7 @@ const DIRECT_SERVER_REL: &str = "lsp-server/dist/server.js";
 const STAMP_PATH: &str = "node_modules/.sas-lsp-stamp";
 // Bump whenever the bundled LSP server or grammar WASM changes so Zed
 // reinstalls the refreshed local tarball instead of reusing stale node_modules/.
-const BUILD_STAMP: &str = "0.1.0-2026.11.22-v3";
+const BUILD_STAMP: &str = "0.1.0-2026.11.22-v4";
 
 /// Look up a key in an EnvVars (which is a Vec<(String, String)>, not a map),
 /// preferring an exact match and falling back to ASCII case-insensitive match.
