@@ -3088,7 +3088,7 @@ var require_main = __commonJS({
     exports.createMessageConnection = exports.createServerSocketTransport = exports.createClientSocketTransport = exports.createServerPipeTransport = exports.createClientPipeTransport = exports.generateRandomPipeName = exports.StreamMessageWriter = exports.StreamMessageReader = exports.SocketMessageWriter = exports.SocketMessageReader = exports.PortMessageWriter = exports.PortMessageReader = exports.IPCMessageWriter = exports.IPCMessageReader = void 0;
     var ril_1 = require_ril();
     ril_1.default.install();
-    var path3 = __require("path");
+    var path4 = __require("path");
     var os = __require("os");
     var crypto_1 = __require("crypto");
     var net_1 = __require("net");
@@ -3224,9 +3224,9 @@ var require_main = __commonJS({
       }
       let result;
       if (XDG_RUNTIME_DIR) {
-        result = path3.join(XDG_RUNTIME_DIR, `vscode-ipc-${randomSuffix}.sock`);
+        result = path4.join(XDG_RUNTIME_DIR, `vscode-ipc-${randomSuffix}.sock`);
       } else {
-        result = path3.join(os.tmpdir(), `vscode-${randomSuffix}.sock`);
+        result = path4.join(os.tmpdir(), `vscode-${randomSuffix}.sock`);
       }
       const limit = safeIpcPathLengths.get(process.platform);
       if (limit !== void 0 && result.length > limit) {
@@ -3396,8 +3396,8 @@ var require_main2 = __commonJS({
         }
         Position2.is = is;
       })(Position || (exports2.Position = Position = {}));
-      var Range;
-      (function(Range2) {
+      var Range2;
+      (function(Range3) {
         function create(one, two, three, four) {
           if (Is.uinteger(one) && Is.uinteger(two) && Is.uinteger(three) && Is.uinteger(four)) {
             return { start: Position.create(one, two), end: Position.create(three, four) };
@@ -3407,25 +3407,25 @@ var require_main2 = __commonJS({
             throw new Error("Range#create called with invalid arguments[".concat(one, ", ").concat(two, ", ").concat(three, ", ").concat(four, "]"));
           }
         }
-        Range2.create = create;
+        Range3.create = create;
         function is(value) {
           var candidate = value;
           return Is.objectLiteral(candidate) && Position.is(candidate.start) && Position.is(candidate.end);
         }
-        Range2.is = is;
-      })(Range || (exports2.Range = Range = {}));
-      var Location;
-      (function(Location2) {
+        Range3.is = is;
+      })(Range2 || (exports2.Range = Range2 = {}));
+      var Location2;
+      (function(Location3) {
         function create(uri, range) {
           return { uri, range };
         }
-        Location2.create = create;
+        Location3.create = create;
         function is(value) {
           var candidate = value;
-          return Is.objectLiteral(candidate) && Range.is(candidate.range) && (Is.string(candidate.uri) || Is.undefined(candidate.uri));
+          return Is.objectLiteral(candidate) && Range2.is(candidate.range) && (Is.string(candidate.uri) || Is.undefined(candidate.uri));
         }
-        Location2.is = is;
-      })(Location || (exports2.Location = Location = {}));
+        Location3.is = is;
+      })(Location2 || (exports2.Location = Location2 = {}));
       var LocationLink;
       (function(LocationLink2) {
         function create(targetUri, targetRange, targetSelectionRange, originSelectionRange) {
@@ -3434,7 +3434,7 @@ var require_main2 = __commonJS({
         LocationLink2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.objectLiteral(candidate) && Range.is(candidate.targetRange) && Is.string(candidate.targetUri) && Range.is(candidate.targetSelectionRange) && (Range.is(candidate.originSelectionRange) || Is.undefined(candidate.originSelectionRange));
+          return Is.objectLiteral(candidate) && Range2.is(candidate.targetRange) && Is.string(candidate.targetUri) && Range2.is(candidate.targetSelectionRange) && (Range2.is(candidate.originSelectionRange) || Is.undefined(candidate.originSelectionRange));
         }
         LocationLink2.is = is;
       })(LocationLink || (exports2.LocationLink = LocationLink = {}));
@@ -3466,7 +3466,7 @@ var require_main2 = __commonJS({
         ColorInformation2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.objectLiteral(candidate) && Range.is(candidate.range) && Color.is(candidate.color);
+          return Is.objectLiteral(candidate) && Range2.is(candidate.range) && Color.is(candidate.color);
         }
         ColorInformation2.is = is;
       })(ColorInformation || (exports2.ColorInformation = ColorInformation = {}));
@@ -3482,7 +3482,7 @@ var require_main2 = __commonJS({
         ColorPresentation2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.objectLiteral(candidate) && Is.string(candidate.label) && (Is.undefined(candidate.textEdit) || TextEdit.is(candidate)) && (Is.undefined(candidate.additionalTextEdits) || Is.typedArray(candidate.additionalTextEdits, TextEdit.is));
+          return Is.objectLiteral(candidate) && Is.string(candidate.label) && (Is.undefined(candidate.textEdit) || TextEdit2.is(candidate)) && (Is.undefined(candidate.additionalTextEdits) || Is.typedArray(candidate.additionalTextEdits, TextEdit2.is));
         }
         ColorPresentation2.is = is;
       })(ColorPresentation || (exports2.ColorPresentation = ColorPresentation = {}));
@@ -3531,7 +3531,7 @@ var require_main2 = __commonJS({
         DiagnosticRelatedInformation2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.defined(candidate) && Location.is(candidate.location) && Is.string(candidate.message);
+          return Is.defined(candidate) && Location2.is(candidate.location) && Is.string(candidate.message);
         }
         DiagnosticRelatedInformation2.is = is;
       })(DiagnosticRelatedInformation || (exports2.DiagnosticRelatedInformation = DiagnosticRelatedInformation = {}));
@@ -3577,7 +3577,7 @@ var require_main2 = __commonJS({
         function is(value) {
           var _a;
           var candidate = value;
-          return Is.defined(candidate) && Range.is(candidate.range) && Is.string(candidate.message) && (Is.number(candidate.severity) || Is.undefined(candidate.severity)) && (Is.integer(candidate.code) || Is.string(candidate.code) || Is.undefined(candidate.code)) && (Is.undefined(candidate.codeDescription) || Is.string((_a = candidate.codeDescription) === null || _a === void 0 ? void 0 : _a.href)) && (Is.string(candidate.source) || Is.undefined(candidate.source)) && (Is.undefined(candidate.relatedInformation) || Is.typedArray(candidate.relatedInformation, DiagnosticRelatedInformation.is));
+          return Is.defined(candidate) && Range2.is(candidate.range) && Is.string(candidate.message) && (Is.number(candidate.severity) || Is.undefined(candidate.severity)) && (Is.integer(candidate.code) || Is.string(candidate.code) || Is.undefined(candidate.code)) && (Is.undefined(candidate.codeDescription) || Is.string((_a = candidate.codeDescription) === null || _a === void 0 ? void 0 : _a.href)) && (Is.string(candidate.source) || Is.undefined(candidate.source)) && (Is.undefined(candidate.relatedInformation) || Is.typedArray(candidate.relatedInformation, DiagnosticRelatedInformation.is));
         }
         Diagnostic2.is = is;
       })(Diagnostic || (exports2.Diagnostic = Diagnostic = {}));
@@ -3601,26 +3601,26 @@ var require_main2 = __commonJS({
         }
         Command2.is = is;
       })(Command || (exports2.Command = Command = {}));
-      var TextEdit;
-      (function(TextEdit2) {
+      var TextEdit2;
+      (function(TextEdit3) {
         function replace(range, newText) {
           return { range, newText };
         }
-        TextEdit2.replace = replace;
+        TextEdit3.replace = replace;
         function insert(position, newText) {
           return { range: { start: position, end: position }, newText };
         }
-        TextEdit2.insert = insert;
+        TextEdit3.insert = insert;
         function del(range) {
           return { range, newText: "" };
         }
-        TextEdit2.del = del;
+        TextEdit3.del = del;
         function is(value) {
           var candidate = value;
-          return Is.objectLiteral(candidate) && Is.string(candidate.newText) && Range.is(candidate.range);
+          return Is.objectLiteral(candidate) && Is.string(candidate.newText) && Range2.is(candidate.range);
         }
-        TextEdit2.is = is;
-      })(TextEdit || (exports2.TextEdit = TextEdit = {}));
+        TextEdit3.is = is;
+      })(TextEdit2 || (exports2.TextEdit = TextEdit2 = {}));
       var ChangeAnnotation;
       (function(ChangeAnnotation2) {
         function create(label, needsConfirmation, description) {
@@ -3664,7 +3664,7 @@ var require_main2 = __commonJS({
         AnnotatedTextEdit2.del = del;
         function is(value) {
           var candidate = value;
-          return TextEdit.is(candidate) && (ChangeAnnotation.is(candidate.annotationId) || ChangeAnnotationIdentifier.is(candidate.annotationId));
+          return TextEdit2.is(candidate) && (ChangeAnnotation.is(candidate.annotationId) || ChangeAnnotationIdentifier.is(candidate.annotationId));
         }
         AnnotatedTextEdit2.is = is;
       })(AnnotatedTextEdit || (exports2.AnnotatedTextEdit = AnnotatedTextEdit = {}));
@@ -3747,8 +3747,8 @@ var require_main2 = __commonJS({
         }
         DeleteFile2.is = is;
       })(DeleteFile || (exports2.DeleteFile = DeleteFile = {}));
-      var WorkspaceEdit;
-      (function(WorkspaceEdit2) {
+      var WorkspaceEdit2;
+      (function(WorkspaceEdit3) {
         function is(value) {
           var candidate = value;
           return candidate && (candidate.changes !== void 0 || candidate.documentChanges !== void 0) && (candidate.documentChanges === void 0 || candidate.documentChanges.every(function(change) {
@@ -3759,8 +3759,8 @@ var require_main2 = __commonJS({
             }
           }));
         }
-        WorkspaceEdit2.is = is;
-      })(WorkspaceEdit || (exports2.WorkspaceEdit = WorkspaceEdit = {}));
+        WorkspaceEdit3.is = is;
+      })(WorkspaceEdit2 || (exports2.WorkspaceEdit = WorkspaceEdit2 = {}));
       var TextEditChangeImpl = (
         /** @class */
         (function() {
@@ -3772,7 +3772,7 @@ var require_main2 = __commonJS({
             var edit;
             var id;
             if (annotation === void 0) {
-              edit = TextEdit.insert(position, newText);
+              edit = TextEdit2.insert(position, newText);
             } else if (ChangeAnnotationIdentifier.is(annotation)) {
               id = annotation;
               edit = AnnotatedTextEdit.insert(position, newText, annotation);
@@ -3790,7 +3790,7 @@ var require_main2 = __commonJS({
             var edit;
             var id;
             if (annotation === void 0) {
-              edit = TextEdit.replace(range, newText);
+              edit = TextEdit2.replace(range, newText);
             } else if (ChangeAnnotationIdentifier.is(annotation)) {
               id = annotation;
               edit = AnnotatedTextEdit.replace(range, newText, annotation);
@@ -3808,7 +3808,7 @@ var require_main2 = __commonJS({
             var edit;
             var id;
             if (annotation === void 0) {
-              edit = TextEdit.del(range);
+              edit = TextEdit2.del(range);
             } else if (ChangeAnnotationIdentifier.is(annotation)) {
               id = annotation;
               edit = AnnotatedTextEdit.del(range, annotation);
@@ -4161,7 +4161,7 @@ var require_main2 = __commonJS({
         InsertReplaceEdit2.create = create;
         function is(value) {
           var candidate = value;
-          return candidate && Is.string(candidate.newText) && Range.is(candidate.insert) && Range.is(candidate.replace);
+          return candidate && Is.string(candidate.newText) && Range2.is(candidate.insert) && Range2.is(candidate.replace);
         }
         InsertReplaceEdit2.is = is;
       })(InsertReplaceEdit || (exports2.InsertReplaceEdit = InsertReplaceEdit = {}));
@@ -4208,7 +4208,7 @@ var require_main2 = __commonJS({
       (function(Hover2) {
         function is(value) {
           var candidate = value;
-          return !!candidate && Is.objectLiteral(candidate) && (MarkupContent.is(candidate.contents) || MarkedString.is(candidate.contents) || Is.typedArray(candidate.contents, MarkedString.is)) && (value.range === void 0 || Range.is(value.range));
+          return !!candidate && Is.objectLiteral(candidate) && (MarkupContent.is(candidate.contents) || MarkedString.is(candidate.contents) || Is.typedArray(candidate.contents, MarkedString.is)) && (value.range === void 0 || Range2.is(value.range));
         }
         Hover2.is = is;
       })(Hover || (exports2.Hover = Hover = {}));
@@ -4289,8 +4289,8 @@ var require_main2 = __commonJS({
       (function(SymbolTag2) {
         SymbolTag2.Deprecated = 1;
       })(SymbolTag || (exports2.SymbolTag = SymbolTag = {}));
-      var SymbolInformation;
-      (function(SymbolInformation2) {
+      var SymbolInformation2;
+      (function(SymbolInformation3) {
         function create(name, kind, range, uri, containerName) {
           var result = {
             name,
@@ -4302,8 +4302,8 @@ var require_main2 = __commonJS({
           }
           return result;
         }
-        SymbolInformation2.create = create;
-      })(SymbolInformation || (exports2.SymbolInformation = SymbolInformation = {}));
+        SymbolInformation3.create = create;
+      })(SymbolInformation2 || (exports2.SymbolInformation = SymbolInformation2 = {}));
       var WorkspaceSymbol;
       (function(WorkspaceSymbol2) {
         function create(name, kind, uri, range) {
@@ -4311,8 +4311,8 @@ var require_main2 = __commonJS({
         }
         WorkspaceSymbol2.create = create;
       })(WorkspaceSymbol || (exports2.WorkspaceSymbol = WorkspaceSymbol = {}));
-      var DocumentSymbol;
-      (function(DocumentSymbol2) {
+      var DocumentSymbol2;
+      (function(DocumentSymbol3) {
         function create(name, detail, kind, range, selectionRange, children) {
           var result = {
             name,
@@ -4326,13 +4326,13 @@ var require_main2 = __commonJS({
           }
           return result;
         }
-        DocumentSymbol2.create = create;
+        DocumentSymbol3.create = create;
         function is(value) {
           var candidate = value;
-          return candidate && Is.string(candidate.name) && Is.number(candidate.kind) && Range.is(candidate.range) && Range.is(candidate.selectionRange) && (candidate.detail === void 0 || Is.string(candidate.detail)) && (candidate.deprecated === void 0 || Is.boolean(candidate.deprecated)) && (candidate.children === void 0 || Array.isArray(candidate.children)) && (candidate.tags === void 0 || Array.isArray(candidate.tags));
+          return candidate && Is.string(candidate.name) && Is.number(candidate.kind) && Range2.is(candidate.range) && Range2.is(candidate.selectionRange) && (candidate.detail === void 0 || Is.string(candidate.detail)) && (candidate.deprecated === void 0 || Is.boolean(candidate.deprecated)) && (candidate.children === void 0 || Array.isArray(candidate.children)) && (candidate.tags === void 0 || Array.isArray(candidate.tags));
         }
-        DocumentSymbol2.is = is;
-      })(DocumentSymbol || (exports2.DocumentSymbol = DocumentSymbol = {}));
+        DocumentSymbol3.is = is;
+      })(DocumentSymbol2 || (exports2.DocumentSymbol = DocumentSymbol2 = {}));
       var CodeActionKind2;
       (function(CodeActionKind3) {
         CodeActionKind3.Empty = "";
@@ -4390,7 +4390,7 @@ var require_main2 = __commonJS({
         CodeAction3.create = create;
         function is(value) {
           var candidate = value;
-          return candidate && Is.string(candidate.title) && (candidate.diagnostics === void 0 || Is.typedArray(candidate.diagnostics, Diagnostic.is)) && (candidate.kind === void 0 || Is.string(candidate.kind)) && (candidate.edit !== void 0 || candidate.command !== void 0) && (candidate.command === void 0 || Command.is(candidate.command)) && (candidate.isPreferred === void 0 || Is.boolean(candidate.isPreferred)) && (candidate.edit === void 0 || WorkspaceEdit.is(candidate.edit));
+          return candidate && Is.string(candidate.title) && (candidate.diagnostics === void 0 || Is.typedArray(candidate.diagnostics, Diagnostic.is)) && (candidate.kind === void 0 || Is.string(candidate.kind)) && (candidate.edit !== void 0 || candidate.command !== void 0) && (candidate.command === void 0 || Command.is(candidate.command)) && (candidate.isPreferred === void 0 || Is.boolean(candidate.isPreferred)) && (candidate.edit === void 0 || WorkspaceEdit2.is(candidate.edit));
         }
         CodeAction3.is = is;
       })(CodeAction2 || (exports2.CodeAction = CodeAction2 = {}));
@@ -4406,7 +4406,7 @@ var require_main2 = __commonJS({
         CodeLens2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.defined(candidate) && Range.is(candidate.range) && (Is.undefined(candidate.command) || Command.is(candidate.command));
+          return Is.defined(candidate) && Range2.is(candidate.range) && (Is.undefined(candidate.command) || Command.is(candidate.command));
         }
         CodeLens2.is = is;
       })(CodeLens || (exports2.CodeLens = CodeLens = {}));
@@ -4430,7 +4430,7 @@ var require_main2 = __commonJS({
         DocumentLink2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.defined(candidate) && Range.is(candidate.range) && (Is.undefined(candidate.target) || Is.string(candidate.target));
+          return Is.defined(candidate) && Range2.is(candidate.range) && (Is.undefined(candidate.target) || Is.string(candidate.target));
         }
         DocumentLink2.is = is;
       })(DocumentLink || (exports2.DocumentLink = DocumentLink = {}));
@@ -4442,7 +4442,7 @@ var require_main2 = __commonJS({
         SelectionRange2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.objectLiteral(candidate) && Range.is(candidate.range) && (candidate.parent === void 0 || SelectionRange2.is(candidate.parent));
+          return Is.objectLiteral(candidate) && Range2.is(candidate.range) && (candidate.parent === void 0 || SelectionRange2.is(candidate.parent));
         }
         SelectionRange2.is = is;
       })(SelectionRange || (exports2.SelectionRange = SelectionRange = {}));
@@ -4501,7 +4501,7 @@ var require_main2 = __commonJS({
         InlineValueText2.create = create;
         function is(value) {
           var candidate = value;
-          return candidate !== void 0 && candidate !== null && Range.is(candidate.range) && Is.string(candidate.text);
+          return candidate !== void 0 && candidate !== null && Range2.is(candidate.range) && Is.string(candidate.text);
         }
         InlineValueText2.is = is;
       })(InlineValueText || (exports2.InlineValueText = InlineValueText = {}));
@@ -4513,7 +4513,7 @@ var require_main2 = __commonJS({
         InlineValueVariableLookup2.create = create;
         function is(value) {
           var candidate = value;
-          return candidate !== void 0 && candidate !== null && Range.is(candidate.range) && Is.boolean(candidate.caseSensitiveLookup) && (Is.string(candidate.variableName) || candidate.variableName === void 0);
+          return candidate !== void 0 && candidate !== null && Range2.is(candidate.range) && Is.boolean(candidate.caseSensitiveLookup) && (Is.string(candidate.variableName) || candidate.variableName === void 0);
         }
         InlineValueVariableLookup2.is = is;
       })(InlineValueVariableLookup || (exports2.InlineValueVariableLookup = InlineValueVariableLookup = {}));
@@ -4525,7 +4525,7 @@ var require_main2 = __commonJS({
         InlineValueEvaluatableExpression2.create = create;
         function is(value) {
           var candidate = value;
-          return candidate !== void 0 && candidate !== null && Range.is(candidate.range) && (Is.string(candidate.expression) || candidate.expression === void 0);
+          return candidate !== void 0 && candidate !== null && Range2.is(candidate.range) && (Is.string(candidate.expression) || candidate.expression === void 0);
         }
         InlineValueEvaluatableExpression2.is = is;
       })(InlineValueEvaluatableExpression || (exports2.InlineValueEvaluatableExpression = InlineValueEvaluatableExpression = {}));
@@ -4537,7 +4537,7 @@ var require_main2 = __commonJS({
         InlineValueContext2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.defined(candidate) && Range.is(value.stoppedLocation);
+          return Is.defined(candidate) && Range2.is(value.stoppedLocation);
         }
         InlineValueContext2.is = is;
       })(InlineValueContext || (exports2.InlineValueContext = InlineValueContext = {}));
@@ -4558,7 +4558,7 @@ var require_main2 = __commonJS({
         InlayHintLabelPart2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.objectLiteral(candidate) && (candidate.tooltip === void 0 || Is.string(candidate.tooltip) || MarkupContent.is(candidate.tooltip)) && (candidate.location === void 0 || Location.is(candidate.location)) && (candidate.command === void 0 || Command.is(candidate.command));
+          return Is.objectLiteral(candidate) && (candidate.tooltip === void 0 || Is.string(candidate.tooltip) || MarkupContent.is(candidate.tooltip)) && (candidate.location === void 0 || Location2.is(candidate.location)) && (candidate.command === void 0 || Command.is(candidate.command));
         }
         InlayHintLabelPart2.is = is;
       })(InlayHintLabelPart || (exports2.InlayHintLabelPart = InlayHintLabelPart = {}));
@@ -4574,7 +4574,7 @@ var require_main2 = __commonJS({
         InlayHint2.create = create;
         function is(value) {
           var candidate = value;
-          return Is.objectLiteral(candidate) && Position.is(candidate.position) && (Is.string(candidate.label) || Is.typedArray(candidate.label, InlayHintLabelPart.is)) && (candidate.kind === void 0 || InlayHintKind.is(candidate.kind)) && candidate.textEdits === void 0 || Is.typedArray(candidate.textEdits, TextEdit.is) && (candidate.tooltip === void 0 || Is.string(candidate.tooltip) || MarkupContent.is(candidate.tooltip)) && (candidate.paddingLeft === void 0 || Is.boolean(candidate.paddingLeft)) && (candidate.paddingRight === void 0 || Is.boolean(candidate.paddingRight));
+          return Is.objectLiteral(candidate) && Position.is(candidate.position) && (Is.string(candidate.label) || Is.typedArray(candidate.label, InlayHintLabelPart.is)) && (candidate.kind === void 0 || InlayHintKind.is(candidate.kind)) && candidate.textEdits === void 0 || Is.typedArray(candidate.textEdits, TextEdit2.is) && (candidate.tooltip === void 0 || Is.string(candidate.tooltip) || MarkupContent.is(candidate.tooltip)) && (candidate.paddingLeft === void 0 || Is.boolean(candidate.paddingLeft)) && (candidate.paddingRight === void 0 || Is.boolean(candidate.paddingRight));
         }
         InlayHint2.is = is;
       })(InlayHint || (exports2.InlayHint = InlayHint = {}));
@@ -6073,12 +6073,12 @@ var require_protocol = __commonJS({
       DidChangeWatchedFilesNotification2.messageDirection = messages_1.MessageDirection.clientToServer;
       DidChangeWatchedFilesNotification2.type = new messages_1.ProtocolNotificationType(DidChangeWatchedFilesNotification2.method);
     })(DidChangeWatchedFilesNotification || (exports.DidChangeWatchedFilesNotification = DidChangeWatchedFilesNotification = {}));
-    var FileChangeType;
-    (function(FileChangeType2) {
-      FileChangeType2.Created = 1;
-      FileChangeType2.Changed = 2;
-      FileChangeType2.Deleted = 3;
-    })(FileChangeType || (exports.FileChangeType = FileChangeType = {}));
+    var FileChangeType2;
+    (function(FileChangeType3) {
+      FileChangeType3.Created = 1;
+      FileChangeType3.Changed = 2;
+      FileChangeType3.Deleted = 3;
+    })(FileChangeType2 || (exports.FileChangeType = FileChangeType2 = {}));
     var RelativePattern;
     (function(RelativePattern2) {
       function is(value) {
@@ -8316,8 +8316,8 @@ var require_files = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveModulePath = exports.FileSystem = exports.resolveGlobalYarnPath = exports.resolveGlobalNodePath = exports.resolve = exports.uriToFilePath = void 0;
     var url = __require("url");
-    var path3 = __require("path");
-    var fs3 = __require("fs");
+    var path4 = __require("path");
+    var fs4 = __require("fs");
     var child_process_1 = __require("child_process");
     function uriToFilePath(uri) {
       let parsed = url.parse(uri);
@@ -8335,7 +8335,7 @@ var require_files = __commonJS({
           segments.shift();
         }
       }
-      return path3.normalize(segments.join("/"));
+      return path4.normalize(segments.join("/"));
     }
     exports.uriToFilePath = uriToFilePath;
     function isWindows() {
@@ -8364,9 +8364,9 @@ var require_files = __commonJS({
         let env = process.env;
         let newEnv = /* @__PURE__ */ Object.create(null);
         Object.keys(env).forEach((key) => newEnv[key] = env[key]);
-        if (nodePath && fs3.existsSync(nodePath)) {
+        if (nodePath && fs4.existsSync(nodePath)) {
           if (newEnv[nodePathKey]) {
-            newEnv[nodePathKey] = nodePath + path3.delimiter + newEnv[nodePathKey];
+            newEnv[nodePathKey] = nodePath + path4.delimiter + newEnv[nodePathKey];
           } else {
             newEnv[nodePathKey] = nodePath;
           }
@@ -8439,9 +8439,9 @@ var require_files = __commonJS({
         }
         if (prefix.length > 0) {
           if (isWindows()) {
-            return path3.join(prefix, "node_modules");
+            return path4.join(prefix, "node_modules");
           } else {
-            return path3.join(prefix, "lib", "node_modules");
+            return path4.join(prefix, "lib", "node_modules");
           }
         }
         return void 0;
@@ -8481,7 +8481,7 @@ var require_files = __commonJS({
           try {
             let yarn = JSON.parse(line);
             if (yarn.type === "log") {
-              return path3.join(yarn.data, "node_modules");
+              return path4.join(yarn.data, "node_modules");
             }
           } catch (e) {
           }
@@ -8504,24 +8504,24 @@ var require_files = __commonJS({
         if (process.platform === "win32") {
           _isCaseSensitive = false;
         } else {
-          _isCaseSensitive = !fs3.existsSync(__filename.toUpperCase()) || !fs3.existsSync(__filename.toLowerCase());
+          _isCaseSensitive = !fs4.existsSync(__filename.toUpperCase()) || !fs4.existsSync(__filename.toLowerCase());
         }
         return _isCaseSensitive;
       }
       FileSystem2.isCaseSensitive = isCaseSensitive;
       function isParent(parent, child) {
         if (isCaseSensitive()) {
-          return path3.normalize(child).indexOf(path3.normalize(parent)) === 0;
+          return path4.normalize(child).indexOf(path4.normalize(parent)) === 0;
         } else {
-          return path3.normalize(child).toLowerCase().indexOf(path3.normalize(parent).toLowerCase()) === 0;
+          return path4.normalize(child).toLowerCase().indexOf(path4.normalize(parent).toLowerCase()) === 0;
         }
       }
       FileSystem2.isParent = isParent;
     })(FileSystem || (exports.FileSystem = FileSystem = {}));
     function resolveModulePath(workspaceRoot, moduleName, nodePath, tracer) {
       if (nodePath) {
-        if (!path3.isAbsolute(nodePath)) {
-          nodePath = path3.join(workspaceRoot, nodePath);
+        if (!path4.isAbsolute(nodePath)) {
+          nodePath = path4.join(workspaceRoot, nodePath);
         }
         return resolve(moduleName, nodePath, nodePath, tracer).then((value) => {
           if (FileSystem.isParent(nodePath, value)) {
@@ -8883,23 +8883,46 @@ var require_node3 = __commonJS({
 });
 
 // src/server.ts
-var import_node5 = __toESM(require_node3(), 1);
+var import_node6 = __toESM(require_node3(), 1);
 import { Parser, Language } from "web-tree-sitter";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-import path2 from "node:path";
+import path3 from "node:path";
 
 // src/utils/position.ts
 var negotiatedEncoding = "utf-16";
 function setEncoding(encoding) {
   negotiatedEncoding = encoding;
 }
-function nodeToRange(node) {
+function utf16ColToUtf8(lineText, utf16Col) {
+  if (utf16Col <= 0) return 0;
+  const clamped = Math.min(utf16Col, lineText.length);
+  let isAscii = true;
+  for (let i = 0; i < clamped; i++) {
+    if (lineText.charCodeAt(i) >= 128) {
+      isAscii = false;
+      break;
+    }
+  }
+  if (isAscii) return clamped;
+  return Buffer.byteLength(lineText.slice(0, clamped), "utf8");
+}
+function nodeToRange(node, sourceText) {
+  const lines = sourceText !== void 0 && negotiatedEncoding === "utf-8" ? sourceText.split(/\r?\n/) : void 0;
   return {
-    start: tsPointToLsp(node.startPosition),
-    end: tsPointToLsp(node.endPosition)
+    start: tsPointToLsp(node.startPosition, lines),
+    end: tsPointToLsp(node.endPosition, lines)
   };
 }
-function tsPointToLsp(point) {
+function tsPointToLsp(point, linesOrText) {
+  if (negotiatedEncoding === "utf-8" && linesOrText !== void 0) {
+    const lineText = Array.isArray(linesOrText) ? linesOrText[point.row] : linesOrText.split(/\r?\n/)[point.row];
+    if (lineText !== void 0) {
+      return {
+        line: point.row,
+        character: utf16ColToUtf8(lineText, point.column)
+      };
+    }
+  }
   return {
     line: point.row,
     character: point.column
@@ -9153,28 +9176,64 @@ var NODE_TYPES = {
   macro_if_statement: "macro_if_statement",
   macro_expression: "macro_expression",
   macro_function_call: "macro_function_call",
+  macro_function_name: "macro_function_name",
+  macro_quoting_function: "macro_quoting_function",
+  macro_call_statement: "macro_call_statement",
+  macro_call_name: "macro_call_name",
+  macro_label_statement: "macro_label_statement",
+  macro_goto_statement: "macro_goto_statement",
+  macro_return_statement: "macro_return_statement",
+  macro_abort_statement: "macro_abort_statement",
+  macro_symdel_statement: "macro_symdel_statement",
+  macro_compound_name: "macro_compound_name",
+  macro_text: "macro_text",
+  macro_text_token: "macro_text_token",
+  macro_quoted_text: "macro_quoted_text",
+  macro_quoted_text_token: "macro_quoted_text_token",
   macro_comment: "macro_comment",
   // DATA step
   do_block: "do_block",
+  select_statement: "select_statement",
+  when_clause: "when_clause",
+  otherwise_clause: "otherwise_clause",
   statement: "statement",
   assignment_statement: "assignment_statement",
+  call_statement: "call_statement",
   cards_statement: "cards_statement",
   cards4_statement: "cards4_statement",
   if_statement: "if_statement",
   set_statement: "set_statement",
   merge_statement: "merge_statement",
+  bare_statement: "bare_statement",
   identifier: "identifier",
   expression: "expression",
   function_call: "function_call",
+  comparison_operator: "comparison_operator",
+  format_specifier: "format_specifier",
   quoted_string: "quoted_string",
+  double_quoted_string: "double_quoted_string",
+  single_quoted_string: "single_quoted_string",
   number: "number",
   // PROC step
+  proc_generic_step: "proc_generic_step",
   proc_body: "proc_body",
   proc_name: "proc_name",
   proc_options: "proc_options",
   proc_option: "proc_option",
   proc_option_key: "proc_option_key",
   proc_option_flag: "proc_option_flag",
+  proc_statement: "proc_statement",
+  proc_statement_keyword: "proc_statement_keyword",
+  proc_select_statement: "proc_select_statement",
+  proc_output_statement: "proc_output_statement",
+  fcmp_function_block: "fcmp_function_block",
+  fcmp_subroutine_block: "fcmp_subroutine_block",
+  gtl_define_block: "gtl_define_block",
+  report_compute_statement: "report_compute_statement",
+  sql_into_clause: "sql_into_clause",
+  sql_select_statement: "sql_select_statement",
+  sql_create_table: "sql_create_table",
+  sql_create_view: "sql_create_view",
   // Per-proc structs were collapsed into the single proc_generic_step /
   // proc_option_key / proc_option_flag rules (aggressive refactor to shrink
   // parser.c STATE_COUNT). The proc name is read from the generic step's
@@ -9184,16 +9243,19 @@ var NODE_TYPES = {
   global_statement: "global_statement",
   libname_statement: "libname_statement",
   filename_statement: "filename_statement",
+  include_statement: "include_statement",
   options_statement: "options_statement",
   title_statement: "title_statement",
   footnote_statement: "footnote_statement",
+  x_statement: "x_statement",
   // Comments
   line_comment: "line_comment",
   block_comment: "block_comment",
   // Data references
   data_name: "data_name",
   data_reference: "data_reference",
-  data_set_option: "data_set_option"
+  data_set_option: "data_set_option",
+  data_set_option_key: "data_set_option_key"
 };
 var DIAGNOSTIC_CODES = {
   // Syntax errors (from tree-sitter ERROR/MISSING nodes)
@@ -9253,71 +9315,33 @@ function deriveErrorMessage(node) {
     if (type === "identifier") return "Missing identifier";
     return `Missing ${type}`;
   }
+  const rawSource = node.children.find((c) => c.text.trim().length > 0)?.text ?? node.text;
+  const collapsed = rawSource.replace(/\s+/g, " ").trim();
+  const snippet = collapsed.slice(0, 24);
+  if (snippet && !snippet.includes("UNEXPECTED")) {
+    return `Syntax error: unexpected '${snippet}'`;
+  }
   return "Syntax error: unexpected construct";
 }
 function deriveDiagnosticCode(node) {
   if (node.isMissing) {
     if (node.type === ";") return DIAGNOSTIC_CODES.MISSING_SEMICOLON;
     if (node.type === "end") return DIAGNOSTIC_CODES.MISSING_END;
+    if (node.type === "%end" || node.type === "%mend") return DIAGNOSTIC_CODES.MISSING_MACRO_END;
     if (node.type === "run") return DIAGNOSTIC_CODES.MISSING_RUN;
     if (node.type === "quit") return DIAGNOSTIC_CODES.MISSING_QUIT;
     return DIAGNOSTIC_CODES.UNCLOSED_CONSTRUCT;
   }
   return DIAGNOSTIC_CODES.SYNTAX_ERROR;
 }
-var PREFIX_SPLIT_KEYWORDS = /* @__PURE__ */ new Set([
-  "do",
-  "if",
-  "set",
-  "merge",
-  "input",
-  "array",
-  "output",
-  "length",
-  "format",
-  "keep",
-  "drop",
-  "retain",
-  "by",
-  "run",
-  "label",
-  "attrib",
-  "call",
-  "return",
-  "goto",
-  "select",
-  "else",
-  "end",
-  "then",
-  "while",
-  "until",
-  "to"
-]);
-function isPrefixSplitError(node) {
-  const children = node.children;
-  if (children.length < 2) return false;
-  const first = children[0];
-  const second = children[1];
-  if (first.isNamed) return false;
-  const kw = first.text.toLowerCase();
-  if (!PREFIX_SPLIT_KEYWORDS.has(kw)) return false;
-  const sameRow = first.endPosition.row === second.startPosition.row;
-  const adjacent = first.endPosition.column === second.startPosition.column;
-  if (!sameRow || !adjacent) return false;
-  const nextStart = second.text.charAt(0);
-  return /[a-zA-Z0-9_]/.test(nextStart);
-}
-function collectErrors(rootNode) {
+function collectErrors(rootNode, sourceText) {
   const diagnostics = [];
   function walk(node) {
     if (node.isError) {
-      if (isPrefixSplitError(node)) {
-        return;
-      }
       diagnostics.push({
         severity: 1,
         // Error = 1
-        range: nodeToRange(node),
+        range: nodeToRange(node, sourceText),
         message: deriveErrorMessage(node),
         source: "sas",
         code: deriveDiagnosticCode(node)
@@ -9327,7 +9351,7 @@ function collectErrors(rootNode) {
     if (node.isMissing) {
       diagnostics.push({
         severity: 1,
-        range: nodeToRange(node),
+        range: nodeToRange(node, sourceText),
         message: deriveErrorMessage(node),
         source: "sas",
         code: deriveDiagnosticCode(node)
@@ -9356,6 +9380,33 @@ function findNodesByType(rootNode, type) {
   walk(rootNode);
   return results;
 }
+function walkExcludingNestedMacros(root, visitor) {
+  function walk(node) {
+    if (node !== root && node.type === NODE_TYPES.macro_definition) {
+      return;
+    }
+    visitor(node);
+    for (const child of node.children) {
+      walk(child);
+    }
+  }
+  walk(root);
+}
+var NON_RESOLVING_QUOTE_FUNCS = /* @__PURE__ */ new Set(["%nrstr", "%nrquote", "%nrbquote"]);
+function isInsideNonResolvingQuote(node) {
+  let cur = node.parent;
+  while (cur) {
+    if (cur.type === NODE_TYPES.macro_quoting_function) {
+      const nameNode = cur.childForFieldName("name");
+      const name = (nameNode?.text ?? "").trim().toLowerCase();
+      if (NON_RESOLVING_QUOTE_FUNCS.has(name)) {
+        return true;
+      }
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
 function extractParamNames(paramsNode) {
   if (!paramsNode) return [];
   const names = [];
@@ -9369,12 +9420,25 @@ function extractParamNames(paramsNode) {
 }
 function findReferencedVars(bodyNodes) {
   const vars = /* @__PURE__ */ new Set();
-  for (const node of bodyNodes) {
-    const refs = findNodesByType(node, NODE_TYPES.macro_variable_reference);
-    for (const ref of refs) {
-      const nameNode = ref.childForFieldName("name");
-      if (nameNode) vars.add(nameNode.text.toLowerCase());
-    }
+  for (const root of bodyNodes) {
+    if (root.type === NODE_TYPES.macro_definition) continue;
+    walkExcludingNestedMacros(root, (node) => {
+      if (isInsideNonResolvingQuote(node)) return;
+      if (node.type === NODE_TYPES.macro_variable_reference) {
+        const trimmed = node.text.trim();
+        if (!/^&+[a-zA-Z_]/.test(trimmed)) return;
+        const nameNode = node.childForFieldName("name");
+        if (nameNode) vars.add(nameNode.text.toLowerCase());
+        return;
+      }
+      if (node.type === NODE_TYPES.double_quoted_string || node.type === NODE_TYPES.macro_text_token || node.type === NODE_TYPES.macro_quoted_text_token || node.type === NODE_TYPES.x_statement) {
+        const re = /&+([a-zA-Z_][a-zA-Z0-9_]*)/g;
+        let m;
+        while ((m = re.exec(node.text)) !== null) {
+          vars.add(m[1].toLowerCase());
+        }
+      }
+    });
   }
   return vars;
 }
@@ -20229,6 +20293,29 @@ var proc_options_overlay_default = {
   DATASETS: ["lib", "nolist", "kill"],
   COPY: [],
   CPORT: [],
+  REPORT: [
+    "center",
+    "headline",
+    "headskip",
+    "list",
+    "ls",
+    "missing",
+    "named",
+    "nocenter",
+    "noheader",
+    "nowd",
+    "nowindows",
+    "out",
+    "panels",
+    "pcompress",
+    "prompt",
+    "ps",
+    "report",
+    "spanrows",
+    "split",
+    "windows",
+    "wrap"
+  ],
   COMMENT: 'Hand-curated corrections/additions over pubsdata. Merged on top of the generated list: keys here are ADDED to the per-proc set. Remove a key by setting it to { "remove": true } (rare). Keep entries alphabetized by proc. Empty arrays are fine for docs.'
 };
 
@@ -20285,906 +20372,6 @@ var ScopeTracker = class {
     return new Set(this.declaredVars);
   }
 };
-
-// src/semantic-linter.ts
-var WARNING = 2;
-function isInsideMacro(node) {
-  let parent = node.parent;
-  while (parent) {
-    if (parent.type === NODE_TYPES.macro_definition) return true;
-    parent = parent.parent;
-  }
-  return false;
-}
-function findAllOptionKeyNodes(node) {
-  const out = [];
-  const walk = (n) => {
-    if (n.type.endsWith("_option_key")) out.push(n);
-    for (const c of n.children) walk(c);
-  };
-  walk(node);
-  return out;
-}
-function isKeywordPrefixSplit(keywordNode) {
-  const parent = keywordNode.parent;
-  if (!parent) return false;
-  const kEnd = keywordNode.endPosition;
-  let next = null;
-  for (const child of parent.children) {
-    if (child.startPosition.row === keywordNode.startPosition.row && child.startPosition.column === keywordNode.startPosition.column && child.type === keywordNode.type) {
-      continue;
-    }
-    if (child.startPosition.row > kEnd.row || child.startPosition.row === kEnd.row && child.startPosition.column >= kEnd.column) {
-      next = child;
-      break;
-    }
-  }
-  if (!next) return false;
-  const sameRow = kEnd.row === next.startPosition.row;
-  const adjacent = kEnd.column === next.startPosition.column;
-  if (!sameRow || !adjacent) return false;
-  const nextStart = next.text.charAt(0);
-  return /[a-zA-Z0-9_]/.test(nextStart);
-}
-function inferProcNameFromStep(node) {
-  const m = node.type.match(/^proc_(.+)_step$/);
-  return m ? m[1] : "";
-}
-function getInnerProcStep(procStep) {
-  return procStep.children.find((c) => /^proc_.+_step$/.test(c.type)) ?? procStep;
-}
-function buildTopLevelScope(rootNode) {
-  const scope = new ScopeTracker();
-  const letStmts = findNodesByType(rootNode, NODE_TYPES.macro_let_statement);
-  for (const stmt of letStmts) {
-    if (isInsideMacro(stmt)) continue;
-    const nameNode = stmt.childForFieldName("name");
-    if (nameNode) scope.declareVar(nameNode.text);
-  }
-  for (const type of [NODE_TYPES.macro_global_statement, NODE_TYPES.macro_local_statement]) {
-    const stmts = findNodesByType(rootNode, type);
-    for (const stmt of stmts) {
-      if (isInsideMacro(stmt)) continue;
-      for (const child of stmt.children) {
-        if (child.type === NODE_TYPES.identifier) scope.declareVar(child.text);
-      }
-    }
-  }
-  return scope;
-}
-var undeclaredVariableRule = {
-  id: "undeclared-variable",
-  run: (tree) => {
-    const diagnostics = [];
-    const scope = buildTopLevelScope(tree);
-    const topRefs = findNodesByType(tree, NODE_TYPES.macro_variable_reference);
-    for (const ref of topRefs) {
-      if (isInsideMacro(ref)) continue;
-      const nameNode = ref.childForFieldName("name");
-      if (nameNode && !scope.isDeclared(nameNode.text)) {
-        diagnostics.push({
-          severity: WARNING,
-          range: nodeToRange(ref),
-          message: `Macro variable '&${nameNode.text}' may be undeclared`,
-          source: "sas",
-          code: DIAGNOSTIC_CODES.UNDECLARED_VARIABLE
-        });
-      }
-    }
-    const macros = findNodesByType(tree, NODE_TYPES.macro_definition);
-    for (const macro of macros) {
-      const macroScope = new ScopeTracker();
-      for (const v of scope.getDeclared()) macroScope.declareVar(v);
-      const paramsNode = macro.childForFieldName("params");
-      const paramNames = extractParamNames(paramsNode);
-      for (const p of paramNames) macroScope.declareParam(p);
-      const macroLetStmts = findNodesByType(macro, NODE_TYPES.macro_let_statement);
-      for (const stmt of macroLetStmts) {
-        const nameNode = stmt.childForFieldName("name");
-        if (nameNode) macroScope.declareVar(nameNode.text);
-      }
-      for (const type of [NODE_TYPES.macro_global_statement, NODE_TYPES.macro_local_statement]) {
-        const stmts = findNodesByType(macro, type);
-        for (const stmt of stmts) {
-          for (const child of stmt.children) {
-            if (child.type === NODE_TYPES.identifier) macroScope.declareVar(child.text);
-          }
-        }
-      }
-      const macroRefs = findNodesByType(macro, NODE_TYPES.macro_variable_reference);
-      for (const ref of macroRefs) {
-        const nameNode = ref.childForFieldName("name");
-        if (nameNode && !macroScope.isDeclared(nameNode.text)) {
-          diagnostics.push({
-            severity: WARNING,
-            range: nodeToRange(ref),
-            message: `Macro variable '&${nameNode.text}' may be undeclared`,
-            source: "sas",
-            code: DIAGNOSTIC_CODES.UNDECLARED_VARIABLE
-          });
-        }
-      }
-    }
-    return diagnostics;
-  }
-};
-var missingMendLabelRule = {
-  id: "missing-mend-label",
-  run: (tree) => {
-    const diagnostics = [];
-    const macros = findNodesByType(tree, NODE_TYPES.macro_definition);
-    for (const macro of macros) {
-      const macroNameNode = macro.childForFieldName("name");
-      if (!macroNameNode) continue;
-      const macroName = macroNameNode.text;
-      let mendNameNode = null;
-      for (let i = 0; i < macro.childCount; i++) {
-        const child = macro.child(i);
-        if (child?.type === "%mend") {
-          for (let j = i + 1; j < macro.childCount; j++) {
-            const sibling = macro.child(j);
-            if (sibling?.type === NODE_TYPES.identifier) mendNameNode = sibling;
-            if (sibling?.type === ";") break;
-          }
-          break;
-        }
-      }
-      if (!mendNameNode) {
-        diagnostics.push({
-          severity: WARNING,
-          range: nodeToRange(macroNameNode),
-          message: `%MEND should include label '%MEND ${macroName};' to match %MACRO name`,
-          source: "sas",
-          code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
-          data: { correctLabel: macroName }
-        });
-      } else if (mendNameNode.text.toLowerCase() !== macroName.toLowerCase()) {
-        diagnostics.push({
-          severity: WARNING,
-          range: nodeToRange(mendNameNode),
-          message: `%MEND label '${mendNameNode.text}' does not match %MACRO name '${macroName}'`,
-          source: "sas",
-          code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
-          data: { correctLabel: macroName }
-        });
-      }
-    }
-    return diagnostics;
-  }
-};
-var unusedParamRule = {
-  id: "unused-param",
-  run: (tree) => {
-    const diagnostics = [];
-    const macros = findNodesByType(tree, NODE_TYPES.macro_definition);
-    for (const macro of macros) {
-      const paramsNode = macro.childForFieldName("params");
-      const paramNames = extractParamNames(paramsNode);
-      const bodyNodes = macro.children;
-      const referencedVars = findReferencedVars(bodyNodes);
-      for (const param of paramNames) {
-        if (!referencedVars.has(param.toLowerCase())) {
-          let paramRange = nodeToRange(macro);
-          if (paramsNode) {
-            for (const child of paramsNode.children) {
-              if (child.type === NODE_TYPES.macro_parameter) {
-                const nameNode = child.childForFieldName("name");
-                if (nameNode && nameNode.text.toLowerCase() === param.toLowerCase()) {
-                  paramRange = nodeToRange(nameNode);
-                  break;
-                }
-              }
-            }
-          }
-          diagnostics.push({
-            severity: WARNING,
-            range: paramRange,
-            message: `Macro parameter '${param}' is never used`,
-            source: "sas",
-            code: DIAGNOSTIC_CODES.UNUSED_PARAM
-          });
-        }
-      }
-    }
-    return diagnostics;
-  }
-};
-var unmatchedBlocksRule = {
-  id: "unmatched-blocks",
-  run: (tree) => {
-    const diagnostics = [];
-    const doBlocks = findNodesByType(tree, NODE_TYPES.do_block);
-    const macroDoBlocks = findNodesByType(tree, NODE_TYPES.macro_do_block);
-    const matchedRanges = [];
-    for (const block of [...doBlocks, ...macroDoBlocks]) {
-      matchedRanges.push({ startRow: block.startPosition.row, endRow: block.endPosition.row });
-    }
-    const bareStatements = findNodesByType(tree, "bare_statement");
-    for (const stmt of bareStatements) {
-      const firstChild = stmt.children[0];
-      if (firstChild && firstChild.type === NODE_TYPES.identifier) {
-        if (firstChild.text.toLowerCase() === "end") {
-          let insideMatched = false;
-          for (const range of matchedRanges) {
-            if (stmt.startPosition.row >= range.startRow && stmt.endPosition.row <= range.endRow) {
-              insideMatched = true;
-              break;
-            }
-          }
-          if (!insideMatched) {
-            diagnostics.push({
-              severity: WARNING,
-              range: nodeToRange(stmt),
-              message: "END statement has no matching DO",
-              source: "sas",
-              code: DIAGNOSTIC_CODES.UNMATCHED_END
-            });
-          }
-        }
-      }
-    }
-    const errorNodes = findNodesByType(tree, "ERROR");
-    for (const error of errorNodes) {
-      let hasDo = false;
-      let hasEnd = false;
-      for (const child of error.children) {
-        const text = child.text.toLowerCase();
-        if (text === "do" || text === "%do") hasDo = true;
-        if (text === "end" || text === "%end") hasEnd = true;
-      }
-      if (hasDo && !hasEnd) {
-        const doNode = error.children.find((c) => c.text.toLowerCase() === "do" || c.text.toLowerCase() === "%do");
-        if (doNode && !isKeywordPrefixSplit(doNode)) {
-          diagnostics.push({
-            severity: WARNING,
-            range: nodeToRange(doNode),
-            message: "DO block has no matching END",
-            source: "sas",
-            code: DIAGNOSTIC_CODES.UNMATCHED_DO
-          });
-        }
-      }
-    }
-    return diagnostics;
-  }
-};
-var unbalancedProcRunRule = {
-  id: "unbalanced-proc-run",
-  run: (tree) => {
-    const diagnostics = [];
-    const procs = findNodesByType(tree, NODE_TYPES.proc_step);
-    for (const proc of procs) {
-      const innerStep = getInnerProcStep(proc);
-      const hasDirectTerminator = innerStep.children.some(
-        (c) => c.type === "run" || c.type === "quit"
-      );
-      const sibling = proc.nextNamedSibling;
-      const hasSiblingTerminator = sibling?.type === "run_statement" || sibling?.type === "quit_statement";
-      if (!hasDirectTerminator && !hasSiblingTerminator) {
-        const nameNode = innerStep.childForFieldName("name");
-        const range = nameNode ? nodeToRange(nameNode) : nodeToRange(proc);
-        diagnostics.push({
-          severity: WARNING,
-          range,
-          message: "PROC step has no terminating RUN; or QUIT;",
-          source: "sas",
-          code: DIAGNOSTIC_CODES.UNBALANCED_PROC_RUN
-        });
-      }
-    }
-    return diagnostics;
-  }
-};
-var FOOTGUNS = [
-  {
-    // Match `obs=0` as a top-level option (not obs=0 inside a dataset option).
-    regex: /\boptions\b[^;]*\bobs\s*=\s*0\b/i,
-    message: "options obs=0 silently drops all observations; likely unintended"
-  }
-];
-var deprecatedSyntaxRule = {
-  id: "deprecated-syntax",
-  run: (tree, text) => {
-    const diagnostics = [];
-    const optionsStmts = findNodesByType(tree, NODE_TYPES.options_statement);
-    for (const stmt of optionsStmts) {
-      const start = stmt.startIndex;
-      const end = stmt.endIndex;
-      const stmtText = text.slice(start, end);
-      for (const fg of FOOTGUNS) {
-        if (fg.regex.test(stmtText)) {
-          diagnostics.push({
-            severity: WARNING,
-            range: nodeToRange(stmt),
-            message: fg.message,
-            source: "sas",
-            code: DIAGNOSTIC_CODES.DEPRECATED_SYNTAX
-          });
-        }
-      }
-    }
-    return diagnostics;
-  }
-};
-var RESERVED_NAMES = /* @__PURE__ */ new Set([
-  "_ALL_",
-  "_CHARACTER_",
-  "_NUMERIC_",
-  "_N_",
-  "_ERROR_",
-  "AND",
-  "OR",
-  "NOT",
-  "EQ",
-  "NE",
-  "GT",
-  "LT",
-  "GE",
-  "LE",
-  "IN",
-  "NOTIN"
-]);
-var SAS_NAME_MAX_LENGTH = 32;
-var namingConventionRule = {
-  id: "naming-convention",
-  run: (tree) => {
-    const diagnostics = [];
-    const dataNames = findNodesByType(tree, NODE_TYPES.data_name);
-    for (const dn of dataNames) {
-      const dsNode = dn.childForFieldName("dataset");
-      const name = dsNode?.text ?? dn.text;
-      checkName(name, dn, "Dataset", diagnostics);
-    }
-    const assigns = findNodesByType(tree, NODE_TYPES.assignment_statement);
-    for (const a of assigns) {
-      const target = a.children[0];
-      if (target?.type === NODE_TYPES.identifier) {
-        checkName(target.text, target, "Variable", diagnostics);
-      }
-    }
-    return diagnostics;
-  }
-};
-function checkName(name, node, kind, diagnostics) {
-  const upper = name.toUpperCase();
-  if (RESERVED_NAMES.has(upper)) {
-    diagnostics.push({
-      severity: WARNING,
-      range: nodeToRange(node),
-      message: `${kind} name '${name}' is a reserved word and may cause ambiguity`,
-      source: "sas",
-      code: DIAGNOSTIC_CODES.NAMING_CONVENTION
-    });
-  } else if (name.length > SAS_NAME_MAX_LENGTH) {
-    diagnostics.push({
-      severity: WARNING,
-      range: nodeToRange(node),
-      message: `${kind} name '${name}' exceeds the ${SAS_NAME_MAX_LENGTH}-character SAS limit`,
-      source: "sas",
-      code: DIAGNOSTIC_CODES.NAMING_CONVENTION
-    });
-  }
-}
-var unreachableAfterRunRule = {
-  id: "unreachable-after-run",
-  run: (tree) => {
-    const diagnostics = [];
-    const children = tree.children;
-    for (let i = 1; i < children.length; i++) {
-      const prev = children[i - 1];
-      const curr = children[i];
-      const prevStepForTerminator = prev.type === NODE_TYPES.proc_step ? getInnerProcStep(prev) : prev;
-      const prevIsTerminatedStep = (prev.type === NODE_TYPES.data_step || prev.type === NODE_TYPES.proc_step) && prevStepForTerminator.children.some((c) => c.type === "run" || c.type === "quit");
-      if (prevIsTerminatedStep && curr.type === "ERROR") {
-        const target = curr.children[0] ?? curr;
-        diagnostics.push({
-          severity: WARNING,
-          range: nodeToRange(target),
-          message: "Statement appears after a terminated step (run;/quit;) and is unreachable",
-          source: "sas",
-          code: DIAGNOSTIC_CODES.UNREACHABLE_AFTER_RUN
-        });
-      }
-    }
-    return diagnostics;
-  }
-};
-var invalidProcOptionRule = {
-  id: "invalid-proc-option",
-  run: (tree) => {
-    const diagnostics = [];
-    const procs = findNodesByType(tree, NODE_TYPES.proc_step);
-    for (const proc of procs) {
-      const innerStep = getInnerProcStep(proc);
-      const nameNode = innerStep.childForFieldName("name");
-      const procName = nameNode?.text ?? inferProcNameFromStep(innerStep);
-      const valid = getValidOptionsForProc(procName);
-      if (valid.size === 0) continue;
-      const optionsNode = innerStep.childForFieldName("options");
-      if (!optionsNode) continue;
-      const keyNodes = findAllOptionKeyNodes(optionsNode);
-      for (const keyNode of keyNodes) {
-        const key = keyNode.text.toLowerCase();
-        if (valid.has(key) || UNION_OPTIONS.has(key)) continue;
-        diagnostics.push({
-          severity: WARNING,
-          range: nodeToRange(keyNode),
-          message: `Option '${keyNode.text}' is not valid for PROC ${procName.toUpperCase()}`,
-          source: "sas",
-          code: DIAGNOSTIC_CODES.INVALID_PROC_OPTION
-        });
-      }
-    }
-    return diagnostics;
-  }
-};
-var RULES = [
-  undeclaredVariableRule,
-  missingMendLabelRule,
-  unusedParamRule,
-  unmatchedBlocksRule,
-  unbalancedProcRunRule,
-  deprecatedSyntaxRule,
-  namingConventionRule,
-  unreachableAfterRunRule,
-  invalidProcOptionRule
-];
-function lintSemantic(rootNode, _text) {
-  const text = _text ?? "";
-  return RULES.flatMap((rule) => rule.run(rootNode, text));
-}
-
-// src/utils/debounce.ts
-function createDebounceTimer(fn, delayMs) {
-  let timer;
-  return {
-    trigger: ((...args) => {
-      if (timer !== void 0) clearTimeout(timer);
-      timer = setTimeout(() => fn(...args), delayMs);
-    }),
-    cancel: () => {
-      if (timer !== void 0) clearTimeout(timer);
-    }
-  };
-}
-
-// src/documents.ts
-var parser = null;
-var symbolIndex = null;
-function setParser(p) {
-  parser = p;
-}
-function setupDocuments(connection2, index) {
-  symbolIndex = index;
-  const documents2 = new import_node.TextDocuments(TextDocument);
-  const timers = /* @__PURE__ */ new Map();
-  documents2.onDidChangeContent((change) => {
-    const uri = change.document.uri;
-    const version = change.document.version;
-    const existing = timers.get(uri);
-    if (existing) existing.cancel();
-    const timer = createDebounceTimer(() => {
-      const doc = documents2.get(uri);
-      if (!doc || doc.version !== version) return;
-      if (!parser) return;
-      const sourceText = doc.getText();
-      const tree = parser.parse(sourceText);
-      const syntaxDiags = collectErrors(tree.rootNode);
-      const semanticDiags = lintSemantic(tree.rootNode, sourceText);
-      const diagnostics = [...syntaxDiags, ...semanticDiags];
-      connection2.sendDiagnostics({
-        uri,
-        version,
-        diagnostics
-      });
-      if (symbolIndex) {
-        symbolIndex.updateFile(uri, tree.rootNode);
-      }
-    }, 500);
-    timers.set(uri, timer);
-    timer.trigger();
-  });
-  documents2.onDidOpen((event) => {
-    if (!parser) return;
-    const tree = parser.parse(event.document.getText());
-    if (tree && symbolIndex) {
-      symbolIndex.updateFile(event.document.uri, tree.rootNode);
-    }
-  });
-  documents2.onDidClose((event) => {
-    const timer = timers.get(event.document.uri);
-    if (timer) {
-      timer.cancel();
-      timers.delete(event.document.uri);
-    }
-    connection2.sendDiagnostics({
-      uri: event.document.uri,
-      diagnostics: []
-    });
-    if (symbolIndex) {
-      symbolIndex.removeFile(event.document.uri);
-    }
-  });
-  return documents2;
-}
-
-// src/code-actions.ts
-var import_node2 = __toESM(require_node3(), 1);
-function handleCodeAction(params) {
-  const actions = [];
-  const uri = params.textDocument.uri;
-  for (const diag of params.context.diagnostics) {
-    if (diag.source !== "sas") continue;
-    const code = diag.code;
-    if (code === DIAGNOSTIC_CODES.MISSING_SEMICOLON) {
-      actions.push({
-        title: "Add missing semicolon",
-        kind: import_node2.CodeActionKind.QuickFix,
-        diagnostics: [diag],
-        edit: {
-          changes: {
-            [uri]: [{
-              range: { start: diag.range.end, end: diag.range.end },
-              newText: ";"
-            }]
-          }
-        }
-      });
-    }
-    if (code === DIAGNOSTIC_CODES.MISSING_END) {
-      actions.push({
-        title: "Add missing END;",
-        kind: import_node2.CodeActionKind.QuickFix,
-        diagnostics: [diag],
-        edit: {
-          changes: {
-            [uri]: [{
-              range: { start: diag.range.end, end: diag.range.end },
-              newText: "\nend;"
-            }]
-          }
-        }
-      });
-    }
-    if (code === DIAGNOSTIC_CODES.MISSING_RUN) {
-      actions.push({
-        title: "Add missing RUN;",
-        kind: import_node2.CodeActionKind.QuickFix,
-        diagnostics: [diag],
-        edit: {
-          changes: {
-            [uri]: [{
-              range: { start: diag.range.end, end: diag.range.end },
-              newText: "\nrun;"
-            }]
-          }
-        }
-      });
-    }
-    if (code === DIAGNOSTIC_CODES.MISSING_QUIT) {
-      actions.push({
-        title: "Add missing QUIT;",
-        kind: import_node2.CodeActionKind.QuickFix,
-        diagnostics: [diag],
-        edit: {
-          changes: {
-            [uri]: [{
-              range: { start: diag.range.end, end: diag.range.end },
-              newText: "\nquit;"
-            }]
-          }
-        }
-      });
-    }
-    if (code === DIAGNOSTIC_CODES.MISSING_MACRO_END) {
-      actions.push({
-        title: "Add missing %END;",
-        kind: import_node2.CodeActionKind.QuickFix,
-        diagnostics: [diag],
-        edit: {
-          changes: {
-            [uri]: [{
-              range: { start: diag.range.end, end: diag.range.end },
-              newText: "\n%end;"
-            }]
-          }
-        }
-      });
-    }
-    if (code === DIAGNOSTIC_CODES.MISSING_MEND_LABEL) {
-      const correctLabel = diag.data?.correctLabel;
-      if (correctLabel) {
-        actions.push({
-          title: `Fix %MEND label to '%MEND ${correctLabel};'`,
-          kind: import_node2.CodeActionKind.QuickFix,
-          diagnostics: [diag],
-          edit: {
-            changes: {
-              [uri]: [{
-                range: diag.range,
-                newText: `%mend ${correctLabel};`
-              }]
-            }
-          }
-        });
-      }
-    }
-    if (code === DIAGNOSTIC_CODES.UNCLOSED_CONSTRUCT) {
-      actions.push({
-        title: "Close unclosed construct (add RUN;)",
-        kind: import_node2.CodeActionKind.QuickFix,
-        diagnostics: [diag],
-        edit: {
-          changes: {
-            [uri]: [{
-              range: { start: diag.range.end, end: diag.range.end },
-              newText: "\nrun;"
-            }]
-          }
-        }
-      });
-    }
-  }
-  return actions;
-}
-
-// src/symbol-index.ts
-var SymbolIndex = class {
-  // Map<lowercase_name, SymbolEntry[]>
-  symbols = /* @__PURE__ */ new Map();
-  // Track which URIs have which symbols (for removal)
-  uriSymbols = /* @__PURE__ */ new Map();
-  updateFile(uri, rootNode) {
-    this.removeFile(uri);
-    const entries = extractSymbols(rootNode, uri);
-    this.uriSymbols.set(uri, entries);
-    for (const entry of entries) {
-      const key = entry.name.toLowerCase();
-      const existing = this.symbols.get(key) || [];
-      existing.push(entry);
-      this.symbols.set(key, existing);
-    }
-  }
-  removeFile(uri) {
-    const entries = this.uriSymbols.get(uri);
-    if (!entries) return;
-    for (const entry of entries) {
-      const key = entry.name.toLowerCase();
-      const list = this.symbols.get(key);
-      if (list) {
-        const filtered = list.filter((e) => e !== entry);
-        if (filtered.length === 0) {
-          this.symbols.delete(key);
-        } else {
-          this.symbols.set(key, filtered);
-        }
-      }
-    }
-    this.uriSymbols.delete(uri);
-  }
-  lookup(name) {
-    return this.symbols.get(name.toLowerCase()) || [];
-  }
-  /**
-   * Find all references to a symbol across all indexed files.
-   * For variables: scans macro_variable_reference nodes in the AST.
-   * For macros: uses text-based regex scanning for %name patterns
-   *   (because user macro calls parse as ERROR nodes).
-   * For parameters: scans macro_variable_reference nodes.
-   *
-   * Per D-13: Includes the definition site in results.
-   */
-  findReferences(name, kind, getDocumentText, parseText) {
-    const locations = [];
-    const lowerName = name.toLowerCase();
-    const definitions = this.lookup(name).filter((e) => e.kind === kind);
-    for (const def of definitions) {
-      locations.push({ uri: def.uri, range: def.range });
-    }
-    for (const [uri] of this.uriSymbols) {
-      const text = getDocumentText(uri);
-      if (text === void 0) continue;
-      if (kind === SYMBOL_KINDS.MACRO) {
-        locations.push(...findMacroCallSites(text, name, uri));
-      } else if (kind === SYMBOL_KINDS.DATASET || kind === SYMBOL_KINDS.LIBRARY) {
-        const root = parseText(text);
-        if (!root) continue;
-        const dataNameNodes = findNodesByType(root, NODE_TYPES.data_name);
-        for (const dn of dataNameNodes) {
-          const libraryField = dn.childForFieldName("library");
-          const datasetField = dn.childForFieldName("dataset");
-          if (datasetField && datasetField.text.toLowerCase() === lowerName) {
-            locations.push({ uri, range: nodeToRange(datasetField) });
-          } else if (libraryField && libraryField.text.toLowerCase() === lowerName) {
-            locations.push({ uri, range: nodeToRange(libraryField) });
-          } else {
-            const firstChild = dn.children[0];
-            if (firstChild && firstChild.type === NODE_TYPES.identifier && firstChild.text.toLowerCase() === lowerName) {
-              locations.push({ uri, range: nodeToRange(firstChild) });
-            }
-          }
-        }
-      } else {
-        const root = parseText(text);
-        if (!root) continue;
-        const refs = findNodesByType(root, NODE_TYPES.macro_variable_reference);
-        for (const ref of refs) {
-          const nameNode = ref.childForFieldName("name");
-          if (nameNode && nameNode.text.toLowerCase() === lowerName) {
-            locations.push({ uri, range: nodeToRange(ref) });
-          }
-        }
-      }
-    }
-    return locations;
-  }
-  /**
-   * Scan workspace files to build initial index.
-   * Per D-05: Called from onInitialized callback.
-   * NOTE: Full implementation in Plan 03 (server wiring).
-   */
-  async scanWorkspace(_rootUri) {
-  }
-};
-function extractSymbols(rootNode, uri) {
-  const entries = [];
-  const macros = findNodesByType(rootNode, NODE_TYPES.macro_definition);
-  for (const macro of macros) {
-    const nameNode = macro.childForFieldName("name");
-    if (nameNode) {
-      entries.push({
-        name: nameNode.text,
-        kind: SYMBOL_KINDS.MACRO,
-        uri,
-        range: nodeToRange(nameNode),
-        scope: "global"
-      });
-    }
-    const paramsNode = macro.childForFieldName("params");
-    if (paramsNode) {
-      for (const child of paramsNode.children) {
-        if (child.type === NODE_TYPES.macro_parameter) {
-          const pn = child.childForFieldName("name");
-          if (pn) {
-            entries.push({
-              name: pn.text,
-              kind: SYMBOL_KINDS.PARAMETER,
-              uri,
-              range: nodeToRange(pn),
-              scope: nameNode ? nameNode.text : "global"
-            });
-          }
-        }
-      }
-    }
-  }
-  const letStmts = findNodesByType(rootNode, NODE_TYPES.macro_let_statement);
-  for (const stmt of letStmts) {
-    let parent = stmt.parent;
-    let insideMacro = false;
-    while (parent) {
-      if (parent.type === NODE_TYPES.macro_definition) {
-        insideMacro = true;
-        break;
-      }
-      parent = parent.parent;
-    }
-    if (!insideMacro) {
-      const nameNode = stmt.childForFieldName("name");
-      if (nameNode) {
-        entries.push({
-          name: nameNode.text,
-          kind: SYMBOL_KINDS.VARIABLE,
-          uri,
-          range: nodeToRange(nameNode),
-          scope: "global"
-        });
-      }
-    }
-  }
-  const dataSteps = findNodesByType(rootNode, NODE_TYPES.data_step);
-  for (const ds of dataSteps) {
-    const dataNameNode = ds.childForFieldName("name");
-    if (!dataNameNode) continue;
-    const libraryField = dataNameNode.childForFieldName("library");
-    const datasetField = dataNameNode.childForFieldName("dataset");
-    if (libraryField && datasetField) {
-      entries.push({
-        name: datasetField.text,
-        kind: SYMBOL_KINDS.DATASET,
-        uri,
-        range: nodeToRange(datasetField),
-        scope: libraryField.text.toLowerCase()
-      });
-    } else {
-      const firstChild = dataNameNode.children[0];
-      if (firstChild && firstChild.type === NODE_TYPES.identifier) {
-        const nameText = firstChild.text;
-        if (nameText.toUpperCase() !== "_NULL_") {
-          entries.push({
-            name: nameText,
-            kind: SYMBOL_KINDS.DATASET,
-            uri,
-            range: nodeToRange(firstChild),
-            scope: "work"
-          });
-        }
-      }
-    }
-  }
-  const libnameStmts = findNodesByType(rootNode, NODE_TYPES.libname_statement);
-  for (const stmt of libnameStmts) {
-    const nameNode = stmt.childForFieldName("name");
-    if (nameNode) {
-      entries.push({
-        name: nameNode.text,
-        kind: SYMBOL_KINDS.LIBRARY,
-        uri,
-        range: nodeToRange(nameNode),
-        scope: "global"
-      });
-    }
-  }
-  return entries;
-}
-var MACRO_KEYWORDS = /* @__PURE__ */ new Set([
-  "macro",
-  "mend",
-  "let",
-  "do",
-  "end",
-  "if",
-  "then",
-  "else",
-  "global",
-  "local",
-  "put",
-  "sysevalf",
-  "sysfunc",
-  "eval",
-  "scan",
-  "substr",
-  "upcase",
-  "lowcase",
-  "length",
-  "index",
-  "quote",
-  "nrquote",
-  "str",
-  "nrstr",
-  "bquote",
-  "nrbquote",
-  "cmpres",
-  "qcmpres",
-  "left",
-  "qleft",
-  "trim",
-  "qtrim",
-  "verify"
-]);
-function escapeRegex(str) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-function findMacroCallSites(text, macroName, uri) {
-  if (MACRO_KEYWORDS.has(macroName.toLowerCase())) return [];
-  const results = [];
-  const pattern = new RegExp(`%${escapeRegex(macroName)}\\b`, "gi");
-  let match;
-  while ((match = pattern.exec(text)) !== null) {
-    const before = text.substring(0, match.index);
-    const lines = before.split("\n");
-    const line = lines.length - 1;
-    const character = lines[lines.length - 1].length;
-    results.push({
-      uri,
-      range: {
-        start: { line, character },
-        end: { line, character: character + match[0].length }
-      }
-    });
-  }
-  return results;
-}
 
 // src/catalog-provider.ts
 import path from "node:path";
@@ -21485,9 +20672,7 @@ var MIC_KEYWORDS_OVERLAY = [
   "TABLE",
   "CREATE",
   "ALTER",
-  "DROP",
   "INSERT",
-  "SELECT",
   "FROM",
   "INTO",
   "VALUES",
@@ -22408,7 +21593,31 @@ var MIC_AUTO_MACRO_VARS_OVERLAY = [
   { name: "SYSPROCESSMODE", description: "Mode of the current SAS process" },
   { name: "SYSSITE", description: "Site number for the SAS installation" },
   { name: "SYSSIZEOFPTR", description: "Size of a pointer in bytes for the SAS session" },
-  { name: "SYSNOBS", description: "Number of observations in the most recently processed dataset" }
+  { name: "SYSNOBS", description: "Number of observations in the most recently processed dataset" },
+  { name: "SYSPBUFF", description: "Text of parameter values supplied to a macro defined with / PARMBUFF" },
+  { name: "SQLOBS", description: "Number of rows processed by the previous PROC SQL statement" },
+  { name: "SQLRC", description: "Return code from the previous PROC SQL statement" },
+  { name: "SQLOOPS", description: "Number of iterations performed in the inner loop of a PROC SQL query" },
+  { name: "SQLXOBS", description: "Number of DBMS rows processed by a PROC SQL pass-through query" },
+  { name: "SYSERRORTEXT", description: "Text of the last error message generated in the SAS log" },
+  { name: "SYSWARNINGTEXT", description: "Text of the last warning message generated in the SAS log" },
+  { name: "SYSDSN", description: "Library and member name of the most recently created dataset" },
+  { name: "SYSUSERID", description: "User ID or login of the current SAS process" },
+  { name: "SYSVLONG", description: "Full release number and maintenance level of SAS" },
+  { name: "SYSVLONG4", description: "Release number of SAS with a four-digit year" },
+  { name: "SYSSCPL", description: "Name of the host operating environment" },
+  { name: "SYSHOSTNAME", description: "Host name of the computer running SAS" },
+  { name: "SYSENV", description: "Execution mode indicator (FORE or BACK)" },
+  { name: "SYSENDIAN", description: "Byte ordering of the host platform (LITTLE or BIG)" },
+  { name: "SYSMAXLONG", description: "Largest signed 4-byte integer supported on the host" },
+  { name: "SYSPROCNAME", description: "Name of the procedure currently executing" },
+  { name: "SYSSTARTID", description: "ID generated by the STARTSAS statement" },
+  { name: "SYSSTARTNAME", description: "Name of the session started by STARTSAS" },
+  { name: "SYSDBRC", description: "Return code from the last DBMS operation" },
+  { name: "SYSDBMSG", description: "Error message from the last DBMS operation" },
+  { name: "SYSBUFFR", description: "Text entered in response to a %INPUT statement" },
+  { name: "SYSCMD", description: "Last unrecognized command from the command line" },
+  { name: "SYSDEVIC", description: "Name of the current graphics device" }
 ];
 var __merged = buildCatalog({
   keywords: MIC_KEYWORDS_OVERLAY,
@@ -22421,1116 +21630,1245 @@ var PROC_CATALOG = __merged.procedures;
 var FUNCTION_CATALOG = __merged.functions;
 var AUTO_MACRO_VARS = __merged.autoMacroVars;
 
-// src/analysis/cursor-symbol.ts
-var OPTION_CONTEXT_TYPES = /* @__PURE__ */ new Set([
-  NODE_TYPES.proc_options,
-  NODE_TYPES.proc_option,
-  NODE_TYPES.proc_option_key,
-  NODE_TYPES.proc_option_flag,
-  NODE_TYPES.data_set_option
-]);
-function ancestorTypes(node) {
-  const types = [];
-  let cur = node;
-  while (cur) {
-    types.push(cur.type);
-    cur = cur.parent;
-  }
-  return types;
-}
-function isInOptionContext(node) {
-  return ancestorTypes(node).some((t) => OPTION_CONTEXT_TYPES.has(t));
-}
-function nearestStatementAncestor(node) {
-  let cur = node;
-  while (cur) {
-    if (cur.isNamed && cur.type.endsWith("_statement")) return cur;
-    cur = cur.parent;
-  }
-  return null;
-}
-function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
-  const row = position.line;
-  const col = position.character;
-  const rawNode = findNodeAtPosition(rootNode, row, col);
-  if (rawNode) {
-    if (!rawNode.isNamed) {
-      const text = rawNode.text;
-      if (text && /^[a-zA-Z_]+$/.test(text)) {
-        const upper = text.toUpperCase();
-        if (isInOptionContext(rawNode)) {
-          return { name: text, kind: SYMBOL_KINDS.OPTION, range: nodeToRange(rawNode) };
-        }
-        const stmtAncestor = nearestStatementAncestor(rawNode);
-        if (stmtAncestor) {
-          const stmt = loadCatalogDataStmt(upper);
-          if (stmt) {
-            return { name: text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(rawNode) };
-          }
-        }
-        if (PROC_CATALOG[upper]) {
-          return { name: text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(rawNode) };
-        }
-        if (FUNCTION_CATALOG[upper] && !stmtAncestor) {
-          return { name: text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(rawNode) };
-        }
-        if (isKeyword(text)) {
-          return { name: text, kind: SYMBOL_KINDS.KEYWORD, range: nodeToRange(rawNode) };
-        }
-        const stmt2 = loadCatalogDataStmt(upper);
-        if (stmt2) {
-          return { name: text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(rawNode) };
-        }
-      }
+// src/semantic-linter.ts
+var WARNING = 2;
+function findProcOptionKeyNodes(node) {
+  const out = [];
+  const walk = (n) => {
+    if (n.type === NODE_TYPES.data_set_option) return;
+    if (n.type === NODE_TYPES.proc_option_key) {
+      out.push(n);
+      return;
     }
-    let node = rawNode.isNamed ? rawNode : rawNode.parent;
-    if (!node) return null;
-    if (node.type === NODE_TYPES.macro_variable_reference) {
+    for (const c of n.children) walk(c);
+  };
+  walk(node);
+  return out;
+}
+function inferProcNameFromStep(node) {
+  const m = node.type.match(/^proc_(.+)_step$/);
+  return m ? m[1] : "";
+}
+function getInnerProcStep(procStep) {
+  return procStep.children.find((c) => /^proc_.+_step$/.test(c.type)) ?? procStep;
+}
+function stripQuotes(raw) {
+  const t = raw.trim();
+  if (t.length >= 2 && (t.startsWith("'") && t.endsWith("'") || t.startsWith('"') && t.endsWith('"'))) {
+    const q = t[0];
+    return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
+  }
+  return t;
+}
+function isIndirectOrSpacedMacroRef(ref) {
+  const trimmed = ref.text.trim();
+  if (!/^&+[a-zA-Z_]/.test(trimmed)) return true;
+  if (trimmed.startsWith("&&")) return true;
+  return false;
+}
+function extractCallArgs(callNode) {
+  const args = [];
+  let inParens = false;
+  let current = [];
+  for (const child of callNode.children) {
+    if (child.type === "(") {
+      inParens = true;
+      continue;
+    }
+    if (child.type === ")") {
+      if (current.length > 0 || args.length > 0) args.push(current);
+      break;
+    }
+    if (!inParens) continue;
+    if (child.type === ",") {
+      args.push(current);
+      current = [];
+    } else {
+      current.push(child);
+    }
+  }
+  return args;
+}
+function collectDeclarations(container, scope, globalScope, isGlobalContainer) {
+  walkExcludingNestedMacros(container, (node) => {
+    if (node.type === NODE_TYPES.macro_let_statement) {
       const nameNode = node.childForFieldName("name");
-      if (nameNode) {
-        const name = nameNode.text;
-        const entries = symbolIndex3.lookup(name);
-        const varEntry = entries.find(
-          (e) => e.kind === SYMBOL_KINDS.VARIABLE || e.kind === SYMBOL_KINDS.PARAMETER
-        );
-        return {
-          name,
-          kind: varEntry?.kind ?? SYMBOL_KINDS.VARIABLE,
-          range: nodeToRange(node)
-        };
-      }
+      if (nameNode) scope.declareVar(nameNode.text);
+      return;
     }
-    if (node.type === NODE_TYPES.identifier) {
-      const parent = node.parent;
-      if (parent?.type === NODE_TYPES.macro_definition) {
-        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node) };
+    if (node.type === NODE_TYPES.macro_local_statement) {
+      for (const child of node.children) {
+        if (child.type === NODE_TYPES.identifier) scope.declareLocal(child.text);
       }
-      if (parent?.type === NODE_TYPES.macro_parameter) {
-        return { name: node.text, kind: SYMBOL_KINDS.PARAMETER, range: nodeToRange(node) };
-      }
-      if (parent?.type === NODE_TYPES.macro_let_statement) {
-        return { name: node.text, kind: SYMBOL_KINDS.VARIABLE, range: nodeToRange(node) };
-      }
-      const entries = symbolIndex3.lookup(node.text);
-      const macroEntry = entries.find((e) => e.kind === SYMBOL_KINDS.MACRO);
-      if (macroEntry) {
-        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node) };
-      }
-      if (isInOptionContext(node)) {
-        return { name: node.text, kind: SYMBOL_KINDS.OPTION, range: nodeToRange(node) };
-      }
-      if (ancestorTypes(node).includes(NODE_TYPES.function_call)) {
-        if (FUNCTION_CATALOG[node.text.toUpperCase()]) {
-          return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node) };
+      return;
+    }
+    if (node.type === NODE_TYPES.macro_global_statement) {
+      for (const child of node.children) {
+        if (child.type === NODE_TYPES.identifier) {
+          scope.declareGlobal(child.text);
+          globalScope.declareGlobal(child.text);
         }
       }
-      const stmtAncestor = nearestStatementAncestor(node);
-      if (stmtAncestor) {
-        const stmt = loadCatalogDataStmt(node.text.toUpperCase());
-        if (stmt) {
-          return { name: node.text, kind: SYMBOL_KINDS.STATEMENT, range: nodeToRange(node) };
+      return;
+    }
+    if (node.type === NODE_TYPES.macro_do_block) {
+      for (let i = 0; i < node.children.length - 1; i++) {
+        if (node.children[i].type === NODE_TYPES.identifier && node.children[i + 1].type === "=") {
+          scope.declareVar(node.children[i].text);
+          break;
         }
       }
-      if (PROC_CATALOG[node.text.toUpperCase()]) {
-        return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node) };
-      }
-      if (FUNCTION_CATALOG[node.text.toUpperCase()] && !stmtAncestor) {
-        return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node) };
-      }
-      if (isKeyword(node.text)) {
-        return { name: node.text, kind: SYMBOL_KINDS.KEYWORD, range: nodeToRange(node) };
-      }
+      return;
     }
-    if (node.type === NODE_TYPES.proc_name) {
-      const name = node.text;
-      return { name, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node) };
-    }
-    if (node.type === NODE_TYPES.function_call) {
-      const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.isNamed);
-      const name = nameNode?.text ?? "";
-      if (name) {
-        return { name, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node) };
-      }
-    }
-    if (node.type === NODE_TYPES.macro_function_call) {
-      const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.isNamed);
-      const rawName = nameNode?.text ?? "";
-      const name = rawName.startsWith("%") ? rawName.slice(1) : rawName;
-      if (name) {
-        return { name, kind: SYMBOL_KINDS.MACRO_FUNCTION, range: nodeToRange(node) };
-      }
-    }
-  }
-  const lineText = document.getText({
-    start: { line: row, character: 0 },
-    end: { line: row, character: col + 100 }
-  });
-  const macroPattern = /%([a-zA-Z_][a-zA-Z0-9_]*)/g;
-  let match;
-  while ((match = macroPattern.exec(lineText)) !== null) {
-    const matchStart = match.index;
-    const matchEnd = match.index + match[0].length;
-    const nameStart = matchStart + 1;
-    if (col >= nameStart && col < matchEnd) {
-      const macroName = match[1];
-      const entries = symbolIndex3.lookup(macroName);
-      const macroEntry = entries.find((e) => e.kind === SYMBOL_KINDS.MACRO);
-      if (macroEntry) {
-        return {
-          name: macroName,
-          kind: SYMBOL_KINDS.MACRO,
-          range: { start: { line: row, character: matchStart }, end: { line: row, character: matchEnd } }
-        };
-      }
-    }
-  }
-  return null;
-}
-function isKeyword(text) {
-  const upper = text.toUpperCase();
-  return SAS_KEYWORDS.some((kw) => kw.toUpperCase() === upper);
-}
-function loadCatalogDataStmt(upperName) {
-  return loadCatalogData().pubsdataStatements.get(upperName);
-}
-var NAVIGABLE_KINDS = /* @__PURE__ */ new Set([
-  SYMBOL_KINDS.MACRO,
-  SYMBOL_KINDS.VARIABLE,
-  SYMBOL_KINDS.PARAMETER
-]);
-function identifyNavigationSymbol(position, document, rootNode, symbolIndex3) {
-  const symbol = identifyCursorSymbol(position, document, rootNode, symbolIndex3);
-  if (!symbol) return null;
-  return NAVIGABLE_KINDS.has(symbol.kind) ? symbol : null;
-}
-var ZONE_NODE_TYPES = {
-  [NODE_TYPES.data_step]: "data",
-  [NODE_TYPES.proc_step]: "proc",
-  [NODE_TYPES.macro_definition]: "macro",
-  [NODE_TYPES.macro_do_block]: "macro"
-};
-function classifyZone(ancestors) {
-  for (const node of ancestors) {
-    const zone = ZONE_NODE_TYPES[node.type];
-    if (zone) return zone;
-  }
-  return "global";
-}
-
-// src/navigation.ts
-function handleDefinition(params, symbolIndex3, documents2, parser3) {
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
-  if (!tree) return null;
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
-  if (!cursor) return null;
-  const definitions = symbolIndex3.lookup(cursor.name).filter(
-    (e) => e.kind === cursor.kind
-  );
-  if (definitions.length === 0) return null;
-  return definitions.map((d) => ({ uri: d.uri, range: d.range }));
-}
-function handleReferences(params, symbolIndex3, documents2, parser3) {
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
-  if (!tree) return null;
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
-  if (!cursor) return null;
-  const getText = (uri) => {
-    const d = documents2.get(uri);
-    return d?.getText();
-  };
-  const parseText = (text) => {
-    const t = parser3.parse(text);
-    return t?.rootNode ?? null;
-  };
-  return symbolIndex3.findReferences(cursor.name, cursor.kind, getText, parseText);
-}
-function handleRename(params, symbolIndex3, documents2, parser3) {
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
-  if (!tree) return null;
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
-  if (!cursor) return null;
-  const newName = params.newName;
-  const changesByUri = {};
-  const getText = (uri) => documents2.get(uri)?.getText();
-  const parseText = (text) => parser3.parse(text)?.rootNode ?? null;
-  const locations = symbolIndex3.findReferences(cursor.name, cursor.kind, getText, parseText);
-  for (const loc of locations) {
-    if (!changesByUri[loc.uri]) changesByUri[loc.uri] = [];
-    changesByUri[loc.uri].push({
-      range: loc.range,
-      newText: newName
-    });
-  }
-  if (cursor.kind === SYMBOL_KINDS.MACRO) {
-    const definitions = symbolIndex3.lookup(cursor.name).filter((e) => e.kind === SYMBOL_KINDS.MACRO);
-    for (const def of definitions) {
-      const defDoc = documents2.get(def.uri);
-      if (!defDoc) continue;
-      const defTree = parser3.parse(defDoc.getText());
-      if (!defTree) continue;
-      const macros = findNodesByType(defTree.rootNode, NODE_TYPES.macro_definition);
-      for (const macro of macros) {
-        const nameNode = macro.childForFieldName("name");
-        if (nameNode && nameNode.text.toLowerCase() === cursor.name.toLowerCase()) {
-          for (let i = 0; i < macro.childCount; i++) {
-            const child = macro.child(i);
-            if (child?.type === "%mend") {
-              for (let j = i + 1; j < macro.childCount; j++) {
-                const sibling = macro.child(j);
-                if (sibling?.type === NODE_TYPES.identifier) {
-                  if (!changesByUri[def.uri]) changesByUri[def.uri] = [];
-                  changesByUri[def.uri].push({
-                    range: nodeToRange(sibling),
-                    newText: newName
-                  });
+    if (node.type === NODE_TYPES.sql_into_clause) {
+      const children = node.children;
+      for (let i = 0; i < children.length - 1; i++) {
+        if (children[i].type === ":" && children[i + 1].type === NODE_TYPES.identifier) {
+          const name1 = children[i + 1].text;
+          scope.declareVar(name1);
+          if (isGlobalContainer) globalScope.declareGlobal(name1);
+          if (i + 4 < children.length && children[i + 2].type === "-" && children[i + 3].type === ":" && children[i + 4].type === NODE_TYPES.identifier) {
+            const name2 = children[i + 4].text;
+            const m1 = name1.match(/^([a-zA-Z_]+)(\d+)$/);
+            const m2 = name2.match(/^([a-zA-Z_]+)(\d+)$/);
+            if (m1 && m2 && m1[1].toLowerCase() === m2[1].toLowerCase()) {
+              const start = Number.parseInt(m1[2], 10);
+              const end = Number.parseInt(m2[2], 10);
+              if (end >= start && end - start <= 1e3) {
+                for (let k = start; k <= end; k++) {
+                  const v = `${m1[1]}${k}`;
+                  scope.declareVar(v);
+                  if (isGlobalContainer) globalScope.declareGlobal(v);
                 }
-                if (sibling?.type === ";") break;
               }
-              break;
             }
           }
         }
       }
+      return;
     }
-  }
-  return { changes: changesByUri };
-}
-function handlePrepareRename(params, symbolIndex3, documents2, parser3) {
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
-  if (!tree) return null;
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
-  if (!cursor) return null;
-  if (cursor.name.toLowerCase().startsWith("sys")) {
-    const entries = symbolIndex3.lookup(cursor.name);
-    const isAuto = entries.length === 0 || entries.every((e) => e.scope === "builtin");
-    if (isAuto) return null;
-  }
-  return {
-    range: cursor.range,
-    placeholder: cursor.name
-  };
-}
-
-// src/completion.ts
-var import_node3 = __toESM(require_node3(), 1);
-
-// src/doc-renderer.ts
-function formatFunctionDoc(entry) {
-  const params = entry.params.map((p) => `${p.name}: ${p.type}${p.required ? "" : " (optional)"}`).join("\n");
-  return `${entry.description}
-
-Parameters:
-${params}
-
-Returns: ${entry.returnType}`;
-}
-function toMarkup(markdown) {
-  return { kind: "markdown", value: markdown };
-}
-function renderFunctionHover(entry, pub) {
-  const lines = [];
-  lines.push(`### ${entry.name} *(function)*`);
-  lines.push("");
-  if (pub?.description || entry.description) {
-    lines.push(pub?.description ?? entry.description);
-    lines.push("");
-  }
-  const syntaxHelp = pub?.syntax?.help;
-  if (syntaxHelp) {
-    lines.push("```sas");
-    lines.push(syntaxHelp);
-    lines.push("```");
-    lines.push("");
-  }
-  const pubArgs = pub?.syntax?.arguments;
-  if (pubArgs && pubArgs.length > 0) {
-    lines.push("**Arguments:**");
-    lines.push("");
-    lines.push("| Name | Description | Optional |");
-    lines.push("|------|-------------|----------|");
-    for (const arg of pubArgs) {
-      lines.push(
-        `| ${escapePipe(arg.name ?? "argument")} | ${escapePipe(arg.description ?? "")} | ${arg.optional === false ? "no" : "yes"} |`
-      );
+    if (node.type === NODE_TYPES.call_statement) {
+      const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.type === NODE_TYPES.identifier);
+      const routine = (nameNode?.text ?? "").toLowerCase();
+      if (routine === "symput" || routine === "symputx") {
+        const args = extractCallArgs(node);
+        const firstArg = args[0];
+        if (firstArg && firstArg.length === 1 && firstArg[0].type === NODE_TYPES.quoted_string) {
+          const varName = stripQuotes(firstArg[0].text).trim();
+          if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(varName)) {
+            scope.declareVar(varName);
+            const thirdArg = args[2];
+            const explicitGlobal = thirdArg?.length === 1 && thirdArg[0].type === NODE_TYPES.quoted_string && /^g$/i.test(stripQuotes(thirdArg[0].text).trim());
+            if (isGlobalContainer || explicitGlobal) {
+              globalScope.declareGlobal(varName);
+            }
+          }
+        }
+      }
+      return;
     }
-    lines.push("");
-  } else if (entry.params.length > 0) {
-    lines.push("**Parameters:**");
-    lines.push("");
-    for (const p of entry.params) {
-      const opt = p.required ? "" : " _(optional)_";
-      lines.push(`- \`${p.name}\` (${p.type})${opt}`);
-    }
-    lines.push("");
-  }
-  if (entry.returnType && entry.returnType !== "any") {
-    lines.push(`**Returns:** ${entry.returnType}`);
-  }
-  return lines.join("\n").trim();
-}
-function renderProcHover(entry, pub) {
-  const lines = [];
-  lines.push(`### PROC ${entry.name} *(procedure)*`);
-  lines.push("");
-  const procHeader = pub?.statements?.find((s) => /PROC\b/i.test(s.name ?? ""));
-  const purpose = procHeader?.description ?? entry.description;
-  if (purpose) {
-    lines.push(purpose);
-    lines.push("");
-  }
-  if (procHeader?.help) {
-    lines.push("```sas");
-    lines.push(procHeader.help);
-    lines.push("```");
-    lines.push("");
-  }
-  const stmts = pub?.statements ?? [];
-  if (stmts.length > 0) {
-    const named = stmts.filter((s) => s.name && !/^PROC\b/i.test(s.name));
-    if (named.length > 0) {
-      lines.push("**Statements:** " + named.slice(0, 12).map((s) => `\`${s.name}\``).join(", ") + (named.length > 12 ? `, \u2026 (+${named.length - 12})` : ""));
-      lines.push("");
-    }
-  } else if (entry.statements.length > 0) {
-    lines.push("**Statements:** " + entry.statements.map((s) => `\`${s}\``).join(", "));
-    lines.push("");
-  }
-  return lines.join("\n").trim();
-}
-function renderStatementHover(stmt) {
-  const lines = [];
-  lines.push(`### ${stmt.name ?? "statement"} *(statement)*`);
-  lines.push("");
-  if (stmt.description) {
-    lines.push(stmt.description);
-    lines.push("");
-  }
-  if (stmt.help) {
-    lines.push("```sas");
-    lines.push(stmt.help);
-    lines.push("```");
-    lines.push("");
-  }
-  if (stmt.arguments && stmt.arguments.length > 0) {
-    lines.push("**Arguments:**");
-    lines.push("");
-    renderArgList(stmt.arguments, lines, 0);
-    lines.push("");
-  }
-  return lines.join("\n").trim();
-}
-function renderOptionHover(name, help, kindLabel) {
-  const lines = [];
-  lines.push(`### ${name} *(${kindLabel})*`);
-  lines.push("");
-  if (help) {
-    lines.push(help);
-    lines.push("");
-  }
-  return lines.join("\n").trim();
-}
-function renderArgList(args, lines, depth) {
-  const indent = "  ".repeat(depth);
-  for (const arg of args) {
-    const opt = arg.optional === false ? "" : " _(optional)_";
-    lines.push(`${indent}- \`${arg.name ?? "argument"}\`${opt}${arg.description ? ` \u2014 ${arg.description}` : ""}`);
-    if (arg.arguments && arg.arguments.length > 0) {
-      renderArgList(arg.arguments, lines, depth + 1);
-    }
-  }
-}
-function escapePipe(s) {
-  return s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
-}
-
-// src/completion.ts
-function handleCompletion(params, symbolIndex3, documents2, parser3) {
-  const triggerKind = params.context?.triggerKind;
-  const triggerChar = params.context?.triggerCharacter;
-  if (triggerKind === import_node3.CompletionTriggerKind.TriggerCharacter && triggerChar === "(") {
-    return null;
-  }
-  if (triggerKind === import_node3.CompletionTriggerKind.TriggerCharacter && triggerChar === "&") {
-    return getMacroVariableCompletions(symbolIndex3);
-  }
-  if (triggerKind === import_node3.CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
-    const doc = documents2.get(params.textDocument.uri);
-    if (!doc) return null;
-    return getDatasetCompletions(doc, params.position, symbolIndex3);
-  }
-  const zone = computeZone(documents2, params, parser3);
-  return getDefaultCompletions(zone);
-}
-function computeZone(documents2, params, parser3) {
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return "global";
-  const tree = parser3.parse(doc.getText());
-  if (!tree) return "global";
-  const ancestors = getAncestorsAtPosition(
-    tree.rootNode,
-    params.position.line,
-    params.position.character
-  );
-  return classifyZone(ancestors);
-}
-function handleResolve(item) {
-  const data = item.data;
-  if (data?.type === "function" && data.name) {
-    const entry = FUNCTION_CATALOG[data.name.toUpperCase()];
-    if (entry) {
-      item.detail = entry.description;
-      item.documentation = formatFunctionDoc(entry);
-    }
-  } else if (data?.type === "proc" && data.name) {
-    const entry = PROC_CATALOG[data.name.toUpperCase()];
-    if (entry) {
-      item.detail = entry.description;
-    }
-  } else if (!data?.type && item.label) {
-    const upper = item.label.toUpperCase();
-    if (PROC_CATALOG[upper]) {
-      item.detail = PROC_CATALOG[upper].description;
-      item.data = { type: "proc", name: upper };
-    } else if (FUNCTION_CATALOG[upper]) {
-      const entry = FUNCTION_CATALOG[upper];
-      item.detail = entry.description;
-      item.documentation = formatFunctionDoc(entry);
-      item.data = { type: "function", name: upper };
-    }
-  }
-  return item;
-}
-function getMacroVariableCompletions(symbolIndex3) {
-  const items = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const varName of getAllVariableNames(symbolIndex3)) {
-    if (seen.has(varName.toLowerCase())) continue;
-    seen.add(varName.toLowerCase());
-    const entries = symbolIndex3.lookup(varName);
-    const varEntry = entries.find((e) => e.kind === SYMBOL_KINDS.VARIABLE);
-    if (varEntry) {
-      const detail = `${varEntry.uri}:${varEntry.range.start.line + 1}`;
-      items.push({
-        label: varEntry.name,
-        kind: import_node3.CompletionItemKind.Variable,
-        detail,
-        data: { type: "variable", name: varEntry.name }
-      });
-    }
-  }
-  for (const autoVar of AUTO_MACRO_VARS) {
-    if (seen.has(autoVar.name.toLowerCase())) continue;
-    seen.add(autoVar.name.toLowerCase());
-    items.push({
-      label: autoVar.name,
-      kind: import_node3.CompletionItemKind.Variable,
-      detail: "(automatic)",
-      data: { type: "variable", name: autoVar.name }
-    });
-  }
-  return items;
-}
-function getAllVariableNames(symbolIndex3) {
-  const names = [];
-  const symbolsMap = symbolIndex3.symbols;
-  if (symbolsMap) {
-    for (const [, entries] of symbolsMap) {
-      for (const entry of entries) {
-        if (entry.kind === SYMBOL_KINDS.VARIABLE) {
-          names.push(entry.name);
+    if (node.type === NODE_TYPES.function_call) {
+      const nameNode = node.childForFieldName("name");
+      const fn = (nameNode?.text ?? "").toLowerCase();
+      if (fn === "dosubl" || fn === "execute") {
+        const intoRe = /\binto\s*:([a-zA-Z_][a-zA-Z0-9_]*)/gi;
+        const symputRe = /\bcall\s+symputx?\s*\(\s*['"]([a-zA-Z_][a-zA-Z0-9_]*)['"]/gi;
+        for (const re of [intoRe, symputRe]) {
+          let m;
+          while ((m = re.exec(node.text)) !== null) {
+            scope.declareVar(m[1]);
+            if (isGlobalContainer) globalScope.declareGlobal(m[1]);
+          }
         }
       }
     }
-  }
-  return names;
+  });
 }
-function getDatasetCompletions(doc, position, symbolIndex3) {
-  const lineText = getLineText(doc, position);
-  const libRef = extractLibraryRefBeforeDot(lineText, position.character);
-  const items = [];
-  const seen = /* @__PURE__ */ new Set();
-  if (libRef) {
-    const datasets = getAllDatasetEntries(symbolIndex3);
-    for (const ds of datasets) {
-      if (ds.scope.toLowerCase() === libRef.toLowerCase()) {
-        if (seen.has(ds.name.toLowerCase())) continue;
-        seen.add(ds.name.toLowerCase());
-        items.push({
-          label: ds.name,
-          kind: import_node3.CompletionItemKind.Reference,
-          detail: `Library: ${ds.scope}`,
-          data: { type: "dataset", name: ds.name }
+function collectDirectNestedMacros(container) {
+  const nested = [];
+  function walk(node) {
+    for (const child of node.children) {
+      if (child.type === NODE_TYPES.macro_definition) {
+        nested.push(child);
+      } else {
+        walk(child);
+      }
+    }
+  }
+  walk(container);
+  return nested;
+}
+var undeclaredVariableRule = {
+  id: "undeclared-variable",
+  run: (tree, text, symbolIndex3) => {
+    const diagnostics = [];
+    const globalScope = new ScopeTracker();
+    for (const autoVar of AUTO_MACRO_VARS) {
+      globalScope.declareGlobal(autoVar.name);
+    }
+    if (symbolIndex3) {
+      for (const name of symbolIndex3.getGlobalVariables()) {
+        globalScope.declareGlobal(name);
+      }
+    }
+    for (const gStmt of findNodesByType(tree, NODE_TYPES.macro_global_statement)) {
+      for (const child of gStmt.children) {
+        if (child.type === NODE_TYPES.identifier) globalScope.declareGlobal(child.text);
+      }
+    }
+    for (const callStmt of findNodesByType(tree, NODE_TYPES.call_statement)) {
+      const nameNode = callStmt.childForFieldName("name") ?? callStmt.children.find((c) => c.type === NODE_TYPES.identifier);
+      if ((nameNode?.text ?? "").toLowerCase() === "symputx") {
+        const args = extractCallArgs(callStmt);
+        const firstArg = args[0];
+        const thirdArg = args[2];
+        if (firstArg?.length === 1 && firstArg[0].type === NODE_TYPES.quoted_string && thirdArg?.length === 1 && thirdArg[0].type === NODE_TYPES.quoted_string && /^g$/i.test(stripQuotes(thirdArg[0].text).trim())) {
+          const varName = stripQuotes(firstArg[0].text).trim();
+          if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(varName)) {
+            globalScope.declareGlobal(varName);
+          }
+        }
+      }
+    }
+    collectDeclarations(tree, globalScope, globalScope, true);
+    walkExcludingNestedMacros(tree, (node) => {
+      if (node.type !== NODE_TYPES.macro_variable_reference) return;
+      if (isInsideNonResolvingQuote(node) || isIndirectOrSpacedMacroRef(node)) return;
+      const nameNode = node.childForFieldName("name");
+      if (nameNode && !globalScope.isDeclared(nameNode.text)) {
+        diagnostics.push({
+          severity: WARNING,
+          range: nodeToRange(node, text),
+          message: `Macro variable '&${nameNode.text}' may be undeclared`,
+          source: "sas",
+          code: DIAGNOSTIC_CODES.UNDECLARED_VARIABLE,
+          data: { varName: nameNode.text, insideMacro: false }
+        });
+      }
+    });
+    function lintMacro(macro, parentScope) {
+      const macroScope = new ScopeTracker();
+      for (const v of parentScope.getDeclared()) macroScope.declareVar(v);
+      const paramsNode = macro.childForFieldName("params");
+      for (const p of extractParamNames(paramsNode)) {
+        macroScope.declareParam(p);
+      }
+      collectDeclarations(macro, macroScope, globalScope, false);
+      walkExcludingNestedMacros(macro, (node) => {
+        if (node.type !== NODE_TYPES.macro_variable_reference) return;
+        if (isInsideNonResolvingQuote(node) || isIndirectOrSpacedMacroRef(node)) return;
+        const nameNode = node.childForFieldName("name");
+        if (nameNode && !macroScope.isDeclared(nameNode.text)) {
+          diagnostics.push({
+            severity: WARNING,
+            range: nodeToRange(node, text),
+            message: `Macro variable '&${nameNode.text}' may be undeclared`,
+            source: "sas",
+            code: DIAGNOSTIC_CODES.UNDECLARED_VARIABLE,
+            data: { varName: nameNode.text, insideMacro: true }
+          });
+        }
+      });
+      for (const childMacro of collectDirectNestedMacros(macro)) {
+        lintMacro(childMacro, macroScope);
+      }
+    }
+    for (const topMacro of collectDirectNestedMacros(tree)) {
+      lintMacro(topMacro, globalScope);
+    }
+    return diagnostics;
+  }
+};
+var missingMendLabelRule = {
+  id: "missing-mend-label",
+  run: (tree, text) => {
+    const diagnostics = [];
+    const macros = findNodesByType(tree, NODE_TYPES.macro_definition);
+    for (const macro of macros) {
+      const macroNameNode = macro.childForFieldName("name");
+      if (!macroNameNode) continue;
+      const macroName = macroNameNode.text;
+      let mendNameNode = null;
+      for (let i = 0; i < macro.childCount; i++) {
+        const child = macro.child(i);
+        if (child?.type === "%mend") {
+          for (let j = i + 1; j < macro.childCount; j++) {
+            const sibling = macro.child(j);
+            if (sibling?.type === NODE_TYPES.identifier) mendNameNode = sibling;
+            if (sibling?.type === ";") break;
+          }
+          break;
+        }
+      }
+      if (!mendNameNode) {
+        diagnostics.push({
+          severity: WARNING,
+          range: nodeToRange(macroNameNode, text),
+          message: `%MEND should include label '%MEND ${macroName};' to match %MACRO name`,
+          source: "sas",
+          code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
+          data: { correctLabel: macroName }
+        });
+      } else if (mendNameNode.text.toLowerCase() !== macroName.toLowerCase()) {
+        diagnostics.push({
+          severity: WARNING,
+          range: nodeToRange(mendNameNode, text),
+          message: `%MEND label '${mendNameNode.text}' does not match %MACRO name '${macroName}'`,
+          source: "sas",
+          code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
+          data: { correctLabel: macroName }
+        });
+      }
+    }
+    return diagnostics;
+  }
+};
+var unusedParamRule = {
+  id: "unused-param",
+  run: (tree, text) => {
+    const diagnostics = [];
+    const macros = findNodesByType(tree, NODE_TYPES.macro_definition);
+    for (const macro of macros) {
+      const paramsNode = macro.childForFieldName("params");
+      const paramNames = extractParamNames(paramsNode);
+      if (paramNames.length === 0) continue;
+      const bodyNodes = macro.children.filter((c) => c.type !== NODE_TYPES.macro_parameters);
+      const referencedVars = findReferencedVars(bodyNodes);
+      for (const param of paramNames) {
+        if (!referencedVars.has(param.toLowerCase())) {
+          let paramRange = nodeToRange(macro, text);
+          if (paramsNode) {
+            for (const child of paramsNode.children) {
+              if (child.type === NODE_TYPES.macro_parameter) {
+                const nameNode = child.childForFieldName("name");
+                if (nameNode && nameNode.text.toLowerCase() === param.toLowerCase()) {
+                  paramRange = nodeToRange(nameNode, text);
+                  break;
+                }
+              }
+            }
+          }
+          diagnostics.push({
+            severity: WARNING,
+            range: paramRange,
+            message: `Macro parameter '${param}' is never used`,
+            source: "sas",
+            code: DIAGNOSTIC_CODES.UNUSED_PARAM
+          });
+        }
+      }
+    }
+    return diagnostics;
+  }
+};
+var unmatchedBlocksRule = {
+  id: "unmatched-blocks",
+  run: (tree, text) => {
+    const diagnostics = [];
+    const blockNodes = [
+      ...findNodesByType(tree, NODE_TYPES.do_block),
+      ...findNodesByType(tree, NODE_TYPES.macro_do_block),
+      ...findNodesByType(tree, NODE_TYPES.select_statement),
+      ...findNodesByType(tree, NODE_TYPES.gtl_define_block)
+    ];
+    const matchedRanges = blockNodes.map((b) => ({
+      startRow: b.startPosition.row,
+      endRow: b.endPosition.row
+    }));
+    const bareStatements = findNodesByType(tree, NODE_TYPES.bare_statement);
+    for (const stmt of bareStatements) {
+      const firstChild = stmt.children[0];
+      if (firstChild && firstChild.type === NODE_TYPES.identifier) {
+        if (firstChild.text.toLowerCase() === "end") {
+          const insideMatched = matchedRanges.some(
+            (r) => stmt.startPosition.row >= r.startRow && stmt.endPosition.row <= r.endRow
+          );
+          if (!insideMatched) {
+            diagnostics.push({
+              severity: WARNING,
+              range: nodeToRange(stmt, text),
+              message: "END statement has no matching DO",
+              source: "sas",
+              code: DIAGNOSTIC_CODES.UNMATCHED_END
+            });
+          }
+        }
+      }
+    }
+    const errorNodes = findNodesByType(tree, "ERROR");
+    for (const error of errorNodes) {
+      let hasDo = false;
+      let hasEnd = false;
+      for (const child of error.children) {
+        const childText = child.text.toLowerCase();
+        if (childText === "do" || childText === "%do") hasDo = true;
+        if (childText === "end" || childText === "%end") hasEnd = true;
+      }
+      if (hasDo && !hasEnd) {
+        const doNode = error.children.find((c) => {
+          const t = c.text.toLowerCase();
+          return t === "do" || t === "%do";
+        });
+        if (doNode) {
+          diagnostics.push({
+            severity: WARNING,
+            range: nodeToRange(doNode, text),
+            message: "DO block has no matching END",
+            source: "sas",
+            code: DIAGNOSTIC_CODES.UNMATCHED_DO
+          });
+        }
+      }
+    }
+    return diagnostics;
+  }
+};
+var unbalancedProcRunRule = {
+  id: "unbalanced-proc-run",
+  run: (tree, text) => {
+    const diagnostics = [];
+    const procs = findNodesByType(tree, NODE_TYPES.proc_step);
+    for (const proc of procs) {
+      const innerStep = getInnerProcStep(proc);
+      const hasDirectTerminator = innerStep.children.some(
+        (c) => c.type === "run" || c.type === "quit"
+      );
+      const sibling = proc.nextNamedSibling;
+      const hasSiblingTerminator = sibling?.type === "run_statement" || sibling?.type === "quit_statement";
+      if (!hasDirectTerminator && !hasSiblingTerminator) {
+        const nameNode = innerStep.childForFieldName("name");
+        const procName = nameNode?.text ?? inferProcNameFromStep(innerStep);
+        const procRange = nodeToRange(proc, text);
+        const range = nameNode ? nodeToRange(nameNode, text) : procRange;
+        const terminator = /^(sql|datasets)$/i.test(procName) ? "quit;" : "run;";
+        diagnostics.push({
+          severity: WARNING,
+          range,
+          message: "PROC step has no terminating RUN; or QUIT;",
+          source: "sas",
+          code: DIAGNOSTIC_CODES.UNBALANCED_PROC_RUN,
+          data: {
+            procName,
+            insertAt: procRange.end,
+            terminator
+          }
+        });
+      }
+    }
+    return diagnostics;
+  }
+};
+var FOOTGUNS = [
+  {
+    regex: /\boptions\b[^;]*\bobs\s*=\s*0\b/i,
+    message: "options obs=0 silently drops all observations; likely unintended"
+  }
+];
+var deprecatedSyntaxRule = {
+  id: "deprecated-syntax",
+  run: (tree, text) => {
+    const diagnostics = [];
+    const optionsStmts = findNodesByType(tree, NODE_TYPES.options_statement);
+    for (const stmt of optionsStmts) {
+      const stmtText = text.slice(stmt.startIndex, stmt.endIndex);
+      for (const fg of FOOTGUNS) {
+        if (fg.regex.test(stmtText)) {
+          diagnostics.push({
+            severity: WARNING,
+            range: nodeToRange(stmt, text),
+            message: fg.message,
+            source: "sas",
+            code: DIAGNOSTIC_CODES.DEPRECATED_SYNTAX
+          });
+        }
+      }
+    }
+    return diagnostics;
+  }
+};
+var RESERVED_NAMES = /* @__PURE__ */ new Set([
+  "_ALL_",
+  "_CHARACTER_",
+  "_NUMERIC_",
+  "_N_",
+  "_ERROR_",
+  "AND",
+  "OR",
+  "NOT",
+  "EQ",
+  "NE",
+  "GT",
+  "LT",
+  "GE",
+  "LE",
+  "IN",
+  "NOTIN"
+]);
+var SAS_NAME_MAX_LENGTH = 32;
+var namingConventionRule = {
+  id: "naming-convention",
+  run: (tree, text) => {
+    const diagnostics = [];
+    const dataNames = findNodesByType(tree, NODE_TYPES.data_name);
+    for (const dn of dataNames) {
+      const dsNode = dn.childForFieldName("dataset");
+      const name = dsNode?.text ?? dn.text;
+      checkName(name, dn, "Dataset", diagnostics, text);
+    }
+    const assigns = findNodesByType(tree, NODE_TYPES.assignment_statement);
+    for (const a of assigns) {
+      const target = a.children[0];
+      if (target?.type === NODE_TYPES.identifier) {
+        checkName(target.text, target, "Variable", diagnostics, text);
+      }
+    }
+    return diagnostics;
+  }
+};
+function checkName(name, node, kind, diagnostics, text) {
+  if (name.includes("&")) return;
+  const upper = name.toUpperCase();
+  if (RESERVED_NAMES.has(upper)) {
+    diagnostics.push({
+      severity: WARNING,
+      range: nodeToRange(node, text),
+      message: `${kind} name '${name}' is a reserved word and may cause ambiguity`,
+      source: "sas",
+      code: DIAGNOSTIC_CODES.NAMING_CONVENTION
+    });
+  } else if (name.length > SAS_NAME_MAX_LENGTH) {
+    diagnostics.push({
+      severity: WARNING,
+      range: nodeToRange(node, text),
+      message: `${kind} name '${name}' exceeds the ${SAS_NAME_MAX_LENGTH}-character SAS limit`,
+      source: "sas",
+      code: DIAGNOSTIC_CODES.NAMING_CONVENTION
+    });
+  }
+}
+var unreachableAfterRunRule = {
+  id: "unreachable-after-run",
+  run: (tree, text) => {
+    const diagnostics = [];
+    const children = tree.children;
+    for (let i = 1; i < children.length; i++) {
+      const prev = children[i - 1];
+      const curr = children[i];
+      const prevStepForTerminator = prev.type === NODE_TYPES.proc_step ? getInnerProcStep(prev) : prev;
+      const prevIsTerminatedStep = (prev.type === NODE_TYPES.data_step || prev.type === NODE_TYPES.proc_step) && prevStepForTerminator.children.some((c) => c.type === "run" || c.type === "quit");
+      if (prevIsTerminatedStep && curr.type === "ERROR") {
+        const target = curr.children[0] ?? curr;
+        diagnostics.push({
+          severity: WARNING,
+          range: nodeToRange(target, text),
+          message: "Statement appears after a terminated step (run;/quit;) and is unreachable",
+          source: "sas",
+          code: DIAGNOSTIC_CODES.UNREACHABLE_AFTER_RUN
+        });
+      }
+    }
+    return diagnostics;
+  }
+};
+var invalidProcOptionRule = {
+  id: "invalid-proc-option",
+  run: (tree, text) => {
+    const diagnostics = [];
+    const procs = findNodesByType(tree, NODE_TYPES.proc_step);
+    for (const proc of procs) {
+      const innerStep = getInnerProcStep(proc);
+      const nameNode = innerStep.childForFieldName("name");
+      const procName = nameNode?.text ?? inferProcNameFromStep(innerStep);
+      const valid = getValidOptionsForProc(procName);
+      if (valid.size === 0) continue;
+      const optionsNode = innerStep.childForFieldName("options");
+      if (!optionsNode) continue;
+      const keyNodes = findProcOptionKeyNodes(optionsNode);
+      for (const keyNode of keyNodes) {
+        const key = keyNode.text.toLowerCase();
+        if (valid.has(key) || UNION_OPTIONS.has(key)) continue;
+        diagnostics.push({
+          severity: WARNING,
+          range: nodeToRange(keyNode, text),
+          message: `Option '${keyNode.text}' is not valid for PROC ${procName.toUpperCase()}`,
+          source: "sas",
+          code: DIAGNOSTIC_CODES.INVALID_PROC_OPTION
+        });
+      }
+    }
+    return diagnostics;
+  }
+};
+var RULES = [
+  undeclaredVariableRule,
+  missingMendLabelRule,
+  unusedParamRule,
+  unmatchedBlocksRule,
+  unbalancedProcRunRule,
+  deprecatedSyntaxRule,
+  namingConventionRule,
+  unreachableAfterRunRule,
+  invalidProcOptionRule
+];
+function lintSemantic(rootNode, _text, symbolIndex3) {
+  const text = _text ?? "";
+  return RULES.flatMap((rule) => rule.run(rootNode, text, symbolIndex3));
+}
+
+// src/utils/debounce.ts
+function createDebounceTimer(fn, delayMs) {
+  let timer;
+  return {
+    trigger: ((...args) => {
+      if (timer !== void 0) clearTimeout(timer);
+      timer = setTimeout(() => fn(...args), delayMs);
+    }),
+    cancel: () => {
+      if (timer !== void 0) clearTimeout(timer);
+    }
+  };
+}
+
+// src/documents.ts
+var parser = null;
+var symbolIndex = null;
+function setParser(p) {
+  parser = p;
+}
+function setupDocuments(connection2, index) {
+  symbolIndex = index;
+  const documents2 = new import_node.TextDocuments(TextDocument);
+  const timers = /* @__PURE__ */ new Map();
+  documents2.onDidChangeContent((change) => {
+    const uri = change.document.uri;
+    const version = change.document.version;
+    const existing = timers.get(uri);
+    if (existing) existing.cancel();
+    const timer = createDebounceTimer(() => {
+      const doc = documents2.get(uri);
+      if (!doc || doc.version !== version) return;
+      if (!parser) return;
+      const sourceText = doc.getText();
+      const tree = parser.parse(sourceText);
+      const syntaxDiags = collectErrors(tree.rootNode, sourceText);
+      const semanticDiags = lintSemantic(tree.rootNode, sourceText, symbolIndex ?? void 0);
+      const diagnostics = [...syntaxDiags, ...semanticDiags];
+      connection2.sendDiagnostics({
+        uri,
+        version,
+        diagnostics
+      });
+      if (symbolIndex) {
+        symbolIndex.updateFile(uri, tree.rootNode);
+      }
+    }, 500);
+    timers.set(uri, timer);
+    timer.trigger();
+  });
+  documents2.onDidOpen((event) => {
+    if (!parser) return;
+    const tree = parser.parse(event.document.getText());
+    if (tree && symbolIndex) {
+      symbolIndex.updateFile(event.document.uri, tree.rootNode);
+    }
+  });
+  documents2.onDidClose((event) => {
+    const timer = timers.get(event.document.uri);
+    if (timer) {
+      timer.cancel();
+      timers.delete(event.document.uri);
+    }
+    connection2.sendDiagnostics({
+      uri: event.document.uri,
+      diagnostics: []
+    });
+    if (symbolIndex) {
+      symbolIndex.removeFile(event.document.uri);
+    }
+  });
+  return documents2;
+}
+
+// src/code-actions.ts
+var import_node2 = __toESM(require_node3(), 1);
+function handleCodeAction(params) {
+  const actions = [];
+  const uri = params.textDocument.uri;
+  for (const diag of params.context.diagnostics) {
+    if (diag.source !== "sas") continue;
+    const code = diag.code;
+    if (code === DIAGNOSTIC_CODES.MISSING_SEMICOLON) {
+      actions.push({
+        title: "Add missing semicolon",
+        kind: import_node2.CodeActionKind.QuickFix,
+        diagnostics: [diag],
+        edit: {
+          changes: {
+            [uri]: [{
+              range: { start: diag.range.end, end: diag.range.end },
+              newText: ";"
+            }]
+          }
+        }
+      });
+    }
+    if (code === DIAGNOSTIC_CODES.MISSING_END) {
+      actions.push({
+        title: "Add missing END;",
+        kind: import_node2.CodeActionKind.QuickFix,
+        diagnostics: [diag],
+        edit: {
+          changes: {
+            [uri]: [{
+              range: { start: diag.range.end, end: diag.range.end },
+              newText: "\nend;"
+            }]
+          }
+        }
+      });
+    }
+    if (code === DIAGNOSTIC_CODES.MISSING_RUN) {
+      actions.push({
+        title: "Add missing RUN;",
+        kind: import_node2.CodeActionKind.QuickFix,
+        diagnostics: [diag],
+        edit: {
+          changes: {
+            [uri]: [{
+              range: { start: diag.range.end, end: diag.range.end },
+              newText: "\nrun;"
+            }]
+          }
+        }
+      });
+    }
+    if (code === DIAGNOSTIC_CODES.MISSING_QUIT) {
+      actions.push({
+        title: "Add missing QUIT;",
+        kind: import_node2.CodeActionKind.QuickFix,
+        diagnostics: [diag],
+        edit: {
+          changes: {
+            [uri]: [{
+              range: { start: diag.range.end, end: diag.range.end },
+              newText: "\nquit;"
+            }]
+          }
+        }
+      });
+    }
+    if (code === DIAGNOSTIC_CODES.MISSING_MACRO_END) {
+      const isMend = diag.message.includes("%MEND");
+      actions.push({
+        title: isMend ? "Add missing %MEND;" : "Add missing %END;",
+        kind: import_node2.CodeActionKind.QuickFix,
+        diagnostics: [diag],
+        edit: {
+          changes: {
+            [uri]: [{
+              range: { start: diag.range.end, end: diag.range.end },
+              newText: isMend ? "\n%mend;" : "\n%end;"
+            }]
+          }
+        }
+      });
+    }
+    if (code === DIAGNOSTIC_CODES.UNBALANCED_PROC_RUN) {
+      const data = diag.data;
+      const insertAt = data?.insertAt ?? diag.range.end;
+      const terminator = data?.terminator ?? "run;";
+      const isQuit = terminator.toLowerCase().startsWith("quit");
+      actions.push({
+        title: isQuit ? "Add missing QUIT;" : "Add missing RUN;",
+        kind: import_node2.CodeActionKind.QuickFix,
+        diagnostics: [diag],
+        edit: {
+          changes: {
+            [uri]: [{
+              range: { start: insertAt, end: insertAt },
+              newText: `
+${terminator}`
+            }]
+          }
+        }
+      });
+    }
+    if (code === DIAGNOSTIC_CODES.UNDECLARED_VARIABLE) {
+      const data = diag.data;
+      if (data?.varName) {
+        const lineStart = { line: diag.range.start.line, character: 0 };
+        const insideMacro = Boolean(data.insideMacro);
+        actions.push({
+          title: insideMacro ? `Declare %LOCAL ${data.varName};` : `Declare %LET ${data.varName} = ;`,
+          kind: import_node2.CodeActionKind.QuickFix,
+          diagnostics: [diag],
+          edit: {
+            changes: {
+              [uri]: [{
+                range: { start: lineStart, end: lineStart },
+                newText: insideMacro ? `%local ${data.varName};
+` : `%let ${data.varName} = ;
+`
+              }]
+            }
+          }
+        });
+      }
+    }
+    if (code === DIAGNOSTIC_CODES.MISSING_MEND_LABEL) {
+      const correctLabel = diag.data?.correctLabel;
+      if (correctLabel) {
+        actions.push({
+          title: `Fix %MEND label to '%MEND ${correctLabel};'`,
+          kind: import_node2.CodeActionKind.QuickFix,
+          diagnostics: [diag],
+          edit: {
+            changes: {
+              [uri]: [{
+                range: diag.range,
+                newText: `%mend ${correctLabel};`
+              }]
+            }
+          }
+        });
+      }
+    }
+    if (code === DIAGNOSTIC_CODES.UNCLOSED_CONSTRUCT) {
+      actions.push({
+        title: "Close unclosed construct (add RUN;)",
+        kind: import_node2.CodeActionKind.QuickFix,
+        diagnostics: [diag],
+        edit: {
+          changes: {
+            [uri]: [{
+              range: { start: diag.range.end, end: diag.range.end },
+              newText: "\nrun;"
+            }]
+          }
+        }
+      });
+    }
+  }
+  return actions;
+}
+
+// src/symbol-index.ts
+var SymbolIndex = class {
+  symbols = /* @__PURE__ */ new Map();
+  uriSymbols = /* @__PURE__ */ new Map();
+  updateFile(uri, rootNode, sourceText) {
+    this.removeFile(uri);
+    const entries = extractSymbols(rootNode, uri, sourceText);
+    this.uriSymbols.set(uri, entries);
+    for (const entry of entries) {
+      const key = entry.name.toLowerCase();
+      const existing = this.symbols.get(key) || [];
+      existing.push(entry);
+      this.symbols.set(key, existing);
+    }
+  }
+  removeFile(uri) {
+    const entries = this.uriSymbols.get(uri);
+    if (!entries) return;
+    for (const entry of entries) {
+      const key = entry.name.toLowerCase();
+      const list = this.symbols.get(key);
+      if (list) {
+        const filtered = list.filter((e) => e !== entry);
+        if (filtered.length === 0) {
+          this.symbols.delete(key);
+        } else {
+          this.symbols.set(key, filtered);
+        }
+      }
+    }
+    this.uriSymbols.delete(uri);
+  }
+  lookup(name) {
+    return this.symbols.get(name.toLowerCase()) || [];
+  }
+  getAllSymbols() {
+    const out = [];
+    for (const entries of this.uriSymbols.values()) {
+      out.push(...entries);
+    }
+    return out;
+  }
+  getFileSymbols(uri) {
+    return [...this.uriSymbols.get(uri) || []];
+  }
+  getSymbolsByKind(kind) {
+    const out = [];
+    for (const entries of this.uriSymbols.values()) {
+      for (const entry of entries) {
+        if (entry.kind === kind) out.push(entry);
+      }
+    }
+    return out;
+  }
+  getGlobalVariables() {
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const entry of this.getSymbolsByKind(SYMBOL_KINDS.VARIABLE)) {
+      if (entry.scope === "global") {
+        const lower = entry.name.toLowerCase();
+        if (!seen.has(lower)) {
+          seen.add(lower);
+          out.push(entry.name);
+        }
+      }
+    }
+    return out;
+  }
+  /**
+   * Find all references to a symbol across all indexed files.
+   * Per D-13: Includes the definition site in results, deduplicated.
+   */
+  findReferences(name, kind, getDocumentText, parseText) {
+    const locations = [];
+    const seen = /* @__PURE__ */ new Set();
+    const lowerName = name.toLowerCase();
+    const addLocation = (loc) => {
+      const key = `${loc.uri}:${loc.range.start.line}:${loc.range.start.character}:${loc.range.end.line}:${loc.range.end.character}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        locations.push(loc);
+      }
+    };
+    const definitions = this.lookup(name).filter((e) => e.kind === kind);
+    for (const def of definitions) {
+      addLocation({ uri: def.uri, range: def.range });
+    }
+    for (const [uri] of this.uriSymbols) {
+      const text = getDocumentText(uri);
+      if (text === void 0) continue;
+      if (kind === SYMBOL_KINDS.MACRO) {
+        if (MACRO_KEYWORDS.has(lowerName)) continue;
+        const root = parseText(text);
+        if (root) {
+          const callStmts = findNodesByType(root, NODE_TYPES.macro_call_statement);
+          for (const stmt of callStmts) {
+            const nameNode = stmt.childForFieldName("name");
+            if (!nameNode) continue;
+            const stripped = nameNode.text.trim().replace(/^%+/, "");
+            if (stripped.toLowerCase() === lowerName) {
+              const range = nodeToRange(nameNode, text);
+              const trimmedLeading = nameNode.text.length - nameNode.text.trimStart().length;
+              if (trimmedLeading > 0) {
+                range.start.character += trimmedLeading;
+              }
+              addLocation({ uri, range });
+            }
+          }
+        }
+        for (const loc of findMacroCallSites(text, name, uri)) {
+          addLocation(loc);
+        }
+      } else if (kind === SYMBOL_KINDS.DATASET || kind === SYMBOL_KINDS.LIBRARY) {
+        const root = parseText(text);
+        if (!root) continue;
+        const dataNameNodes = findNodesByType(root, NODE_TYPES.data_name);
+        for (const dn of dataNameNodes) {
+          const libraryField = dn.childForFieldName("library");
+          const datasetField = dn.childForFieldName("dataset");
+          if (datasetField && datasetField.text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(datasetField, text) });
+          } else if (libraryField && libraryField.text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(libraryField, text) });
+          } else {
+            const firstChild = dn.children[0];
+            if (firstChild && firstChild.type === NODE_TYPES.identifier && firstChild.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(firstChild, text) });
+            }
+          }
+        }
+      } else {
+        const root = parseText(text);
+        if (!root) continue;
+        const refs = findNodesByType(root, NODE_TYPES.macro_variable_reference);
+        for (const ref of refs) {
+          const nameNode = ref.childForFieldName("name");
+          if (nameNode && nameNode.text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(ref, text) });
+          }
+        }
+      }
+    }
+    return locations;
+  }
+  async scanWorkspace(_rootUri) {
+  }
+};
+function isInsideMacro(node) {
+  let parent = node.parent;
+  while (parent) {
+    if (parent.type === NODE_TYPES.macro_definition) return true;
+    parent = parent.parent;
+  }
+  return false;
+}
+function stripQuotes2(raw) {
+  const t = raw.trim();
+  if (t.length >= 2 && (t.startsWith("'") && t.endsWith("'") || t.startsWith('"') && t.endsWith('"'))) {
+    const q = t[0];
+    return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
+  }
+  return t;
+}
+function extractCallArgs2(callNode) {
+  const args = [];
+  let inParens = false;
+  let current = [];
+  for (const child of callNode.children) {
+    if (child.type === "(") {
+      inParens = true;
+      continue;
+    }
+    if (child.type === ")") {
+      if (current.length > 0 || args.length > 0) args.push(current);
+      break;
+    }
+    if (!inParens) continue;
+    if (child.type === ",") {
+      args.push(current);
+      current = [];
+    } else {
+      current.push(child);
+    }
+  }
+  return args;
+}
+function extractSymbols(rootNode, uri, sourceText) {
+  const entries = [];
+  const macros = findNodesByType(rootNode, NODE_TYPES.macro_definition);
+  for (const macro of macros) {
+    const nameNode = macro.childForFieldName("name");
+    const paramsNode = macro.childForFieldName("params");
+    const paramSignatures = [];
+    if (paramsNode) {
+      for (const child of paramsNode.children) {
+        if (child.type === NODE_TYPES.macro_parameter) {
+          const pn = child.childForFieldName("name");
+          if (pn) {
+            const defNode = child.childForFieldName("default");
+            const defaultText = defNode?.text?.trim();
+            paramSignatures.push(
+              defaultText ? { name: pn.text, defaultValue: defaultText } : { name: pn.text }
+            );
+            entries.push({
+              name: pn.text,
+              kind: SYMBOL_KINDS.PARAMETER,
+              uri,
+              range: nodeToRange(pn, sourceText),
+              scope: nameNode ? nameNode.text : "global"
+            });
+          }
+        }
+      }
+    }
+    if (nameNode) {
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.MACRO,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: "global",
+        ...paramSignatures.length > 0 ? { params: paramSignatures } : {}
+      });
+    }
+  }
+  const letStmts = findNodesByType(rootNode, NODE_TYPES.macro_let_statement);
+  for (const stmt of letStmts) {
+    if (!isInsideMacro(stmt)) {
+      const nameNode = stmt.childForFieldName("name");
+      if (nameNode) {
+        entries.push({
+          name: nameNode.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          uri,
+          range: nodeToRange(nameNode, sourceText),
+          scope: "global"
         });
       }
     }
   }
-  if (items.length === 0) {
-    const datasets = getAllDatasetEntries(symbolIndex3);
-    for (const ds of datasets) {
-      if (seen.has(ds.name.toLowerCase())) continue;
-      seen.add(ds.name.toLowerCase());
-      items.push({
-        label: ds.name,
-        kind: import_node3.CompletionItemKind.Reference,
-        detail: `Library: ${ds.scope}`,
-        data: { type: "dataset", name: ds.name }
+  const globalStmts = findNodesByType(rootNode, NODE_TYPES.macro_global_statement);
+  for (const stmt of globalStmts) {
+    for (const child of stmt.children) {
+      if (child.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: child.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          uri,
+          range: nodeToRange(child, sourceText),
+          scope: "global"
+        });
+      }
+    }
+  }
+  const intoClauses = findNodesByType(rootNode, NODE_TYPES.sql_into_clause);
+  for (const clause of intoClauses) {
+    if (isInsideMacro(clause)) continue;
+    for (let i = 0; i < clause.children.length - 1; i++) {
+      if (clause.children[i].type === ":" && clause.children[i + 1].type === NODE_TYPES.identifier) {
+        const idNode = clause.children[i + 1];
+        entries.push({
+          name: idNode.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          uri,
+          range: nodeToRange(idNode, sourceText),
+          scope: "global"
+        });
+      }
+    }
+  }
+  const callStmts = findNodesByType(rootNode, NODE_TYPES.call_statement);
+  for (const callStmt of callStmts) {
+    const nameNode = callStmt.childForFieldName("name") ?? callStmt.children.find((c) => c.type === NODE_TYPES.identifier);
+    const routine = (nameNode?.text ?? "").toLowerCase();
+    if (routine !== "symput" && routine !== "symputx") continue;
+    const args = extractCallArgs2(callStmt);
+    const firstArg = args[0];
+    if (!firstArg || firstArg.length !== 1 || firstArg[0].type !== NODE_TYPES.quoted_string) continue;
+    const varName = stripQuotes2(firstArg[0].text).trim();
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(varName)) continue;
+    const thirdArg = args[2];
+    const explicitGlobal = thirdArg?.length === 1 && thirdArg[0].type === NODE_TYPES.quoted_string && /^g$/i.test(stripQuotes2(thirdArg[0].text).trim());
+    if (!isInsideMacro(callStmt) || explicitGlobal) {
+      entries.push({
+        name: varName,
+        kind: SYMBOL_KINDS.VARIABLE,
+        uri,
+        range: nodeToRange(firstArg[0], sourceText),
+        scope: "global"
       });
     }
   }
-  return items;
-}
-function getDefaultCompletions(zone) {
-  const items = [];
-  if (zone === "global" || zone === "data" || zone === "proc") {
-    for (const kw of SAS_KEYWORDS) {
-      items.push({
-        label: kw,
-        kind: import_node3.CompletionItemKind.Keyword,
-        data: { type: "keyword", name: kw }
+  const dataSteps = findNodesByType(rootNode, NODE_TYPES.data_step);
+  for (const ds of dataSteps) {
+    const dataNameNode = ds.childForFieldName("name");
+    if (!dataNameNode) continue;
+    const libraryField = dataNameNode.childForFieldName("library");
+    const datasetField = dataNameNode.childForFieldName("dataset");
+    if (libraryField && datasetField) {
+      entries.push({
+        name: datasetField.text,
+        kind: SYMBOL_KINDS.DATASET,
+        uri,
+        range: nodeToRange(datasetField, sourceText),
+        scope: libraryField.text.toLowerCase()
       });
-    }
-  }
-  if (zone === "global" || zone === "macro") {
-    for (const [name] of Object.entries(PROC_CATALOG)) {
-      items.push({
-        label: name,
-        kind: import_node3.CompletionItemKind.Class,
-        data: { type: "proc", name }
-      });
-    }
-  }
-  for (const [name, entry] of Object.entries(FUNCTION_CATALOG)) {
-    const paramPreview = entry.params.map((p) => p.name).join(", ");
-    items.push({
-      label: name,
-      kind: import_node3.CompletionItemKind.Function,
-      detail: `${name}(${paramPreview})`,
-      data: { type: "function", name }
-    });
-  }
-  appendZoneStatements(items, zone);
-  return items;
-}
-function appendZoneStatements(items, zone) {
-  const data = loadCatalogData();
-  const sources = [];
-  if (zone === "data") {
-    sources.push({ map: data.dataStepStatements, label: "data-step statement" });
-  } else if (zone === "macro") {
-    sources.push({ map: data.macroStatements, label: "macro statement" });
-    sources.push({ map: data.macroFunctions, label: "macro function" });
-  } else if (zone === "proc") {
-    sources.push({ map: data.sqlKeywords, label: "SQL keyword" });
-  }
-  for (const { map } of sources) {
-    for (const name of map.keys()) {
-      items.push({
-        label: name,
-        kind: import_node3.CompletionItemKind.Keyword,
-        data: { type: "statement", name }
-      });
-    }
-  }
-}
-function getLineText(doc, position) {
-  return doc.getText({
-    start: { line: position.line, character: 0 },
-    end: { line: position.line, character: 9999 }
-  });
-}
-function extractLibraryRefBeforeDot(lineText, dotChar) {
-  let i = dotChar - 1;
-  let id = "";
-  while (i >= 0 && /[a-zA-Z0-9_]/.test(lineText[i])) {
-    id = lineText[i] + id;
-    i--;
-  }
-  return id.length > 0 ? id : null;
-}
-function getAllDatasetEntries(symbolIndex3) {
-  const entries = [];
-  const symbolsMap = symbolIndex3.symbols;
-  if (symbolsMap) {
-    for (const [, symbolEntries] of symbolsMap) {
-      for (const entry of symbolEntries) {
-        if (entry.kind === SYMBOL_KINDS.DATASET) {
-          entries.push({ name: entry.name, scope: entry.scope });
+    } else {
+      const firstChild = dataNameNode.children[0];
+      if (firstChild && firstChild.type === NODE_TYPES.identifier) {
+        const nameText = firstChild.text;
+        if (nameText.toUpperCase() !== "_NULL_") {
+          entries.push({
+            name: nameText,
+            kind: SYMBOL_KINDS.DATASET,
+            uri,
+            range: nodeToRange(firstChild, sourceText),
+            scope: "work"
+          });
         }
       }
+    }
+  }
+  const libnameStmts = findNodesByType(rootNode, NODE_TYPES.libname_statement);
+  for (const stmt of libnameStmts) {
+    const nameNode = stmt.childForFieldName("name");
+    if (nameNode) {
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.LIBRARY,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: "global"
+      });
     }
   }
   return entries;
 }
-
-// src/signature-help.ts
-var import_node4 = __toESM(require_node3(), 1);
-function handleSignatureHelp(params, documents2, _parser) {
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return null;
-  const position = params.position;
-  const text = doc.getText();
-  const lines = text.split("\n");
-  let lineIdx = position.line;
-  let colIdx = position.character;
-  let parenLine = -1;
-  let parenCol = -1;
-  let depth = 0;
-  for (let l = lineIdx; l >= 0 && l >= lineIdx - 10; l--) {
-    const line = lines[l] || "";
-    const startCol = l === lineIdx ? colIdx - 1 : line.length - 1;
-    for (let c = startCol; c >= 0; c--) {
-      const ch = line[c];
-      if (ch === ")") {
-        depth++;
-      } else if (ch === "(") {
-        if (depth === 0) {
-          parenLine = l;
-          parenCol = c;
-          break;
-        }
-        depth--;
-      }
-    }
-    if (parenLine >= 0) break;
-  }
-  if (parenLine < 0) return null;
-  const parenLineText = lines[parenLine] || "";
-  const funcName = extractFunctionNameBeforeParen(parenLineText, parenCol);
-  if (!funcName) return null;
-  const entry = FUNCTION_CATALOG[funcName.toUpperCase()];
-  if (!entry) return null;
-  const activeParam = computeActiveParameter(lines, parenLine, parenCol, position);
-  const paramLabels = entry.params.map(
-    (p) => `${p.name}: ${p.type}${p.required ? "" : "?"}`
-  );
-  const label = `${entry.name}(${paramLabels.join(", ")})`;
-  const parameters = entry.params.map(
-    (p) => import_node4.ParameterInformation.create(`${p.name}: ${p.type}`)
-  );
-  const sig = {
-    label,
-    documentation: entry.description,
-    parameters
-  };
-  return {
-    signatures: [sig],
-    activeSignature: 0,
-    activeParameter: Math.min(activeParam, entry.params.length - 1)
-  };
-}
-function extractFunctionNameBeforeParen(lineText, parenCol) {
-  let i = parenCol - 1;
-  let name = "";
-  while (i >= 0 && /[a-zA-Z0-9_]/.test(lineText[i])) {
-    name = lineText[i] + name;
-    i--;
-  }
-  return name.length > 0 ? name : null;
-}
-function computeActiveParameter(lines, parenLine, parenCol, cursor) {
-  let commas = 0;
-  let depth = 0;
-  let l = parenLine;
-  let c = parenCol + 1;
-  while (l < lines.length) {
-    const line = lines[l] || "";
-    const endCol = l === cursor.line ? cursor.character : line.length;
-    while (c < endCol) {
-      const ch = line[c];
-      if (ch === "(") {
-        depth++;
-      } else if (ch === ")") {
-        if (depth === 0) return commas;
-        depth--;
-      } else if (ch === "," && depth === 0) {
-        commas++;
-      }
-      c++;
-    }
-    if (l === cursor.line) break;
-    l++;
-    c = 0;
-  }
-  return commas;
-}
-
-// src/formatting.ts
-var INDENT_NODE_TYPES = /* @__PURE__ */ new Set([
-  NODE_TYPES.data_step,
-  NODE_TYPES.proc_step,
-  NODE_TYPES.macro_definition,
-  NODE_TYPES.do_block,
-  NODE_TYPES.macro_do_block
+var MACRO_KEYWORDS = /* @__PURE__ */ new Set([
+  "macro",
+  "mend",
+  "let",
+  "do",
+  "end",
+  "if",
+  "then",
+  "else",
+  "global",
+  "local",
+  "put",
+  "sysevalf",
+  "sysfunc",
+  "qsysfunc",
+  "eval",
+  "scan",
+  "qscan",
+  "substr",
+  "qsubstr",
+  "upcase",
+  "qupcase",
+  "lowcase",
+  "qlowcase",
+  "length",
+  "index",
+  "symget",
+  "symexist",
+  "sysmacexist",
+  "superq",
+  "datatyp",
+  "goto",
+  "return",
+  "abort",
+  "symdel",
+  "include",
+  "inc",
+  "quote",
+  "nrquote",
+  "str",
+  "nrstr",
+  "bquote",
+  "nrbquote",
+  "unquote",
+  "cmpres",
+  "qcmpres",
+  "left",
+  "qleft",
+  "trim",
+  "qtrim",
+  "verify"
 ]);
-var MAX_DEPTH = 50;
-function clampTabSize(tabSize) {
-  if (!tabSize || tabSize <= 0 || !Number.isFinite(tabSize)) return 2;
-  return Math.min(Math.max(Math.round(tabSize), 1), 8);
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-function getLeadingSpaces(line) {
-  let count = 0;
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === " ") count++;
-    else break;
-  }
-  return count;
-}
-function handleFormat(params, documents2, parser3) {
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return null;
-  const text = doc.getText();
-  const tree = parser3.parse(text);
-  if (!tree) return null;
-  const tabSize = clampTabSize(params.options?.tabSize);
-  const rootNode = tree.rootNode;
-  const indentEdits = computeIndentEdits(rootNode, text, tabSize);
-  const allEdits = computeAlignmentEdits(rootNode, text, indentEdits, tabSize);
-  return allEdits;
-}
-function collectVerbatimRanges(rootNode) {
-  const ranges = /* @__PURE__ */ new Set();
-  const cardsNodes = findNodesByType(rootNode, NODE_TYPES.cards_statement);
-  const cards4Nodes = findNodesByType(rootNode, NODE_TYPES.cards4_statement);
-  for (const node of [...cardsNodes, ...cards4Nodes]) {
-    for (let line = node.startPosition.row; line <= node.endPosition.row; line++) {
-      ranges.add(line);
-    }
-  }
-  return ranges;
-}
-function computeIndentEdits(rootNode, text, tabSize) {
-  tabSize = clampTabSize(tabSize);
-  const lines = text.split("\n");
-  const indentMap = /* @__PURE__ */ new Map();
-  const verbatimRanges = collectVerbatimRanges(rootNode);
-  walkForIndent(rootNode, 0, indentMap, verbatimRanges);
-  const edits = [];
-  for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-    if (verbatimRanges.has(lineIdx)) continue;
-    const depth = indentMap.get(lineIdx) ?? 0;
-    const targetSpaces = depth * tabSize;
-    const currentSpaces = getLeadingSpaces(lines[lineIdx]);
-    const lineContent = lines[lineIdx];
-    if (lineContent.trim().length === 0) continue;
-    if (currentSpaces !== targetSpaces) {
-      edits.push({
-        range: {
-          start: { line: lineIdx, character: 0 },
-          end: { line: lineIdx, character: currentSpaces }
-        },
-        newText: " ".repeat(targetSpaces)
-      });
-    }
-  }
-  return edits;
-}
-function walkForIndent(node, depth, indentMap, verbatimRanges) {
-  if (depth > MAX_DEPTH) return;
-  for (const child of node.children) {
-    if (child.type === "ERROR") {
-      continue;
-    }
-    if (INDENT_NODE_TYPES.has(child.type)) {
-      processIndentBlock(child, depth, indentMap, verbatimRanges);
-    } else {
-      walkForIndent(child, depth, indentMap, verbatimRanges);
-    }
-  }
-}
-function processIndentBlock(block, depth, indentMap, verbatimRanges) {
-  const openLine = block.startPosition.row;
-  if (!verbatimRanges.has(openLine)) {
-    indentMap.set(openLine, depth);
-  }
-  const closeLine = block.endPosition.row;
-  if (closeLine !== openLine && !verbatimRanges.has(closeLine)) {
-    indentMap.set(closeLine, depth);
-  }
-  for (const child of block.children) {
-    if (child.type === "ERROR") continue;
-    const childStartLine = child.startPosition.row;
-    const childEndLine = child.endPosition.row;
-    if (childStartLine === openLine && childEndLine === openLine) continue;
-    const isClosingChild = childEndLine === closeLine && childStartLine === closeLine && (child.type === "run" || child.type === "quit" || child.type === "end" || child.type === "%mend" || child.type === ";");
-    if (isClosingChild) continue;
-    if (childStartLine === openLine && childEndLine > openLine) {
-      for (let line = openLine + 1; line <= childEndLine; line++) {
-        if (line < closeLine && !verbatimRanges.has(line)) {
-          indentMap.set(line, depth + 1);
-        }
+function findMacroCallSites(text, macroName, uri) {
+  if (MACRO_KEYWORDS.has(macroName.toLowerCase())) return [];
+  const results = [];
+  const pattern = new RegExp(`%${escapeRegex(macroName)}\\b`, "gi");
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    const before = text.substring(0, match.index);
+    const lines = before.split("\n");
+    const line = lines.length - 1;
+    const rawColText = lines[lines.length - 1].replace(/\r$/, "");
+    const character = rawColText.length;
+    results.push({
+      uri,
+      range: {
+        start: { line, character },
+        end: { line, character: character + match[0].length }
       }
-    } else if (childStartLine > openLine && childStartLine < closeLine) {
-      if (!verbatimRanges.has(childStartLine)) {
-        indentMap.set(childStartLine, depth + 1);
-      }
-    } else if (childStartLine >= openLine && childEndLine <= closeLine) {
-      for (let line = childStartLine; line <= Math.min(childEndLine, closeLine); line++) {
-        if (line === openLine || line === closeLine) continue;
-        if (!verbatimRanges.has(line)) {
-          indentMap.set(line, depth + 1);
-        }
-      }
-    }
-    if (INDENT_NODE_TYPES.has(child.type)) {
-      processIndentBlock(child, depth + 1, indentMap, verbatimRanges);
-    } else {
-      walkForIndent(child, depth + 1, indentMap, verbatimRanges);
-    }
+    });
   }
-}
-function computeAlignmentEdits(rootNode, text, indentEdits, tabSize) {
-  const lines = text.split("\n");
-  const indentAdjustments = /* @__PURE__ */ new Map();
-  for (const edit of indentEdits) {
-    const line = edit.range.start.line;
-    indentAdjustments.set(line, edit.newText.length);
-  }
-  const allAssignments = findNodesByType(
-    rootNode,
-    NODE_TYPES.assignment_statement
-  );
-  const dataStepAssignments = allAssignments.filter((node) => {
-    return !isInsideMacroDefinition(node);
-  });
-  const groups = groupContiguousAssignments(dataStepAssignments);
-  const alignmentEdits = [];
-  const alignedLines = /* @__PURE__ */ new Set();
-  for (const group of groups) {
-    if (group.length < 2) continue;
-    const eqPositions = [];
-    for (const node of group) {
-      const eqToken = findEqualsToken(node);
-      if (!eqToken) continue;
-      const line = eqToken.startPosition.row;
-      const origEqCol = eqToken.startPosition.column;
-      const indentAdj = indentAdjustments.get(line);
-      let adjustedEqCol = origEqCol;
-      if (indentAdj !== void 0) {
-        const origIndent = getLeadingSpaces(lines[line]);
-        adjustedEqCol = indentAdj + (origEqCol - origIndent);
-      }
-      const targetNode = node.childForFieldName("target");
-      const targetLen = targetNode ? targetNode.text.length : 0;
-      eqPositions.push({ node, eqCol: adjustedEqCol, line, targetLen });
-    }
-    if (eqPositions.length < 2) continue;
-    const targetCol = Math.max(...eqPositions.map((p) => p.eqCol));
-    for (const pos of eqPositions) {
-      if (pos.eqCol < targetCol) {
-        const paddingNeeded = targetCol - pos.eqCol;
-        const eqToken = findEqualsToken(pos.node);
-        const eqLine = eqToken.startPosition.row;
-        const indentAdj = indentAdjustments.get(eqLine);
-        const origIndent = getLeadingSpaces(lines[eqLine]);
-        const finalIndent = indentAdj !== void 0 ? indentAdj : origIndent;
-        const newLeading = " ".repeat(finalIndent) + " ".repeat(pos.targetLen) + " ".repeat(paddingNeeded);
-        const eqCol = eqToken.startPosition.column;
-        alignmentEdits.push({
-          range: {
-            start: { line: eqLine, character: 0 },
-            end: { line: eqLine, character: eqCol + 1 }
-            // include the '='
-          },
-          newText: " ".repeat(finalIndent) + lines[eqLine].substring(origIndent, eqCol) + " ".repeat(paddingNeeded) + "="
-        });
-        alignedLines.add(eqLine);
-      }
-    }
-  }
-  const mergedEdits = [];
-  for (const edit of indentEdits) {
-    if (alignedLines.has(edit.range.start.line)) {
-      continue;
-    }
-    mergedEdits.push(edit);
-  }
-  mergedEdits.push(...alignmentEdits);
-  return mergedEdits;
-}
-function findEqualsToken(node) {
-  for (const child of node.children) {
-    if (child.type === "=") return child;
-  }
-  return null;
-}
-function isInsideMacroDefinition(node) {
-  let current = node.parent;
-  while (current) {
-    if (current.type === NODE_TYPES.macro_definition) return true;
-    current = current.parent;
-  }
-  return false;
-}
-function groupContiguousAssignments(assignments) {
-  if (assignments.length === 0) return [];
-  const parentGroups = /* @__PURE__ */ new Map();
-  for (const node of assignments) {
-    const parent = node.parent;
-    if (!parent) continue;
-    const parentId = parent.id;
-    if (!parentGroups.has(parentId)) {
-      parentGroups.set(parentId, { parent, nodes: [] });
-    }
-    parentGroups.get(parentId).nodes.push(node);
-  }
-  const result = [];
-  for (const { parent, nodes } of parentGroups.values()) {
-    nodes.sort((a, b) => a.startIndex - b.startIndex);
-    let currentGroup = [nodes[0]];
-    for (let i = 1; i < nodes.length; i++) {
-      const prev = nodes[i - 1];
-      const curr = nodes[i];
-      const isContiguous = !hasNonAssignmentSiblingBetween(
-        parent,
-        prev,
-        curr
-      );
-      if (isContiguous) {
-        currentGroup.push(curr);
-      } else {
-        if (currentGroup.length >= 2) result.push(currentGroup);
-        currentGroup = [curr];
-      }
-    }
-    if (currentGroup.length >= 2) result.push(currentGroup);
-  }
-  return result;
-}
-function hasNonAssignmentSiblingBetween(parent, prev, curr) {
-  const prevStart = prev.startIndex;
-  const currStart = curr.startIndex;
-  for (const child of parent.children) {
-    if (child.startIndex > prevStart && child.startIndex < currStart) {
-      if (child.type !== NODE_TYPES.assignment_statement) {
-        return true;
-      }
-    }
-  }
-  return false;
+  return results;
 }
 
-// src/formatting-ontype.ts
-function handleOnTypeFormat(params, documents2, parser3) {
-  const ch = params.ch;
-  if (ch !== "\n") {
-    return [];
-  }
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return null;
-  const text = doc.getText();
-  const tree = parser3.parse(text);
-  if (!tree) return null;
-  const tabSize = clampTabSize2(params.options?.tabSize);
-  const allEdits = computeIndentEdits(tree.rootNode, text, tabSize);
-  const targetLine = params.position.line;
-  return allEdits.filter((e) => e.range.start.line === targetLine);
-}
-function clampTabSize2(tabSize) {
-  if (!tabSize || tabSize <= 0 || !Number.isFinite(tabSize)) return 2;
-  return Math.min(Math.max(Math.round(tabSize), 1), 8);
-}
-
-// src/hover.ts
-function handleHover(params, symbolIndex3, documents2, parser3) {
-  const doc = documents2.get(params.textDocument.uri);
-  if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
-  if (!tree) return null;
-  const cursor = identifyCursorSymbol(
-    params.position,
-    doc,
-    tree.rootNode,
-    symbolIndex3
-  );
-  if (!cursor) return null;
-  const data = loadCatalogData();
-  switch (cursor.kind) {
-    case SYMBOL_KINDS.PROC: {
-      const entry = PROC_CATALOG[cursor.name.toUpperCase()];
-      const pub = data.pubsdataProcedures.get(cursor.name.toUpperCase());
-      if (!entry && !pub) return null;
-      return buildHover(cursor.range, renderProcHover(entry ?? synthProc(cursor.name), pub));
-    }
-    case SYMBOL_KINDS.FUNCTION: {
-      const entry = FUNCTION_CATALOG[cursor.name.toUpperCase()];
-      const pub = data.pubsdataFunctions.get(cursor.name.toUpperCase());
-      if (!entry && !pub) return null;
-      return buildHover(
-        cursor.range,
-        renderFunctionHover(entry ?? synthFunction(cursor.name), pub)
-      );
-    }
-    case SYMBOL_KINDS.OPTION: {
-      const key = `${cursor.name.toUpperCase()}=`;
-      const stepOpt = data.dataStepOptions.get(key);
-      const setOpt = data.dataSetOptions.get(key);
-      if (stepOpt || setOpt) {
-        const help = stepOpt ?? setOpt ?? "";
-        const label = stepOpt ? "DATA step option" : "data set option";
-        return buildHover(cursor.range, renderOptionHover(key, help, label));
-      }
-      const fallback = COMMON_PROC_OPTIONS[key];
-      if (fallback) {
-        return buildHover(cursor.range, renderOptionHover(key, fallback.help, fallback.label));
-      }
-      return null;
-    }
-    case SYMBOL_KINDS.MACRO_FUNCTION: {
-      const pub = data.pubsdataFunctions.get(cursor.name.toUpperCase());
-      const flatHelp = data.macroFunctions.get(cursor.name.toUpperCase());
-      if (!pub && !flatHelp) return null;
-      const synthEntry = {
-        name: cursor.name,
-        params: pub?.syntax?.arguments?.map((a) => ({
-          name: a.name ?? "argument",
-          type: a.type ?? a.dataTypes?.[0] ?? "any",
-          required: a.optional === false
-        })) ?? [],
-        returnType: "any",
-        description: pub?.description ?? flatHelp ?? ""
-      };
-      return buildHover(cursor.range, renderFunctionHover(synthEntry, pub));
-    }
-    case SYMBOL_KINDS.STATEMENT:
-    case SYMBOL_KINDS.KEYWORD: {
-      const stmt = data.pubsdataStatements.get(cursor.name.toUpperCase());
-      if (stmt) {
-        return buildHover(cursor.range, renderStatementHover(stmt));
-      }
-      return null;
-    }
-    default:
-      return null;
-  }
-}
-function buildHover(range, markdown) {
-  const contents = toMarkup(markdown);
-  return { contents, range };
-}
-function synthProc(name) {
-  return { name: name.toUpperCase(), statements: [], description: "" };
-}
-function synthFunction(name) {
-  return { name: name.toUpperCase(), params: [], returnType: "any", description: "" };
-}
-var COMMON_PROC_OPTIONS = {
-  "DATA=": {
-    help: "Specifies the input SAS data set (or view) that the procedure reads. May be a one-level name (e.g. `mydata`) or a two-level `library.dataset` reference; macro variable references (`&ds`) are allowed.",
-    label: "PROC option"
-  },
-  "OUT=": {
-    help: "Specifies the name of the output SAS data set that the procedure creates.",
-    label: "PROC option"
-  }
-};
+// src/navigation.ts
+var import_node3 = __toESM(require_node3(), 1);
+import fs2 from "node:fs";
 
 // node_modules/vscode-uri/lib/esm/index.mjs
 var LIB;
@@ -23867,11 +23205,1857 @@ var LIB;
 })();
 var { URI, Utils } = LIB;
 
+// src/analysis/cursor-symbol.ts
+var OPTION_CONTEXT_TYPES = /* @__PURE__ */ new Set([
+  NODE_TYPES.proc_options,
+  NODE_TYPES.proc_option,
+  NODE_TYPES.proc_option_key,
+  NODE_TYPES.proc_option_flag,
+  NODE_TYPES.data_set_option,
+  NODE_TYPES.data_set_option_key
+]);
+function ancestorTypes(node) {
+  const types = [];
+  let cur = node;
+  while (cur) {
+    types.push(cur.type);
+    cur = cur.parent;
+  }
+  return types;
+}
+function isInOptionContext(node) {
+  return ancestorTypes(node).some((t) => OPTION_CONTEXT_TYPES.has(t));
+}
+function nearestStatementAncestor(node) {
+  let cur = node;
+  while (cur) {
+    if (cur.isNamed && cur.type.endsWith("_statement")) return cur;
+    cur = cur.parent;
+  }
+  return null;
+}
+function enclosingProcName(node) {
+  let cur = node;
+  while (cur) {
+    if (cur.type === NODE_TYPES.proc_generic_step) {
+      const nameNode = cur.childForFieldName("name");
+      if (nameNode) return nameNode.text;
+    }
+    cur = cur.parent;
+  }
+  return void 0;
+}
+function cleanNodeRange(node, docText) {
+  const range = nodeToRange(node, docText);
+  const leadingWs = node.text.length - node.text.trimStart().length;
+  if (leadingWs > 0) {
+    range.start.character += leadingWs;
+  }
+  return range;
+}
+function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
+  const row = position.line;
+  const col = position.character;
+  const docText = document.getText();
+  const rawNode = findNodeAtPosition(rootNode, row, col);
+  if (rawNode) {
+    if (rawNode.type === NODE_TYPES.format_specifier) {
+      return {
+        name: rawNode.text.trim(),
+        kind: SYMBOL_KINDS.FORMAT,
+        range: cleanNodeRange(rawNode, docText)
+      };
+    }
+    if (rawNode.type === NODE_TYPES.macro_call_name) {
+      const raw = rawNode.text.trim();
+      const name = raw.startsWith("%") ? raw.slice(1) : raw;
+      if (name) {
+        const hasMacroDef = symbolIndex3.lookup(name).some((e) => e.kind === SYMBOL_KINDS.MACRO);
+        return {
+          name,
+          kind: hasMacroDef ? SYMBOL_KINDS.MACRO : SYMBOL_KINDS.MACRO_FUNCTION,
+          range: cleanNodeRange(rawNode, docText)
+        };
+      }
+    }
+    if (rawNode.type === NODE_TYPES.macro_function_name) {
+      const raw = rawNode.text.trim();
+      const name = raw.startsWith("%") ? raw.slice(1) : raw;
+      if (name) {
+        return {
+          name,
+          kind: SYMBOL_KINDS.MACRO_FUNCTION,
+          range: cleanNodeRange(rawNode, docText)
+        };
+      }
+    }
+    if (rawNode.type === NODE_TYPES.proc_statement_keyword) {
+      return {
+        name: rawNode.text.trim(),
+        kind: SYMBOL_KINDS.STATEMENT,
+        range: cleanNodeRange(rawNode, docText),
+        contextProc: enclosingProcName(rawNode)
+      };
+    }
+    if (!rawNode.isNamed) {
+      const text = rawNode.text;
+      if (text && /^[a-zA-Z_]+$/.test(text)) {
+        const upper = text.toUpperCase();
+        const procCtx = enclosingProcName(rawNode);
+        if (isInOptionContext(rawNode)) {
+          return {
+            name: text,
+            kind: SYMBOL_KINDS.OPTION,
+            range: nodeToRange(rawNode, docText),
+            contextProc: procCtx
+          };
+        }
+        const stmtAncestor = nearestStatementAncestor(rawNode);
+        if (stmtAncestor) {
+          if (procCtx || loadCatalogDataStmt(upper)) {
+            return {
+              name: text,
+              kind: SYMBOL_KINDS.STATEMENT,
+              range: nodeToRange(rawNode, docText),
+              contextProc: procCtx
+            };
+          }
+        }
+        if (PROC_CATALOG[upper]) {
+          return {
+            name: text,
+            kind: SYMBOL_KINDS.PROC,
+            range: nodeToRange(rawNode, docText)
+          };
+        }
+        if (FUNCTION_CATALOG[upper] && !stmtAncestor) {
+          return {
+            name: text,
+            kind: SYMBOL_KINDS.FUNCTION,
+            range: nodeToRange(rawNode, docText)
+          };
+        }
+        if (isKeyword(text)) {
+          return {
+            name: text,
+            kind: SYMBOL_KINDS.KEYWORD,
+            range: nodeToRange(rawNode, docText),
+            contextProc: procCtx
+          };
+        }
+        const stmt2 = loadCatalogDataStmt(upper);
+        if (stmt2) {
+          return {
+            name: text,
+            kind: SYMBOL_KINDS.STATEMENT,
+            range: nodeToRange(rawNode, docText),
+            contextProc: procCtx
+          };
+        }
+      }
+    }
+    const node = rawNode.isNamed ? rawNode : rawNode.parent;
+    if (!node) return null;
+    const macroVarNode = node.type === NODE_TYPES.macro_variable_reference ? node : node.parent?.type === NODE_TYPES.macro_variable_reference ? node.parent : null;
+    if (macroVarNode) {
+      const nameNode = macroVarNode.childForFieldName("name");
+      if (nameNode) {
+        const name = nameNode.text;
+        const entries = symbolIndex3.lookup(name);
+        const varEntry = entries.find(
+          (e) => e.kind === SYMBOL_KINDS.VARIABLE || e.kind === SYMBOL_KINDS.PARAMETER
+        );
+        return {
+          name,
+          kind: varEntry?.kind ?? SYMBOL_KINDS.VARIABLE,
+          range: cleanNodeRange(macroVarNode, docText)
+        };
+      }
+    }
+    if (node.type === NODE_TYPES.identifier) {
+      const parent = node.parent;
+      const procCtx = enclosingProcName(node);
+      if (parent?.type === NODE_TYPES.macro_definition) {
+        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
+      }
+      if (parent?.type === NODE_TYPES.macro_parameter) {
+        return { name: node.text, kind: SYMBOL_KINDS.PARAMETER, range: nodeToRange(node, docText) };
+      }
+      if (parent?.type === NODE_TYPES.macro_let_statement) {
+        return { name: node.text, kind: SYMBOL_KINDS.VARIABLE, range: nodeToRange(node, docText) };
+      }
+      if (parent?.type === NODE_TYPES.call_statement && parent.childForFieldName("name")?.startIndex === node.startIndex) {
+        return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+      }
+      const entries = symbolIndex3.lookup(node.text);
+      const macroEntry = entries.find((e) => e.kind === SYMBOL_KINDS.MACRO);
+      if (macroEntry) {
+        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
+      }
+      if (isInOptionContext(node)) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.OPTION,
+          range: nodeToRange(node, docText),
+          contextProc: procCtx
+        };
+      }
+      if (ancestorTypes(node).includes(NODE_TYPES.function_call)) {
+        const fnNameNode = parent?.type === NODE_TYPES.function_call ? parent.childForFieldName("name") : null;
+        if (!fnNameNode || fnNameNode.startIndex === node.startIndex) {
+          if (FUNCTION_CATALOG[node.text.toUpperCase()]) {
+            return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+          }
+        }
+      }
+      const stmtAncestor = nearestStatementAncestor(node);
+      if (stmtAncestor) {
+        if (loadCatalogDataStmt(node.text.toUpperCase())) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.STATEMENT,
+            range: nodeToRange(node, docText),
+            contextProc: procCtx
+          };
+        }
+      }
+      if (PROC_CATALOG[node.text.toUpperCase()]) {
+        return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node, docText) };
+      }
+      if (FUNCTION_CATALOG[node.text.toUpperCase()] && !stmtAncestor) {
+        return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+      }
+      if (isKeyword(node.text)) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.KEYWORD,
+          range: nodeToRange(node, docText),
+          contextProc: procCtx
+        };
+      }
+    }
+    if (node.type === NODE_TYPES.proc_name) {
+      return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node, docText) };
+    }
+    if (node.type === NODE_TYPES.function_call) {
+      const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.isNamed);
+      const name = nameNode?.text ?? "";
+      if (name) {
+        return { name, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+      }
+    }
+    if (node.type === NODE_TYPES.macro_function_call || node.type === NODE_TYPES.macro_quoting_function) {
+      const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.isNamed);
+      const rawName = (nameNode?.text ?? "").trim();
+      const name = rawName.startsWith("%") ? rawName.slice(1) : rawName;
+      if (name) {
+        return { name, kind: SYMBOL_KINDS.MACRO_FUNCTION, range: cleanNodeRange(node, docText) };
+      }
+    }
+  }
+  const lineText = document.getText({
+    start: { line: row, character: 0 },
+    end: { line: row, character: col + 100 }
+  });
+  const macroPattern = /%([a-zA-Z_][a-zA-Z0-9_]*)/g;
+  let match;
+  while ((match = macroPattern.exec(lineText)) !== null) {
+    const matchStart = match.index;
+    const matchEnd = match.index + match[0].length;
+    const nameStart = matchStart + 1;
+    if (col >= nameStart && col < matchEnd) {
+      const macroName = match[1];
+      const entries = symbolIndex3.lookup(macroName);
+      const macroEntry = entries.find((e) => e.kind === SYMBOL_KINDS.MACRO);
+      if (macroEntry) {
+        return {
+          name: macroName,
+          kind: SYMBOL_KINDS.MACRO,
+          range: { start: { line: row, character: matchStart }, end: { line: row, character: matchEnd } }
+        };
+      }
+    }
+  }
+  return null;
+}
+function isKeyword(text) {
+  const upper = text.toUpperCase();
+  return SAS_KEYWORDS.some((kw) => kw.toUpperCase() === upper);
+}
+function loadCatalogDataStmt(upperName) {
+  return loadCatalogData().pubsdataStatements.get(upperName);
+}
+var NAVIGABLE_KINDS = /* @__PURE__ */ new Set([
+  SYMBOL_KINDS.MACRO,
+  SYMBOL_KINDS.VARIABLE,
+  SYMBOL_KINDS.PARAMETER
+]);
+function identifyNavigationSymbol(position, document, rootNode, symbolIndex3) {
+  const symbol = identifyCursorSymbol(position, document, rootNode, symbolIndex3);
+  if (!symbol) return null;
+  return NAVIGABLE_KINDS.has(symbol.kind) ? symbol : null;
+}
+var ZONE_NODE_TYPES = {
+  [NODE_TYPES.data_step]: "data",
+  [NODE_TYPES.fcmp_function_block]: "data",
+  [NODE_TYPES.fcmp_subroutine_block]: "data",
+  [NODE_TYPES.proc_step]: "proc",
+  [NODE_TYPES.gtl_define_block]: "proc",
+  [NODE_TYPES.macro_definition]: "macro",
+  [NODE_TYPES.macro_do_block]: "macro"
+};
+function classifyZone(ancestors) {
+  for (const node of ancestors) {
+    const zone = ZONE_NODE_TYPES[node.type];
+    if (zone) return zone;
+  }
+  return "global";
+}
+
+// src/navigation.ts
+function readDocumentText(uri, documents2) {
+  const open = documents2.get(uri);
+  if (open) return open.getText();
+  if (!uri.startsWith("file:")) return void 0;
+  try {
+    const fsPath = URI.parse(uri).fsPath;
+    return fs2.readFileSync(fsPath, "utf8");
+  } catch {
+    return void 0;
+  }
+}
+function sliceRangeText(text, range) {
+  const lines = text.split(/\r?\n/);
+  const startLine = range.start.line;
+  const endLine = range.end.line;
+  if (startLine < 0 || startLine >= lines.length) return "";
+  if (startLine === endLine) {
+    return lines[startLine].slice(range.start.character, range.end.character);
+  }
+  const parts = [lines[startLine].slice(range.start.character)];
+  for (let l = startLine + 1; l < endLine && l < lines.length; l++) {
+    parts.push(lines[l]);
+  }
+  if (endLine < lines.length) {
+    parts.push(lines[endLine].slice(0, range.end.character));
+  }
+  return parts.join("\n");
+}
+function stripSigilsFromRange(range, text) {
+  if (!text) return range;
+  const raw = sliceRangeText(text, range);
+  let startOffset = 0;
+  while (startOffset < raw.length && (raw[startOffset] === "%" || raw[startOffset] === "&" || /\s/.test(raw[startOffset]))) {
+    startOffset++;
+  }
+  let endTrim = 0;
+  if (raw.endsWith(".") && raw.length - startOffset > 1) {
+    endTrim = 1;
+  }
+  if (startOffset === 0 && endTrim === 0) return range;
+  return {
+    start: { line: range.start.line, character: range.start.character + startOffset },
+    end: { line: range.end.line, character: range.end.character - endTrim }
+  };
+}
+function handleDefinition(params, symbolIndex3, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const tree = parser3.parse(doc.getText());
+  if (!tree) return null;
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
+  if (!cursor) return null;
+  const definitions = symbolIndex3.lookup(cursor.name).filter(
+    (e) => e.kind === cursor.kind
+  );
+  if (definitions.length === 0) return null;
+  return definitions.map((d) => ({ uri: d.uri, range: d.range }));
+}
+function handleReferences(params, symbolIndex3, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const tree = parser3.parse(doc.getText());
+  if (!tree) return null;
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
+  if (!cursor) return null;
+  const getText = (uri) => readDocumentText(uri, documents2);
+  const parseText = (text) => parser3.parse(text)?.rootNode ?? null;
+  return symbolIndex3.findReferences(cursor.name, cursor.kind, getText, parseText);
+}
+function handleRename(params, symbolIndex3, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const tree = parser3.parse(doc.getText());
+  if (!tree) return null;
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
+  if (!cursor) return null;
+  const newName = params.newName;
+  const changesByUri = {};
+  const seenEdits = /* @__PURE__ */ new Set();
+  const pushEdit = (uri, edit) => {
+    const key = `${uri}:${edit.range.start.line}:${edit.range.start.character}:${edit.range.end.line}:${edit.range.end.character}`;
+    if (seenEdits.has(key)) return;
+    seenEdits.add(key);
+    if (!changesByUri[uri]) changesByUri[uri] = [];
+    changesByUri[uri].push(edit);
+  };
+  const getText = (uri) => readDocumentText(uri, documents2);
+  const parseText = (text) => parser3.parse(text)?.rootNode ?? null;
+  const locations = symbolIndex3.findReferences(cursor.name, cursor.kind, getText, parseText);
+  for (const loc of locations) {
+    const targetText = getText(loc.uri);
+    const cleanRange = stripSigilsFromRange(loc.range, targetText);
+    pushEdit(loc.uri, {
+      range: cleanRange,
+      newText: newName
+    });
+  }
+  if (cursor.kind === SYMBOL_KINDS.MACRO) {
+    const definitions = symbolIndex3.lookup(cursor.name).filter((e) => e.kind === SYMBOL_KINDS.MACRO);
+    for (const def of definitions) {
+      const defText = getText(def.uri);
+      if (defText === void 0) continue;
+      const defTree = parser3.parse(defText);
+      if (!defTree) continue;
+      const macros = findNodesByType(defTree.rootNode, NODE_TYPES.macro_definition);
+      for (const macro of macros) {
+        const nameNode = macro.childForFieldName("name");
+        if (nameNode && nameNode.text.toLowerCase() === cursor.name.toLowerCase()) {
+          for (let i = 0; i < macro.childCount; i++) {
+            const child = macro.child(i);
+            if (child?.type === "%mend") {
+              for (let j = i + 1; j < macro.childCount; j++) {
+                const sibling = macro.child(j);
+                if (sibling?.type === NODE_TYPES.identifier) {
+                  pushEdit(def.uri, {
+                    range: nodeToRange(sibling, defText),
+                    newText: newName
+                  });
+                }
+                if (sibling?.type === ";") break;
+              }
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  return { changes: changesByUri };
+}
+function handlePrepareRename(params, symbolIndex3, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const text = doc.getText();
+  const tree = parser3.parse(text);
+  if (!tree) return null;
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
+  if (!cursor) return null;
+  if (cursor.name.toLowerCase().startsWith("sys")) {
+    const entries = symbolIndex3.lookup(cursor.name);
+    const isAuto = entries.length === 0 || entries.every((e) => e.scope === "builtin");
+    if (isAuto) return null;
+  }
+  return {
+    range: stripSigilsFromRange(cursor.range, text),
+    placeholder: cursor.name
+  };
+}
+function collectDocumentSymbols(container, sourceText, insideMacro) {
+  const symbols = [];
+  for (const child of container.children) {
+    if (child.type === NODE_TYPES.macro_definition) {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        const paramsNode = child.childForFieldName("params");
+        const paramParts = [];
+        if (paramsNode) {
+          for (const pc of paramsNode.children) {
+            if (pc.type === NODE_TYPES.macro_parameter) {
+              paramParts.push(pc.text);
+            }
+          }
+        }
+        const children = collectDocumentSymbols(child, sourceText, true);
+        symbols.push({
+          name: `%macro ${nameNode.text}`,
+          ...paramParts.length > 0 ? { detail: `(${paramParts.join(", ")})` } : {},
+          kind: import_node3.SymbolKind.Function,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText),
+          ...children.length > 0 ? { children } : {}
+        });
+      }
+      continue;
+    }
+    if (child.type === NODE_TYPES.data_step) {
+      const dataNameNode = child.childForFieldName("name");
+      if (dataNameNode) {
+        symbols.push({
+          name: `DATA ${dataNameNode.text}`,
+          kind: import_node3.SymbolKind.Struct,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(dataNameNode, sourceText)
+        });
+      }
+      continue;
+    }
+    if (child.type === NODE_TYPES.proc_step) {
+      const inner = child.children.find((c) => /^proc_.+_step$/.test(c.type)) ?? child;
+      const nameNode = inner.childForFieldName("name");
+      const procLabel = nameNode ? nameNode.text.toUpperCase() : "STEP";
+      const children = collectDocumentSymbols(inner, sourceText, insideMacro);
+      symbols.push({
+        name: `PROC ${procLabel}`,
+        kind: import_node3.SymbolKind.Class,
+        range: nodeToRange(child, sourceText),
+        selectionRange: nameNode ? nodeToRange(nameNode, sourceText) : nodeToRange(child, sourceText),
+        ...children.length > 0 ? { children } : {}
+      });
+      continue;
+    }
+    if (child.type === NODE_TYPES.fcmp_function_block || child.type === NODE_TYPES.fcmp_subroutine_block) {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        symbols.push({
+          name: nameNode.text,
+          detail: child.type === NODE_TYPES.fcmp_function_block ? "FCMP function" : "FCMP subroutine",
+          kind: import_node3.SymbolKind.Function,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText)
+        });
+      }
+      continue;
+    }
+    if (child.type === NODE_TYPES.gtl_define_block) {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        symbols.push({
+          name: nameNode.text,
+          detail: "GTL template",
+          kind: import_node3.SymbolKind.Struct,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText)
+        });
+      }
+      continue;
+    }
+    if (child.type === NODE_TYPES.libname_statement) {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        symbols.push({
+          name: `LIBNAME ${nameNode.text}`,
+          kind: import_node3.SymbolKind.Namespace,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText)
+        });
+      }
+      continue;
+    }
+    if (child.type === NODE_TYPES.filename_statement) {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        symbols.push({
+          name: `FILENAME ${nameNode.text}`,
+          kind: import_node3.SymbolKind.File,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText)
+        });
+      }
+      continue;
+    }
+    if (child.type === NODE_TYPES.macro_let_statement && !insideMacro) {
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        symbols.push({
+          name: `%LET ${nameNode.text}`,
+          kind: import_node3.SymbolKind.Variable,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText)
+        });
+      }
+      continue;
+    }
+    if (child.childCount > 0) {
+      symbols.push(...collectDocumentSymbols(child, sourceText, insideMacro));
+    }
+  }
+  return symbols;
+}
+function handleDocumentSymbols(params, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const text = doc.getText();
+  const tree = parser3.parse(text);
+  if (!tree) return null;
+  return collectDocumentSymbols(tree.rootNode, text, false);
+}
+function handleWorkspaceSymbols(params, symbolIndex3) {
+  const query = (params.query ?? "").trim().toLowerCase();
+  const all = symbolIndex3.getAllSymbols();
+  const results = [];
+  for (const entry of all) {
+    if (query && !entry.name.toLowerCase().includes(query)) continue;
+    let kind = import_node3.SymbolKind.Variable;
+    if (entry.kind === SYMBOL_KINDS.MACRO) kind = import_node3.SymbolKind.Function;
+    else if (entry.kind === SYMBOL_KINDS.DATASET) kind = import_node3.SymbolKind.Struct;
+    else if (entry.kind === SYMBOL_KINDS.LIBRARY) kind = import_node3.SymbolKind.Namespace;
+    results.push({
+      name: entry.name,
+      kind,
+      location: { uri: entry.uri, range: entry.range },
+      ...entry.scope ? { containerName: entry.scope } : {}
+    });
+  }
+  return results;
+}
+
+// src/completion.ts
+var import_node4 = __toESM(require_node3(), 1);
+
+// src/doc-renderer.ts
+function formatFunctionDoc(entry) {
+  const params = entry.params.map((p) => `${p.name}: ${p.type}${p.required ? "" : " (optional)"}`).join("\n");
+  return `${entry.description}
+
+Parameters:
+${params}
+
+Returns: ${entry.returnType}`;
+}
+function toMarkup(markdown) {
+  return { kind: "markdown", value: markdown };
+}
+function renderFunctionHover(entry, pub, kindLabel = "function") {
+  const lines = [];
+  lines.push(`### ${entry.name} *(${kindLabel})*`);
+  lines.push("");
+  if (pub?.description || entry.description) {
+    lines.push(pub?.description ?? entry.description);
+    lines.push("");
+  }
+  const syntaxHelp = pub?.syntax?.help;
+  if (syntaxHelp) {
+    lines.push("```sas");
+    lines.push(syntaxHelp);
+    lines.push("```");
+    lines.push("");
+  }
+  const pubArgs = pub?.syntax?.arguments;
+  if (pubArgs && pubArgs.length > 0) {
+    lines.push("**Arguments:**");
+    lines.push("");
+    lines.push("| Name | Description | Optional |");
+    lines.push("|------|-------------|----------|");
+    for (const arg of pubArgs) {
+      lines.push(
+        `| ${escapePipe(arg.name ?? "argument")} | ${escapePipe(arg.description ?? "")} | ${arg.optional === false ? "no" : "yes"} |`
+      );
+    }
+    lines.push("");
+  } else if (entry.params.length > 0) {
+    lines.push("**Parameters:**");
+    lines.push("");
+    for (const p of entry.params) {
+      const opt = p.required ? "" : " _(optional)_";
+      lines.push(`- \`${p.name}\` (${p.type})${opt}`);
+    }
+    lines.push("");
+  }
+  if (entry.returnType && entry.returnType !== "any") {
+    lines.push(`**Returns:** ${entry.returnType}`);
+  }
+  return lines.join("\n").trim();
+}
+function renderProcHover(entry, pub) {
+  const lines = [];
+  lines.push(`### PROC ${entry.name} *(procedure)*`);
+  lines.push("");
+  const procHeader = pub?.statements?.find((s) => /PROC\b/i.test(s.name ?? ""));
+  const purpose = procHeader?.description ?? entry.description;
+  if (purpose) {
+    lines.push(purpose);
+    lines.push("");
+  }
+  if (procHeader?.help) {
+    lines.push("```sas");
+    lines.push(procHeader.help);
+    lines.push("```");
+    lines.push("");
+  }
+  const stmts = pub?.statements ?? [];
+  if (stmts.length > 0) {
+    const named = stmts.filter((s) => s.name && !/^PROC\b/i.test(s.name));
+    if (named.length > 0) {
+      lines.push(
+        "**Statements:** " + named.slice(0, 12).map((s) => `\`${s.name}\``).join(", ") + (named.length > 12 ? `, \u2026 (+${named.length - 12})` : "")
+      );
+      lines.push("");
+    }
+  } else if (entry.statements.length > 0) {
+    lines.push("**Statements:** " + entry.statements.map((s) => `\`${s}\``).join(", "));
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+function renderStatementHover(stmt) {
+  const lines = [];
+  lines.push(`### ${stmt.name ?? "statement"} *(statement)*`);
+  lines.push("");
+  if (stmt.description) {
+    lines.push(stmt.description);
+    lines.push("");
+  }
+  if (stmt.help) {
+    lines.push("```sas");
+    lines.push(stmt.help);
+    lines.push("```");
+    lines.push("");
+  }
+  if (stmt.arguments && stmt.arguments.length > 0) {
+    lines.push("**Arguments:**");
+    lines.push("");
+    renderArgList(stmt.arguments, lines, 0);
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+function renderOptionHover(name, help, kindLabel) {
+  const lines = [];
+  lines.push(`### ${name} *(${kindLabel})*`);
+  lines.push("");
+  if (help) {
+    lines.push(help);
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+function renderFormatHover(rawName, baseName, help, kindLabel) {
+  const lines = [];
+  lines.push(`### ${rawName} *(${kindLabel} \`${baseName}\`)*`);
+  lines.push("");
+  if (help) {
+    lines.push(help);
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+function renderUserSymbolHover(title, subtitle, detailLines) {
+  const lines = [];
+  lines.push(`### ${title} *(${subtitle})*`);
+  lines.push("");
+  for (const d of detailLines) {
+    if (d) {
+      lines.push(d);
+      lines.push("");
+    }
+  }
+  return lines.join("\n").trim();
+}
+function renderArgList(args, lines, depth) {
+  const indent = "  ".repeat(depth);
+  for (const arg of args) {
+    const opt = arg.optional === false ? "" : " _(optional)_";
+    lines.push(`${indent}- \`${arg.name ?? "argument"}\`${opt}${arg.description ? ` \u2014 ${arg.description}` : ""}`);
+    if (arg.arguments && arg.arguments.length > 0) {
+      renderArgList(arg.arguments, lines, depth + 1);
+    }
+  }
+}
+function escapePipe(s) {
+  return s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+}
+
+// src/completion.ts
+var MACRO_DIRECTIVE_COMPLETIONS = [
+  "macro",
+  "mend",
+  "let",
+  "local",
+  "global",
+  "put",
+  "do",
+  "end",
+  "to",
+  "by",
+  "while",
+  "until",
+  "if",
+  "then",
+  "else",
+  "goto",
+  "return",
+  "abort",
+  "symdel",
+  "include"
+];
+function handleCompletion(params, symbolIndex3, documents2, parser3) {
+  const triggerKind = params.context?.triggerKind;
+  const triggerChar = params.context?.triggerCharacter;
+  if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === "(") {
+    return null;
+  }
+  if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === "&") {
+    return getMacroVariableCompletions(symbolIndex3);
+  }
+  if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === "%") {
+    return getMacroCompletions(symbolIndex3);
+  }
+  if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
+    const doc = documents2.get(params.textDocument.uri);
+    if (!doc) return null;
+    return getDatasetCompletions(doc, params.position, symbolIndex3);
+  }
+  const { zone, procName } = computeZoneAndProc(documents2, params, parser3);
+  return getDefaultCompletions(zone, procName);
+}
+function computeZoneAndProc(documents2, params, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return { zone: "global" };
+  const tree = parser3.parse(doc.getText());
+  if (!tree) return { zone: "global" };
+  const ancestors = getAncestorsAtPosition(
+    tree.rootNode,
+    params.position.line,
+    params.position.character
+  );
+  const zone = classifyZone(ancestors);
+  let procName;
+  if (zone === "proc") {
+    const procStep = ancestors.find((n) => n.type === NODE_TYPES.proc_generic_step);
+    procName = procStep?.childForFieldName("name")?.text;
+  }
+  return { zone, procName };
+}
+function handleResolve(item) {
+  const data = item.data;
+  if (data?.type === "function" && data.name) {
+    const entry = FUNCTION_CATALOG[data.name.toUpperCase()];
+    if (entry) {
+      item.detail = entry.description;
+      item.documentation = formatFunctionDoc(entry);
+    }
+  } else if (data?.type === "proc" && data.name) {
+    const entry = PROC_CATALOG[data.name.toUpperCase()];
+    if (entry) {
+      item.detail = entry.description;
+    }
+  } else if (data?.type === "macro_function" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.toUpperCase();
+    const pub = catalogData.pubsdataFunctions.get(key) ?? catalogData.pubsdataFunctions.get(`%${key}`);
+    const help = catalogData.macroFunctions.get(key) ?? catalogData.macroFunctions.get(`%${key}`);
+    if (pub?.description || help) {
+      item.detail = pub?.description ?? help;
+      item.documentation = pub?.syntax?.help ?? help;
+    }
+  } else if (data?.type === "statement" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.toUpperCase();
+    const pubStmt = catalogData.pubsdataStatements.get(key);
+    const flat = catalogData.dataStepStatements.get(key) ?? catalogData.globalStatements.get(key) ?? catalogData.macroStatements.get(key);
+    if (pubStmt?.description || flat) {
+      item.detail = pubStmt?.description ?? flat;
+      item.documentation = pubStmt?.help ?? flat;
+    }
+  } else if (!data?.type && item.label) {
+    const upper = item.label.toUpperCase();
+    if (PROC_CATALOG[upper]) {
+      item.detail = PROC_CATALOG[upper].description;
+      item.data = { type: "proc", name: upper };
+    } else if (FUNCTION_CATALOG[upper]) {
+      const entry = FUNCTION_CATALOG[upper];
+      item.detail = entry.description;
+      item.documentation = formatFunctionDoc(entry);
+      item.data = { type: "function", name: upper };
+    }
+  }
+  return item;
+}
+function getMacroCompletions(symbolIndex3) {
+  const items = [];
+  const seen = /* @__PURE__ */ new Set();
+  const data = loadCatalogData();
+  for (const entry of symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.MACRO)) {
+    const lower = entry.name.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    const sig = (entry.params ?? []).map((p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name).join(", ");
+    items.push({
+      label: entry.name,
+      kind: import_node4.CompletionItemKind.Function,
+      detail: `%${entry.name}(${sig}) \u2014 ${entry.uri}:${entry.range.start.line + 1}`,
+      data: { type: "macro", name: entry.name }
+    });
+  }
+  for (const dir of MACRO_DIRECTIVE_COMPLETIONS) {
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    items.push({
+      label: dir,
+      kind: import_node4.CompletionItemKind.Keyword,
+      detail: data.macroStatements.get(`%${dir.toUpperCase()}`) ?? "Macro directive",
+      data: { type: "statement", name: `%${dir.toUpperCase()}` }
+    });
+  }
+  for (const [key, help] of data.macroFunctions.entries()) {
+    const clean = key.replace(/^%+/, "");
+    const lower = clean.toLowerCase();
+    if (!clean || seen.has(lower)) continue;
+    seen.add(lower);
+    items.push({
+      label: clean,
+      kind: import_node4.CompletionItemKind.Function,
+      detail: help,
+      data: { type: "macro_function", name: key }
+    });
+  }
+  return items;
+}
+function getMacroVariableCompletions(symbolIndex3) {
+  const items = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const varEntry of [
+    ...symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.VARIABLE),
+    ...symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.PARAMETER)
+  ]) {
+    const lower = varEntry.name.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    const detail = `${varEntry.uri}:${varEntry.range.start.line + 1}`;
+    items.push({
+      label: varEntry.name,
+      kind: import_node4.CompletionItemKind.Variable,
+      detail,
+      data: { type: "variable", name: varEntry.name }
+    });
+  }
+  for (const autoVar of AUTO_MACRO_VARS) {
+    if (seen.has(autoVar.name.toLowerCase())) continue;
+    seen.add(autoVar.name.toLowerCase());
+    items.push({
+      label: autoVar.name,
+      kind: import_node4.CompletionItemKind.Variable,
+      detail: "(automatic)",
+      data: { type: "variable", name: autoVar.name }
+    });
+  }
+  return items;
+}
+function getDatasetCompletions(doc, position, symbolIndex3) {
+  const lineText = getLineText(doc, position);
+  const libRef = extractLibraryRefBeforeDot(lineText, position.character);
+  const items = [];
+  const seen = /* @__PURE__ */ new Set();
+  const datasets = symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.DATASET);
+  if (libRef) {
+    for (const ds of datasets) {
+      if (ds.scope.toLowerCase() === libRef.toLowerCase()) {
+        if (seen.has(ds.name.toLowerCase())) continue;
+        seen.add(ds.name.toLowerCase());
+        items.push({
+          label: ds.name,
+          kind: import_node4.CompletionItemKind.Reference,
+          detail: `Library: ${ds.scope}`,
+          data: { type: "dataset", name: ds.name }
+        });
+      }
+    }
+  }
+  if (items.length === 0) {
+    for (const ds of datasets) {
+      if (seen.has(ds.name.toLowerCase())) continue;
+      seen.add(ds.name.toLowerCase());
+      items.push({
+        label: ds.name,
+        kind: import_node4.CompletionItemKind.Reference,
+        detail: `Library: ${ds.scope}`,
+        data: { type: "dataset", name: ds.name }
+      });
+    }
+  }
+  return items;
+}
+function getDefaultCompletions(zone, procName) {
+  const items = [];
+  if (zone === "global" || zone === "data" || zone === "proc") {
+    for (const kw of SAS_KEYWORDS) {
+      items.push({
+        label: kw,
+        kind: import_node4.CompletionItemKind.Keyword,
+        data: { type: "keyword", name: kw }
+      });
+    }
+  }
+  if (zone === "global" || zone === "macro") {
+    for (const [name] of Object.entries(PROC_CATALOG)) {
+      items.push({
+        label: name,
+        kind: import_node4.CompletionItemKind.Class,
+        data: { type: "proc", name }
+      });
+    }
+  }
+  for (const [name, entry] of Object.entries(FUNCTION_CATALOG)) {
+    const paramPreview = entry.params.map((p) => p.name).join(", ");
+    items.push({
+      label: name,
+      kind: import_node4.CompletionItemKind.Function,
+      detail: `${name}(${paramPreview})`,
+      data: { type: "function", name }
+    });
+  }
+  appendZoneStatements(items, zone, procName);
+  return items;
+}
+function appendZoneStatements(items, zone, procName) {
+  const data = loadCatalogData();
+  const byKey = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    byKey.set(`${item.kind}:${item.label.toUpperCase()}`, item);
+  }
+  const addItem = (item) => {
+    const key = `${item.kind}:${item.label.toUpperCase()}`;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.data = item.data;
+      if (item.detail && !existing.detail) existing.detail = item.detail;
+      return;
+    }
+    byKey.set(key, item);
+    items.push(item);
+  };
+  if (zone === "data") {
+    for (const name of data.dataStepStatements.keys()) {
+      addItem({
+        label: name,
+        kind: import_node4.CompletionItemKind.Keyword,
+        data: { type: "statement", name }
+      });
+    }
+  } else if (zone === "macro") {
+    for (const name of data.macroStatements.keys()) {
+      addItem({
+        label: name,
+        kind: import_node4.CompletionItemKind.Keyword,
+        data: { type: "statement", name }
+      });
+    }
+    for (const name of data.macroFunctions.keys()) {
+      addItem({
+        label: name,
+        kind: import_node4.CompletionItemKind.Keyword,
+        data: { type: "macro_function", name }
+      });
+    }
+  } else if (zone === "proc") {
+    const procUpper = procName?.toUpperCase();
+    if (procUpper) {
+      const pubProc = data.pubsdataProcedures.get(procUpper);
+      if (pubProc?.statements) {
+        for (const stmt of pubProc.statements) {
+          if (stmt.name && !/^PROC\b/i.test(stmt.name)) {
+            addItem({
+              label: stmt.name,
+              kind: import_node4.CompletionItemKind.Keyword,
+              detail: stmt.description,
+              data: { type: "statement", name: stmt.name }
+            });
+          }
+          if (stmt.name && /^PROC\b/i.test(stmt.name) && stmt.arguments) {
+            for (const arg of stmt.arguments) {
+              if (arg.name && !arg.placeholder) {
+                addItem({
+                  label: arg.name,
+                  kind: import_node4.CompletionItemKind.Property,
+                  detail: arg.description,
+                  data: { type: "option", name: arg.name }
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+    if (!procUpper || procUpper === "SQL") {
+      for (const name of data.sqlKeywords.keys()) {
+        addItem({
+          label: name,
+          kind: import_node4.CompletionItemKind.Keyword,
+          data: { type: "statement", name }
+        });
+      }
+    }
+  }
+}
+function getLineText(doc, position) {
+  return doc.getText({
+    start: { line: position.line, character: 0 },
+    end: { line: position.line, character: 9999 }
+  });
+}
+function extractLibraryRefBeforeDot(lineText, dotChar) {
+  let i = dotChar - 1;
+  let id = "";
+  while (i >= 0 && /[a-zA-Z0-9_]/.test(lineText[i])) {
+    id = lineText[i] + id;
+    i--;
+  }
+  return id.length > 0 ? id : null;
+}
+
+// src/signature-help.ts
+var import_node5 = __toESM(require_node3(), 1);
+function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const position = params.position;
+  const text = doc.getText();
+  const lines = text.split(/\r?\n/);
+  const lineIdx = position.line;
+  const colIdx = position.character;
+  let parenLine = -1;
+  let parenCol = -1;
+  let depth = 0;
+  for (let l = lineIdx; l >= 0 && l >= lineIdx - 10; l--) {
+    const line = lines[l] || "";
+    const startCol = l === lineIdx ? colIdx - 1 : line.length - 1;
+    for (let c = startCol; c >= 0; c--) {
+      const ch = line[c];
+      if (ch === ")") {
+        depth++;
+      } else if (ch === "(") {
+        if (depth === 0) {
+          parenLine = l;
+          parenCol = c;
+          break;
+        }
+        depth--;
+      }
+    }
+    if (parenLine >= 0) break;
+  }
+  if (parenLine < 0) return null;
+  const parenLineText = lines[parenLine] || "";
+  const extracted = extractFunctionNameBeforeParen(parenLineText, parenCol);
+  if (!extracted) return null;
+  const activeParam = computeActiveParameter(lines, parenLine, parenCol, position);
+  const { name, isMacro } = extracted;
+  const upper = name.toUpperCase();
+  if (isMacro) {
+    if (symbolIndex3) {
+      const macroEntry = symbolIndex3.lookup(name).find((e) => e.kind === SYMBOL_KINDS.MACRO);
+      if (macroEntry) {
+        const macroParams = macroEntry.params ?? [];
+        const paramLabels = macroParams.map(
+          (p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name
+        );
+        const label = `%${macroEntry.name}(${paramLabels.join(", ")})`;
+        const parameters = paramLabels.map((pl) => import_node5.ParameterInformation.create(pl));
+        return {
+          signatures: [
+            {
+              label,
+              documentation: `User macro defined in ${macroEntry.uri}:${macroEntry.range.start.line + 1}`,
+              parameters
+            }
+          ],
+          activeSignature: 0,
+          activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
+        };
+      }
+    }
+    const data2 = loadCatalogData();
+    const pubMacro = data2.pubsdataFunctions.get(`%${upper}`) ?? data2.pubsdataFunctions.get(upper);
+    if (pubMacro) {
+      const args = pubMacro.syntax?.arguments ?? [];
+      const paramLabels = args.map((a) => {
+        const type = a.type ?? a.dataTypes?.[0] ?? "any";
+        return `${a.name ?? "arg"}: ${type}${a.optional === false ? "" : "?"}`;
+      });
+      const parameters = args.map(
+        (a) => import_node5.ParameterInformation.create(
+          `${a.name ?? "arg"}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
+          a.description
+        )
+      );
+      return {
+        signatures: [
+          {
+            label: `%${upper}(${paramLabels.join(", ")})`,
+            documentation: pubMacro.description ?? pubMacro.syntax?.help,
+            parameters
+          }
+        ],
+        activeSignature: 0,
+        activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
+      };
+    }
+    const flatMacroHelp = data2.macroFunctions.get(`%${upper}`) ?? data2.macroFunctions.get(upper);
+    if (flatMacroHelp) {
+      return {
+        signatures: [
+          {
+            label: `%${upper}(...)`,
+            documentation: flatMacroHelp,
+            parameters: []
+          }
+        ],
+        activeSignature: 0,
+        activeParameter: 0
+      };
+    }
+    return null;
+  }
+  const entry = FUNCTION_CATALOG[upper];
+  if (entry) {
+    const paramLabels = entry.params.map(
+      (p) => `${p.name}: ${p.type}${p.required ? "" : "?"}`
+    );
+    const label = `${entry.name}(${paramLabels.join(", ")})`;
+    const parameters = entry.params.map(
+      (p) => import_node5.ParameterInformation.create(`${p.name}: ${p.type}`)
+    );
+    const sig = {
+      label,
+      documentation: entry.description,
+      parameters
+    };
+    return {
+      signatures: [sig],
+      activeSignature: 0,
+      activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
+    };
+  }
+  const data = loadCatalogData();
+  const pubFn = data.pubsdataFunctions.get(upper);
+  if (pubFn) {
+    const args = pubFn.syntax?.arguments ?? [];
+    const paramLabels = args.map(
+      (a) => `${a.name ?? "arg"}: ${a.type ?? a.dataTypes?.[0] ?? "any"}${a.optional === false ? "" : "?"}`
+    );
+    const parameters = args.map(
+      (a) => import_node5.ParameterInformation.create(
+        `${a.name ?? "arg"}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
+        a.description
+      )
+    );
+    return {
+      signatures: [
+        {
+          label: `${upper}(${paramLabels.join(", ")})`,
+          documentation: pubFn.description ?? pubFn.syntax?.help,
+          parameters
+        }
+      ],
+      activeSignature: 0,
+      activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
+    };
+  }
+  return null;
+}
+function extractFunctionNameBeforeParen(lineText, parenCol) {
+  let i = parenCol - 1;
+  let name = "";
+  while (i >= 0 && /[a-zA-Z0-9_]/.test(lineText[i])) {
+    name = lineText[i] + name;
+    i--;
+  }
+  if (!name) return null;
+  const isMacro = i >= 0 && lineText[i] === "%";
+  return { name, isMacro };
+}
+function computeActiveParameter(lines, parenLine, parenCol, cursor) {
+  let commas = 0;
+  let depth = 0;
+  let l = parenLine;
+  let c = parenCol + 1;
+  while (l < lines.length) {
+    const line = lines[l] || "";
+    const endCol = l === cursor.line ? cursor.character : line.length;
+    while (c < endCol) {
+      const ch = line[c];
+      if (ch === "(") {
+        depth++;
+      } else if (ch === ")") {
+        if (depth === 0) return commas;
+        depth--;
+      } else if (ch === "," && depth === 0) {
+        commas++;
+      }
+      c++;
+    }
+    if (l === cursor.line) break;
+    l++;
+    c = 0;
+  }
+  return commas;
+}
+
+// src/formatting.ts
+var INDENT_NODE_TYPES = /* @__PURE__ */ new Set([
+  NODE_TYPES.data_step,
+  NODE_TYPES.proc_step,
+  NODE_TYPES.macro_definition,
+  NODE_TYPES.do_block,
+  NODE_TYPES.macro_do_block,
+  NODE_TYPES.select_statement,
+  NODE_TYPES.fcmp_function_block,
+  NODE_TYPES.fcmp_subroutine_block,
+  NODE_TYPES.gtl_define_block,
+  NODE_TYPES.report_compute_statement
+]);
+var CLOSING_TOKENS = /* @__PURE__ */ new Set([
+  "run",
+  "quit",
+  "end",
+  "%end",
+  "%mend",
+  "endsub",
+  "endcomp",
+  ";"
+]);
+var MAX_DEPTH = 50;
+function clampTabSize(tabSize) {
+  if (!tabSize || tabSize <= 0 || !Number.isFinite(tabSize)) return 2;
+  return Math.min(Math.max(Math.round(tabSize), 1), 8);
+}
+function getLeadingSpaces(line) {
+  let count = 0;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === " ") count++;
+    else break;
+  }
+  return count;
+}
+function formatDocumentAllEdits(doc, parser3, tabSizeOpt) {
+  const text = doc.getText();
+  const tree = parser3.parse(text);
+  if (!tree) return null;
+  const tabSize = clampTabSize(tabSizeOpt);
+  const indentEdits = computeIndentEdits(tree.rootNode, text, tabSize);
+  return computeAlignmentEdits(tree.rootNode, text, indentEdits, tabSize);
+}
+function handleFormat(params, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  return formatDocumentAllEdits(doc, parser3, params.options?.tabSize);
+}
+function handleRangeFormat(params, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const allEdits = formatDocumentAllEdits(doc, parser3, params.options?.tabSize);
+  if (!allEdits) return null;
+  const startLine = params.range.start.line;
+  const endLine = params.range.end.line;
+  return allEdits.filter(
+    (e) => e.range.start.line >= startLine && e.range.start.line <= endLine
+  );
+}
+function collectVerbatimRanges(rootNode) {
+  const ranges = /* @__PURE__ */ new Set();
+  const cardsNodes = findNodesByType(rootNode, NODE_TYPES.cards_statement);
+  const cards4Nodes = findNodesByType(rootNode, NODE_TYPES.cards4_statement);
+  for (const node of [...cardsNodes, ...cards4Nodes]) {
+    for (let line = node.startPosition.row; line <= node.endPosition.row; line++) {
+      ranges.add(line);
+    }
+  }
+  return ranges;
+}
+function computeIndentEdits(rootNode, text, tabSize) {
+  tabSize = clampTabSize(tabSize);
+  const lines = text.split(/\r?\n/);
+  const indentMap = /* @__PURE__ */ new Map();
+  const verbatimRanges = collectVerbatimRanges(rootNode);
+  walkForIndent(rootNode, 0, indentMap, verbatimRanges);
+  const edits = [];
+  for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+    if (verbatimRanges.has(lineIdx)) continue;
+    const depth = indentMap.get(lineIdx) ?? 0;
+    const targetSpaces = depth * tabSize;
+    const currentSpaces = getLeadingSpaces(lines[lineIdx]);
+    const lineContent = lines[lineIdx];
+    if (lineContent.trim().length === 0) continue;
+    if (currentSpaces !== targetSpaces) {
+      edits.push({
+        range: {
+          start: { line: lineIdx, character: 0 },
+          end: { line: lineIdx, character: currentSpaces }
+        },
+        newText: " ".repeat(targetSpaces)
+      });
+    }
+  }
+  return edits;
+}
+function walkForIndent(node, depth, indentMap, verbatimRanges) {
+  if (depth > MAX_DEPTH) return;
+  for (const child of node.children) {
+    if (child.type === "ERROR") continue;
+    if (INDENT_NODE_TYPES.has(child.type)) {
+      processIndentBlock(child, depth, indentMap, verbatimRanges);
+    } else {
+      walkForIndent(child, depth, indentMap, verbatimRanges);
+    }
+  }
+}
+function processIndentBlock(block, depth, indentMap, verbatimRanges) {
+  const openLine = block.startPosition.row;
+  if (!verbatimRanges.has(openLine)) {
+    indentMap.set(openLine, depth);
+  }
+  const closeLine = block.endPosition.row;
+  if (closeLine !== openLine && !verbatimRanges.has(closeLine)) {
+    indentMap.set(closeLine, depth);
+  }
+  for (const child of block.children) {
+    if (child.type === "ERROR") continue;
+    const childStartLine = child.startPosition.row;
+    const childEndLine = child.endPosition.row;
+    if (childStartLine === openLine && childEndLine === openLine) continue;
+    const isClosingChild = childEndLine === closeLine && childStartLine === closeLine && CLOSING_TOKENS.has(child.type);
+    if (isClosingChild) continue;
+    if (childStartLine === openLine && childEndLine > openLine) {
+      for (let line = openLine + 1; line <= childEndLine; line++) {
+        if (line < closeLine && !verbatimRanges.has(line)) {
+          indentMap.set(line, depth + 1);
+        }
+      }
+    } else if (childStartLine > openLine && childStartLine < closeLine) {
+      if (!verbatimRanges.has(childStartLine)) {
+        indentMap.set(childStartLine, depth + 1);
+      }
+    } else if (childStartLine >= openLine && childEndLine <= closeLine) {
+      for (let line = childStartLine; line <= Math.min(childEndLine, closeLine); line++) {
+        if (line === openLine || line === closeLine) continue;
+        if (!verbatimRanges.has(line)) {
+          indentMap.set(line, depth + 1);
+        }
+      }
+    }
+    if (INDENT_NODE_TYPES.has(child.type)) {
+      processIndentBlock(child, depth + 1, indentMap, verbatimRanges);
+    } else {
+      walkForIndent(child, depth + 1, indentMap, verbatimRanges);
+    }
+  }
+}
+function computeAlignmentEdits(rootNode, text, indentEdits, _tabSize) {
+  const lines = text.split(/\r?\n/);
+  const indentAdjustments = /* @__PURE__ */ new Map();
+  for (const edit of indentEdits) {
+    indentAdjustments.set(edit.range.start.line, edit.newText.length);
+  }
+  const allAssignments = findNodesByType(rootNode, NODE_TYPES.assignment_statement);
+  const dataStepAssignments = allAssignments.filter((node) => !isInsideMacroDefinition(node));
+  const groups = groupContiguousAssignments(dataStepAssignments);
+  const alignmentEdits = [];
+  const alignedLines = /* @__PURE__ */ new Set();
+  for (const group of groups) {
+    if (group.length < 2) continue;
+    const eqPositions = [];
+    for (const node of group) {
+      const eqToken = findEqualsToken(node);
+      if (!eqToken) continue;
+      const line = eqToken.startPosition.row;
+      const origEqCol = eqToken.startPosition.column;
+      const indentAdj = indentAdjustments.get(line);
+      let adjustedEqCol = origEqCol;
+      if (indentAdj !== void 0) {
+        const origIndent = getLeadingSpaces(lines[line]);
+        adjustedEqCol = indentAdj + (origEqCol - origIndent);
+      }
+      eqPositions.push({ node, eqCol: adjustedEqCol, line });
+    }
+    if (eqPositions.length < 2) continue;
+    const targetCol = Math.max(...eqPositions.map((p) => p.eqCol));
+    for (const pos of eqPositions) {
+      if (pos.eqCol < targetCol) {
+        const paddingNeeded = targetCol - pos.eqCol;
+        const eqToken = findEqualsToken(pos.node);
+        const eqLine = eqToken.startPosition.row;
+        const indentAdj = indentAdjustments.get(eqLine);
+        const origIndent = getLeadingSpaces(lines[eqLine]);
+        const finalIndent = indentAdj !== void 0 ? indentAdj : origIndent;
+        const eqCol = eqToken.startPosition.column;
+        alignmentEdits.push({
+          range: {
+            start: { line: eqLine, character: 0 },
+            end: { line: eqLine, character: eqCol + 1 }
+          },
+          newText: " ".repeat(finalIndent) + lines[eqLine].substring(origIndent, eqCol) + " ".repeat(paddingNeeded) + "="
+        });
+        alignedLines.add(eqLine);
+      }
+    }
+  }
+  const mergedEdits = [];
+  for (const edit of indentEdits) {
+    if (alignedLines.has(edit.range.start.line)) continue;
+    mergedEdits.push(edit);
+  }
+  mergedEdits.push(...alignmentEdits);
+  return mergedEdits;
+}
+function findEqualsToken(node) {
+  for (const child of node.children) {
+    if (child.type === "=") return child;
+  }
+  return null;
+}
+function isInsideMacroDefinition(node) {
+  let current = node.parent;
+  while (current) {
+    if (current.type === NODE_TYPES.macro_definition) return true;
+    current = current.parent;
+  }
+  return false;
+}
+function groupContiguousAssignments(assignments) {
+  if (assignments.length === 0) return [];
+  const parentGroups = /* @__PURE__ */ new Map();
+  for (const node of assignments) {
+    const parent = node.parent;
+    if (!parent) continue;
+    const parentId = parent.id;
+    if (!parentGroups.has(parentId)) {
+      parentGroups.set(parentId, { parent, nodes: [] });
+    }
+    parentGroups.get(parentId).nodes.push(node);
+  }
+  const result = [];
+  for (const { parent, nodes } of parentGroups.values()) {
+    nodes.sort((a, b) => a.startIndex - b.startIndex);
+    let currentGroup = [nodes[0]];
+    for (let i = 1; i < nodes.length; i++) {
+      const prev = nodes[i - 1];
+      const curr = nodes[i];
+      if (!hasNonAssignmentSiblingBetween(parent, prev, curr)) {
+        currentGroup.push(curr);
+      } else {
+        if (currentGroup.length >= 2) result.push(currentGroup);
+        currentGroup = [curr];
+      }
+    }
+    if (currentGroup.length >= 2) result.push(currentGroup);
+  }
+  return result;
+}
+function hasNonAssignmentSiblingBetween(parent, prev, curr) {
+  const prevStart = prev.startIndex;
+  const currStart = curr.startIndex;
+  for (const child of parent.children) {
+    if (child.startIndex > prevStart && child.startIndex < currStart) {
+      if (child.type !== NODE_TYPES.assignment_statement) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// src/formatting-ontype.ts
+function handleOnTypeFormat(params, documents2, parser3) {
+  const ch = params.ch;
+  if (ch !== "\n") {
+    return [];
+  }
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const text = doc.getText();
+  const tree = parser3.parse(text);
+  if (!tree) return null;
+  const tabSize = clampTabSize2(params.options?.tabSize);
+  const allEdits = computeIndentEdits(tree.rootNode, text, tabSize);
+  const targetLine = params.position.line;
+  return allEdits.filter((e) => e.range.start.line === targetLine);
+}
+function clampTabSize2(tabSize) {
+  if (!tabSize || tabSize <= 0 || !Number.isFinite(tabSize)) return 2;
+  return Math.min(Math.max(Math.round(tabSize), 1), 8);
+}
+
+// src/hover.ts
+import path2 from "node:path";
+function findProcArg(args, optionUpper) {
+  if (!args) return void 0;
+  for (const arg of args) {
+    const clean = (arg.name ?? "").replace(/=+$/, "").toUpperCase();
+    if (clean === optionUpper && !arg.placeholder) {
+      return arg;
+    }
+    const nested = findProcArg(arg.arguments, optionUpper);
+    if (nested) return nested;
+  }
+  return void 0;
+}
+function findPerProcOption(pubProc, optionName) {
+  const upper = optionName.replace(/=+$/, "").toUpperCase();
+  const stmts = pubProc.statements ?? [];
+  const sorted = [
+    ...stmts.filter((s) => /^PROC\b/i.test(s.name ?? "")),
+    ...stmts.filter((s) => !/^PROC\b/i.test(s.name ?? ""))
+  ];
+  for (const stmt of sorted) {
+    const hit = findProcArg(stmt.arguments, upper);
+    if (hit) {
+      const help = hit.description ?? hit.help ?? "";
+      if (help || hit.name) {
+        return {
+          name: hit.name ?? `${upper}=`,
+          help: help || `Option for ${stmt.name ?? `PROC ${pubProc.name ?? ""}`}`
+        };
+      }
+    }
+  }
+  return void 0;
+}
+function lookupFormatDoc(rawFormat, data) {
+  const cleaned = rawFormat.trim().toUpperCase();
+  const withDot = cleaned.endsWith(".") ? cleaned : `${cleaned}.`;
+  const stemMatch = withDot.match(/^(\$?[A-Z_]*?)\d*(?:\.\d*)?\.?$/);
+  const stem = stemMatch ? stemMatch[1] : "";
+  const hasDecimal = /\.\d+/.test(cleaned);
+  const candidates = /* @__PURE__ */ new Set([cleaned, withDot]);
+  if (stem === "$" || !stem) {
+    if (cleaned.startsWith("$")) {
+      candidates.add("$W.");
+      candidates.add("$W.D");
+      candidates.add("$.");
+    } else {
+      candidates.add(hasDecimal ? "W.D" : "W.");
+      candidates.add("W.D");
+      candidates.add("W.");
+    }
+  } else {
+    if (hasDecimal) {
+      candidates.add(`${stem}W.D`);
+      candidates.add(`${stem}W.`);
+    } else {
+      candidates.add(`${stem}W.`);
+      candidates.add(`${stem}W.D`);
+    }
+    candidates.add(`${stem}.`);
+    candidates.add(stem);
+  }
+  for (const key of candidates) {
+    const fmtHelp = data.formats.get(key);
+    if (fmtHelp) return { baseName: key, help: fmtHelp, kindLabel: "format" };
+  }
+  for (const key of candidates) {
+    const infHelp = data.informats.get(key);
+    if (infHelp) return { baseName: key, help: infHelp, kindLabel: "informat" };
+  }
+  return null;
+}
+function handleHover(params, symbolIndex3, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const tree = parser3.parse(doc.getText());
+  if (!tree) return null;
+  const cursor = identifyCursorSymbol(
+    params.position,
+    doc,
+    tree.rootNode,
+    symbolIndex3
+  );
+  if (!cursor) return null;
+  const data = loadCatalogData();
+  switch (cursor.kind) {
+    case SYMBOL_KINDS.PROC: {
+      const upper = cursor.name.toUpperCase();
+      const entry = PROC_CATALOG[upper];
+      const pub = data.pubsdataProcedures.get(upper);
+      if (!entry && !pub) return null;
+      return buildHover(cursor.range, renderProcHover(entry ?? synthProc(cursor.name), pub));
+    }
+    case SYMBOL_KINDS.FUNCTION: {
+      const upper = cursor.name.toUpperCase();
+      const entry = FUNCTION_CATALOG[upper];
+      const pub = data.pubsdataFunctions.get(upper);
+      if (entry || pub) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(entry ?? synthFunction(cursor.name), pub)
+        );
+      }
+      const routineHelp = data.callRoutines.get(upper);
+      if (routineHelp) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "void", description: routineHelp },
+            void 0,
+            "CALL routine"
+          )
+        );
+      }
+      return null;
+    }
+    case SYMBOL_KINDS.OPTION: {
+      const upper = cursor.name.toUpperCase();
+      if (cursor.contextProc) {
+        const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
+        if (pubProc) {
+          const perProc = findPerProcOption(pubProc, cursor.name);
+          if (perProc) {
+            return buildHover(
+              cursor.range,
+              renderOptionHover(perProc.name, perProc.help, `PROC ${cursor.contextProc.toUpperCase()} option`)
+            );
+          }
+        }
+      }
+      const key = `${upper}=`;
+      const stepOpt = data.dataStepOptions.get(key);
+      const setOpt = data.dataSetOptions.get(key);
+      if (stepOpt || setOpt) {
+        const help = stepOpt ?? setOpt ?? "";
+        const label = stepOpt ? "DATA step option" : "data set option";
+        return buildHover(cursor.range, renderOptionHover(key, help, label));
+      }
+      const fallback = COMMON_PROC_OPTIONS[key];
+      if (fallback) {
+        return buildHover(cursor.range, renderOptionHover(key, fallback.help, fallback.label));
+      }
+      return null;
+    }
+    case SYMBOL_KINDS.MACRO_FUNCTION: {
+      const upper = cursor.name.toUpperCase();
+      const pub = data.pubsdataFunctions.get(`%${upper}`) ?? data.pubsdataFunctions.get(upper);
+      const flatHelp = data.macroFunctions.get(`%${upper}`) ?? data.macroFunctions.get(upper) ?? data.autocallMacros.get(upper);
+      if (!pub && !flatHelp) return null;
+      const synthEntry = {
+        name: `%${upper}`,
+        params: pub?.syntax?.arguments?.map((a) => ({
+          name: a.name ?? "argument",
+          type: a.type ?? a.dataTypes?.[0] ?? "any",
+          required: a.optional === false
+        })) ?? [],
+        returnType: "any",
+        description: pub?.description ?? flatHelp ?? ""
+      };
+      return buildHover(cursor.range, renderFunctionHover(synthEntry, pub, "macro function"));
+    }
+    case SYMBOL_KINDS.FORMAT: {
+      const hit = lookupFormatDoc(cursor.name, data);
+      if (!hit) return null;
+      return buildHover(
+        cursor.range,
+        renderFormatHover(cursor.name, hit.baseName, hit.help, hit.kindLabel)
+      );
+    }
+    case SYMBOL_KINDS.STATEMENT:
+    case SYMBOL_KINDS.KEYWORD: {
+      const upper = cursor.name.toUpperCase();
+      if (cursor.contextProc) {
+        const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
+        const procStmt = pubProc?.statements?.find((s) => (s.name ?? "").toUpperCase() === upper);
+        if (procStmt) {
+          return buildHover(cursor.range, renderStatementHover(procStmt));
+        }
+      }
+      const stmt = data.pubsdataStatements.get(upper);
+      if (stmt) {
+        return buildHover(cursor.range, renderStatementHover(stmt));
+      }
+      const flatStmtHelp = data.dataStepStatements.get(upper) ?? data.globalStatements.get(upper) ?? data.macroStatements.get(upper);
+      if (flatStmtHelp) {
+        return buildHover(
+          cursor.range,
+          renderStatementHover({ name: upper, description: flatStmtHelp })
+        );
+      }
+      return null;
+    }
+    case SYMBOL_KINDS.MACRO: {
+      const macroEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.MACRO);
+      if (macroEntry) {
+        const paramSig = (macroEntry.params ?? []).map((p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name).join(", ");
+        const fileName = macroEntry.uri.split("/").pop() ?? macroEntry.uri;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`%${macroEntry.name}(${paramSig})`, "macro definition", [
+            `Defined in \`${fileName}\` at line ${macroEntry.range.start.line + 1}`
+          ])
+        );
+      }
+      const autocallHelp = data.autocallMacros.get(cursor.name.toUpperCase());
+      if (autocallHelp) {
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`%${cursor.name.toUpperCase()}`, "autocall macro", [autocallHelp])
+        );
+      }
+      return null;
+    }
+    case SYMBOL_KINDS.VARIABLE:
+    case SYMBOL_KINDS.PARAMETER: {
+      const upper = cursor.name.toUpperCase();
+      const autoEntry = AUTO_MACRO_VARS.find((v) => v.name.toUpperCase() === upper);
+      const autoDesc = autoEntry?.description || data.autoVariables.get(upper);
+      if (autoEntry || autoDesc) {
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`&${autoEntry?.name ?? upper}`, "automatic macro variable", [
+            autoDesc ?? ""
+          ])
+        );
+      }
+      const symEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.VARIABLE || e.kind === SYMBOL_KINDS.PARAMETER);
+      if (symEntry) {
+        const fileName = path2.basename(symEntry.uri);
+        const kindDesc = symEntry.kind === SYMBOL_KINDS.PARAMETER ? `macro parameter (macro: \`%${symEntry.scope}\`)` : `macro variable (scope: \`${symEntry.scope}\`)`;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`&${symEntry.name}`, kindDesc, [
+            `Declared in \`${fileName}\` at line ${symEntry.range.start.line + 1}`
+          ])
+        );
+      }
+      return null;
+    }
+    default:
+      return null;
+  }
+}
+function buildHover(range, markdown) {
+  const contents = toMarkup(markdown);
+  return { contents, range };
+}
+function synthProc(name) {
+  return { name: name.toUpperCase(), statements: [], description: "" };
+}
+function synthFunction(name) {
+  return { name: name.toUpperCase(), params: [], returnType: "any", description: "" };
+}
+var COMMON_PROC_OPTIONS = {
+  "DATA=": {
+    help: "Specifies the input SAS data set (or view) that the procedure reads. May be a one-level name (e.g. `mydata`) or a two-level `library.dataset` reference; macro variable references (`&ds`) are allowed.",
+    label: "PROC option"
+  },
+  "OUT=": {
+    help: "Specifies the name of the output SAS data set that the procedure creates.",
+    label: "PROC option"
+  }
+};
+
 // src/server.ts
-import fs2 from "node:fs/promises";
-var __dirname2 = path2.dirname(fileURLToPath2(import.meta.url));
-var GRAMMAR_PATH = path2.resolve(__dirname2, "../grammars/tree-sitter-sas.wasm");
-var connection = (0, import_node5.createConnection)(import_node5.ProposedFeatures.all);
+import fs3 from "node:fs/promises";
+var __dirname2 = path3.dirname(fileURLToPath2(import.meta.url));
+var GRAMMAR_PATH = path3.resolve(__dirname2, "../grammars/tree-sitter-sas.wasm");
+var SKIP_DIRS = /* @__PURE__ */ new Set([
+  ".git",
+  "node_modules",
+  "target",
+  "dist",
+  "build",
+  ".ts-cache",
+  ".venv",
+  "__pycache__"
+]);
+var connection = (0, import_node6.createConnection)(import_node6.ProposedFeatures.all);
 var parser2 = null;
 var symbolIndex2 = new SymbolIndex();
 var rootUri = "";
@@ -23890,22 +25074,25 @@ connection.onInitialize(async (params) => {
   rootUri = params.rootUri ?? "";
   const result = {
     capabilities: {
-      textDocumentSync: import_node5.TextDocumentSyncKind.Incremental,
+      textDocumentSync: import_node6.TextDocumentSyncKind.Incremental,
       codeActionProvider: true,
       definitionProvider: true,
       referencesProvider: true,
       renameProvider: {
         prepareProvider: true
       },
+      documentSymbolProvider: true,
+      workspaceSymbolProvider: true,
       completionProvider: {
-        triggerCharacters: ["&", "(", "."],
+        triggerCharacters: ["&", "%", "(", "."],
         resolveProvider: true
       },
       signatureHelpProvider: {
-        triggerCharacters: ["("]
+        triggerCharacters: ["(", ","]
       },
       hoverProvider: true,
       documentFormattingProvider: true,
+      documentRangeFormattingProvider: true,
       documentOnTypeFormattingProvider: {
         firstTriggerCharacter: "\n",
         moreTriggerCharacter: [";"]
@@ -23940,6 +25127,12 @@ connection.onRenameRequest(
 connection.onPrepareRename(
   (params) => handlePrepareRename(params, symbolIndex2, documents, parser2)
 );
+connection.onDocumentSymbol(
+  (params) => handleDocumentSymbols(params, documents, parser2)
+);
+connection.onWorkspaceSymbol(
+  (params) => handleWorkspaceSymbols(params, symbolIndex2)
+);
 connection.onCompletion(
   (params) => handleCompletion(params, symbolIndex2, documents, parser2)
 );
@@ -23947,10 +25140,13 @@ connection.onCompletionResolve(
   (item) => handleResolve(item)
 );
 connection.onSignatureHelp(
-  (params) => handleSignatureHelp(params, documents, parser2)
+  (params) => handleSignatureHelp(params, documents, parser2, symbolIndex2)
 );
 connection.onDocumentFormatting(
   (params) => handleFormat(params, documents, parser2)
+);
+connection.onDocumentRangeFormatting(
+  (params) => handleRangeFormat(params, documents, parser2)
 );
 connection.onDocumentOnTypeFormatting(
   (params) => handleOnTypeFormat(params, documents, parser2)
@@ -23958,25 +25154,47 @@ connection.onDocumentOnTypeFormatting(
 connection.onHover(
   (params) => handleHover(params, symbolIndex2, documents, parser2)
 );
+connection.onDidChangeWatchedFiles(async (params) => {
+  for (const change of params.changes) {
+    if (!change.uri.toLowerCase().endsWith(".sas")) continue;
+    if (change.type === import_node6.FileChangeType.Deleted) {
+      symbolIndex2.removeFile(change.uri);
+      continue;
+    }
+    try {
+      const fsPath = URI.parse(change.uri).fsPath;
+      const text = await fs3.readFile(fsPath, "utf-8");
+      if (parser2) {
+        const tree = parser2.parse(text);
+        if (tree) {
+          const normalizedUri = URI.file(fsPath).toString();
+          symbolIndex2.updateFile(normalizedUri, tree.rootNode, text);
+        }
+      }
+    } catch {
+    }
+  }
+});
 async function scanWorkspaceFiles(dirPath, _rootPath) {
   let entries;
   try {
-    entries = await fs2.readdir(dirPath, { withFileTypes: true });
+    entries = await fs3.readdir(dirPath, { withFileTypes: true });
   } catch {
     return;
   }
   for (const entry of entries) {
-    const fullPath = path2.join(dirPath, entry.name);
     if (entry.isDirectory()) {
-      await scanWorkspaceFiles(fullPath, dirPath);
+      if (SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
+      await scanWorkspaceFiles(path3.join(dirPath, entry.name), dirPath);
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".sas")) {
+      const fullPath = path3.join(dirPath, entry.name);
       try {
-        const text = await fs2.readFile(fullPath, "utf-8");
+        const text = await fs3.readFile(fullPath, "utf-8");
         if (parser2) {
           const tree = parser2.parse(text);
           if (tree) {
-            const uri = `file:///${fullPath.replace(/\\/g, "/")}`;
-            symbolIndex2.updateFile(uri, tree.rootNode);
+            const uri = URI.file(fullPath).toString();
+            symbolIndex2.updateFile(uri, tree.rootNode, text);
           }
         }
       } catch {
