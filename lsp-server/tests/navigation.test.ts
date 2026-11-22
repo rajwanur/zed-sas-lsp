@@ -2,9 +2,19 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { Parser, Language } from "web-tree-sitter";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import fs from "node:fs";
+import os from "node:os";
+import { URI } from "vscode-uri";
 
 import { SymbolIndex } from "../src/symbol-index.js";
-import { handleDefinition, handleReferences, handleRename, handlePrepareRename } from "../src/navigation.js";
+import {
+  handleDefinition,
+  handleReferences,
+  handleRename,
+  handlePrepareRename,
+  handleDocumentSymbols,
+  handleWorkspaceSymbols,
+} from "../src/navigation.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -451,6 +461,137 @@ describe("Navigation Handlers", () => {
       // Should allow rename since it's a user-defined variable that happens to start with 'sys'
       expect(result).not.toBeNull();
       expect(result!.placeholder).toBe("sysdate_custom");
+    });
+  });
+
+  describe("Phase 3 navigation, symbols & sigil-safe rename", () => {
+    function applyLineEdits(text: string, edits: Array<{ range: { start: { line: number; character: number }; end: { line: number; character: number } }; newText: string }>) {
+      const lines = text.split("\n");
+      const sorted = [...edits].sort((a, b) =>
+        b.range.start.line !== a.range.start.line
+          ? b.range.start.line - a.range.start.line
+          : b.range.start.character - a.range.start.character
+      );
+      for (const e of sorted) {
+        const line = lines[e.range.start.line];
+        lines[e.range.start.line] = line.slice(0, e.range.start.character) + e.newText + line.slice(e.range.end.character);
+      }
+      return lines.join("\n");
+    }
+
+    it("preserves % and & sigils and trailing dot during handleRename", () => {
+      const code = `%macro oldmac(x);\n  %let v = &x.;\n%mend oldmac;\n%oldmac(1);\n`;
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const macEdit = handleRename(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 7 }, newName: "newmac" },
+        index,
+        documents,
+        parser
+      );
+      expect(macEdit).not.toBeNull();
+      const renamedMac = applyLineEdits(code, macEdit!.changes!["file:///test.sas"]);
+      expect(renamedMac).toContain("%macro newmac(x);");
+      expect(renamedMac).toContain("%mend newmac;");
+      expect(renamedMac).toContain("%newmac(1);");
+
+      const varCode = `%let oldv = 1;\ndata a;\n  y = &oldv.;\nrun;\n`;
+      const varFiles = new Map<string, string>([["file:///v.sas", varCode]]);
+      const varDocs = createMockDocuments(varFiles);
+      const varIdx = buildIndex(varFiles);
+      const varEdit = handleRename(
+        { textDocument: { uri: "file:///v.sas" }, position: { line: 2, character: 7 }, newName: "newv" },
+        varIdx,
+        varDocs,
+        parser
+      );
+      const renamedVar = applyLineEdits(varCode, varEdit!.changes!["file:///v.sas"]);
+      expect(renamedVar).toContain("%let newv = 1;");
+      expect(renamedVar).toContain("y = &newv.;");
+    });
+
+    it("resolves cross-file references and rename on unopened workspace files on disk", () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sas-lsp-nav-"));
+      try {
+        const diskPath = path.join(tmpDir, "unopened.sas");
+        const diskUri = URI.file(diskPath).toString();
+        const diskCode = `%let g_var = 10;\n%macro helper_disk;\n  %put &g_var;\n%mend helper_disk;\n`;
+        fs.writeFileSync(diskPath, diskCode, "utf8");
+
+        const openUri = URI.file(path.join(tmpDir, "open.sas")).toString();
+        const openCode = `data a;\n  x = &g_var;\nrun;\n%helper_disk;\n`;
+
+        const index = new SymbolIndex();
+        index.updateFile(diskUri, parser.parse(diskCode)!.rootNode, diskCode);
+        index.updateFile(openUri, parser.parse(openCode)!.rootNode, openCode);
+
+        // Notice mock documents ONLY contains the open file, NOT diskUri!
+        const documents = createMockDocuments(new Map([[openUri, openCode]]));
+
+        const refs = handleReferences(
+          { textDocument: { uri: openUri }, position: { line: 1, character: 7 }, context: { includeDeclaration: true } },
+          index,
+          documents,
+          parser
+        );
+        expect(refs).not.toBeNull();
+        expect(refs!.some(r => r.uri === diskUri && r.range.start.line === 0)).toBe(true);
+        expect(refs!.some(r => r.uri === diskUri && r.range.start.line === 2)).toBe(true);
+        expect(refs!.some(r => r.uri === openUri && r.range.start.line === 1)).toBe(true);
+
+        const rename = handleRename(
+          { textDocument: { uri: openUri }, position: { line: 3, character: 2 }, newName: "helper_v2" },
+          index,
+          documents,
+          parser
+        );
+        expect(rename?.changes?.[diskUri]?.length).toBeGreaterThanOrEqual(2);
+        expect(rename?.changes?.[openUri]?.length).toBeGreaterThanOrEqual(1);
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it("returns hierarchical document symbols and workspace symbols", () => {
+      const code = `
+libname adam "/tmp";
+%let cutoff = 2024;
+%macro build(indata=adam.adsl);
+  data work.out;
+    set &indata;
+  run;
+  proc sql;
+    select count(*) from work.out;
+  quit;
+%mend build;
+proc fcmp outlib=work.f.p;
+  function bmi(w, h);
+    return(w / h**2);
+  endsub;
+run;
+`;
+      const files = new Map<string, string>([["file:///doc.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const docSymbols = handleDocumentSymbols(
+        { textDocument: { uri: "file:///doc.sas" } },
+        documents,
+        parser
+      );
+      expect(docSymbols).not.toBeNull();
+      const macroSym = docSymbols!.find(s => s.name === "%macro build");
+      expect(macroSym).toBeDefined();
+      expect(macroSym!.children?.some(c => c.name.includes("DATA"))).toBe(true);
+      expect(macroSym!.children?.some(c => c.name === "PROC SQL")).toBe(true);
+
+      const fcmpSym = docSymbols!.find(s => s.name === "PROC FCMP");
+      expect(fcmpSym?.children?.some(c => c.name === "bmi")).toBe(true);
+
+      const wsSymbols = handleWorkspaceSymbols({ query: "cut" }, index);
+      expect(wsSymbols.some(s => s.name === "cutoff")).toBe(true);
     });
   });
 });

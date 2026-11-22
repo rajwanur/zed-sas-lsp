@@ -2,27 +2,29 @@ import type { Node as SyntaxNode } from "web-tree-sitter";
 import type { Range, Location } from "vscode-languageserver/node.js";
 import { nodeToRange } from "./utils/position.js";
 import { NODE_TYPES, SYMBOL_KINDS, type SymbolKind } from "./analysis/node-types.js";
-import { findNodesByType, extractParamNames } from "./analysis/ast-helpers.js";
+import { findNodesByType } from "./analysis/ast-helpers.js";
+
+export interface MacroParamSignature {
+  name: string;
+  defaultValue?: string;
+}
 
 export interface SymbolEntry {
   name: string;           // original case for display
   kind: SymbolKind;       // "macro" | "variable" | "parameter" | "dataset" | "library"
   uri: string;            // file URI
   range: Range;           // definition location (just the name node)
-  scope: string;          // "global" | "macro:<name>" for parameters | library name for datasets | "work" for unqualified datasets
+  scope: string;          // "global" | macro name for parameters | library name / "work" for datasets
+  params?: MacroParamSignature[];
 }
 
 export class SymbolIndex {
-  // Map<lowercase_name, SymbolEntry[]>
   private symbols = new Map<string, SymbolEntry[]>();
-  // Track which URIs have which symbols (for removal)
   private uriSymbols = new Map<string, SymbolEntry[]>();
 
-  updateFile(uri: string, rootNode: SyntaxNode): void {
-    // Remove old symbols for this URI
+  updateFile(uri: string, rootNode: SyntaxNode, sourceText?: string): void {
     this.removeFile(uri);
-    // Extract new symbols
-    const entries = extractSymbols(rootNode, uri);
+    const entries = extractSymbols(rootNode, uri, sourceText);
     this.uriSymbols.set(uri, entries);
     for (const entry of entries) {
       const key = entry.name.toLowerCase();
@@ -54,14 +56,46 @@ export class SymbolIndex {
     return this.symbols.get(name.toLowerCase()) || [];
   }
 
+  getAllSymbols(): SymbolEntry[] {
+    const out: SymbolEntry[] = [];
+    for (const entries of this.uriSymbols.values()) {
+      out.push(...entries);
+    }
+    return out;
+  }
+
+  getFileSymbols(uri: string): SymbolEntry[] {
+    return [...(this.uriSymbols.get(uri) || [])];
+  }
+
+  getSymbolsByKind(kind: SymbolKind): SymbolEntry[] {
+    const out: SymbolEntry[] = [];
+    for (const entries of this.uriSymbols.values()) {
+      for (const entry of entries) {
+        if (entry.kind === kind) out.push(entry);
+      }
+    }
+    return out;
+  }
+
+  getGlobalVariables(): string[] {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const entry of this.getSymbolsByKind(SYMBOL_KINDS.VARIABLE)) {
+      if (entry.scope === "global") {
+        const lower = entry.name.toLowerCase();
+        if (!seen.has(lower)) {
+          seen.add(lower);
+          out.push(entry.name);
+        }
+      }
+    }
+    return out;
+  }
+
   /**
    * Find all references to a symbol across all indexed files.
-   * For variables: scans macro_variable_reference nodes in the AST.
-   * For macros: uses text-based regex scanning for %name patterns
-   *   (because user macro calls parse as ERROR nodes).
-   * For parameters: scans macro_variable_reference nodes.
-   *
-   * Per D-13: Includes the definition site in results.
+   * Per D-13: Includes the definition site in results, deduplicated.
    */
   findReferences(
     name: string,
@@ -70,53 +104,81 @@ export class SymbolIndex {
     parseText: (text: string) => SyntaxNode | null
   ): Location[] {
     const locations: Location[] = [];
+    const seen = new Set<string>();
     const lowerName = name.toLowerCase();
 
-    // Always include definition site (D-13)
+    const addLocation = (loc: Location): void => {
+      const key = `${loc.uri}:${loc.range.start.line}:${loc.range.start.character}:${loc.range.end.line}:${loc.range.end.character}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        locations.push(loc);
+      }
+    };
+
     const definitions = this.lookup(name).filter(e => e.kind === kind);
     for (const def of definitions) {
-      locations.push({ uri: def.uri, range: def.range });
+      addLocation({ uri: def.uri, range: def.range });
     }
 
-    // Scan all indexed files for references
     for (const [uri] of this.uriSymbols) {
       const text = getDocumentText(uri);
       if (text === undefined) continue;
 
       if (kind === SYMBOL_KINDS.MACRO) {
-        // Text-based macro call scanning (ERROR node workaround)
-        locations.push(...findMacroCallSites(text, name, uri));
+        if (MACRO_KEYWORDS.has(lowerName)) continue;
+
+        const root = parseText(text);
+        if (root) {
+          const callStmts = findNodesByType(root, NODE_TYPES.macro_call_statement);
+          for (const stmt of callStmts) {
+            const nameNode = stmt.childForFieldName("name");
+            if (!nameNode) continue;
+            const stripped = nameNode.text.trim().replace(/^%+/, "");
+            if (stripped.toLowerCase() === lowerName) {
+              const range = nodeToRange(nameNode, text);
+              // Adjust start past any leading whitespace captured inside token
+              const trimmedLeading = nameNode.text.length - nameNode.text.trimStart().length;
+              if (trimmedLeading > 0) {
+                range.start.character += trimmedLeading;
+              }
+              addLocation({ uri, range });
+            }
+          }
+        }
+
+        for (const loc of findMacroCallSites(text, name, uri)) {
+          addLocation(loc);
+        }
       } else if (kind === SYMBOL_KINDS.DATASET || kind === SYMBOL_KINDS.LIBRARY) {
-        // AST-based scanning for dataset/library references in data_name nodes
         const root = parseText(text);
         if (!root) continue;
         const dataNameNodes = findNodesByType(root, NODE_TYPES.data_name);
         for (const dn of dataNameNodes) {
-          // Check qualified name: library.dataset
           const libraryField = dn.childForFieldName("library");
           const datasetField = dn.childForFieldName("dataset");
           if (datasetField && datasetField.text.toLowerCase() === lowerName) {
-            locations.push({ uri, range: nodeToRange(datasetField) });
+            addLocation({ uri, range: nodeToRange(datasetField, text) });
           } else if (libraryField && libraryField.text.toLowerCase() === lowerName) {
-            locations.push({ uri, range: nodeToRange(libraryField) });
+            addLocation({ uri, range: nodeToRange(libraryField, text) });
           } else {
-            // Simple identifier in data_name
             const firstChild = dn.children[0];
-            if (firstChild && firstChild.type === NODE_TYPES.identifier
-                && firstChild.text.toLowerCase() === lowerName) {
-              locations.push({ uri, range: nodeToRange(firstChild) });
+            if (
+              firstChild &&
+              firstChild.type === NODE_TYPES.identifier &&
+              firstChild.text.toLowerCase() === lowerName
+            ) {
+              addLocation({ uri, range: nodeToRange(firstChild, text) });
             }
           }
         }
       } else {
-        // AST-based scanning for variables and parameters
         const root = parseText(text);
         if (!root) continue;
         const refs = findNodesByType(root, NODE_TYPES.macro_variable_reference);
         for (const ref of refs) {
           const nameNode = ref.childForFieldName("name");
           if (nameNode && nameNode.text.toLowerCase() === lowerName) {
-            locations.push({ uri, range: nodeToRange(ref) });
+            addLocation({ uri, range: nodeToRange(ref, text) });
           }
         }
       }
@@ -125,110 +187,205 @@ export class SymbolIndex {
     return locations;
   }
 
-  /**
-   * Scan workspace files to build initial index.
-   * Per D-05: Called from onInitialized callback.
-   * NOTE: Full implementation in Plan 03 (server wiring).
-   */
   async scanWorkspace(_rootUri: string): Promise<void> {
-    // Placeholder -- Plan 03 will implement with fs.readFile
+    // Workspace scanning is driven from server.ts via scanWorkspaceFiles.
   }
+}
+
+function isInsideMacro(node: SyntaxNode): boolean {
+  let parent = node.parent;
+  while (parent) {
+    if (parent.type === NODE_TYPES.macro_definition) return true;
+    parent = parent.parent;
+  }
+  return false;
+}
+
+function stripQuotes(raw: string): string {
+  const t = raw.trim();
+  if (t.length >= 2 && ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith('"') && t.endsWith('"')))) {
+    const q = t[0];
+    return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
+  }
+  return t;
+}
+
+function extractCallArgs(callNode: SyntaxNode): SyntaxNode[][] {
+  const args: SyntaxNode[][] = [];
+  let inParens = false;
+  let current: SyntaxNode[] = [];
+  for (const child of callNode.children) {
+    if (child.type === "(") {
+      inParens = true;
+      continue;
+    }
+    if (child.type === ")") {
+      if (current.length > 0 || args.length > 0) args.push(current);
+      break;
+    }
+    if (!inParens) continue;
+    if (child.type === ",") {
+      args.push(current);
+      current = [];
+    } else {
+      current.push(child);
+    }
+  }
+  return args;
 }
 
 /**
  * Extract symbol entries from a tree-sitter AST.
  */
-function extractSymbols(rootNode: SyntaxNode, uri: string): SymbolEntry[] {
+function extractSymbols(rootNode: SyntaxNode, uri: string, sourceText?: string): SymbolEntry[] {
   const entries: SymbolEntry[] = [];
 
-  // 1. Extract macro definitions (D-01)
+  // 1. Macro definitions & parameters
   const macros = findNodesByType(rootNode, NODE_TYPES.macro_definition);
   for (const macro of macros) {
     const nameNode = macro.childForFieldName("name");
-    if (nameNode) {
-      entries.push({
-        name: nameNode.text,
-        kind: SYMBOL_KINDS.MACRO,
-        uri,
-        range: nodeToRange(nameNode),
-        scope: "global",
-      });
-    }
-
-    // 1b. Extract macro parameters (D-01)
     const paramsNode = macro.childForFieldName("params");
+    const paramSignatures: MacroParamSignature[] = [];
+
     if (paramsNode) {
       for (const child of paramsNode.children) {
         if (child.type === NODE_TYPES.macro_parameter) {
           const pn = child.childForFieldName("name");
           if (pn) {
+            const defNode = child.childForFieldName("default");
+            const defaultText = defNode?.text?.trim();
+            paramSignatures.push(
+              defaultText ? { name: pn.text, defaultValue: defaultText } : { name: pn.text },
+            );
             entries.push({
               name: pn.text,
               kind: SYMBOL_KINDS.PARAMETER,
               uri,
-              range: nodeToRange(pn),
+              range: nodeToRange(pn, sourceText),
               scope: nameNode ? nameNode.text : "global",
             });
           }
         }
       }
     }
+
+    if (nameNode) {
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.MACRO,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: "global",
+        ...(paramSignatures.length > 0 ? { params: paramSignatures } : {}),
+      });
+    }
   }
 
-  // 2. Extract top-level %LET declarations (not inside macros) (D-01)
+  // 2. Top-level %LET declarations (not inside macros)
   const letStmts = findNodesByType(rootNode, NODE_TYPES.macro_let_statement);
   for (const stmt of letStmts) {
-    let parent = stmt.parent;
-    let insideMacro = false;
-    while (parent) {
-      if (parent.type === NODE_TYPES.macro_definition) { insideMacro = true; break; }
-      parent = parent.parent;
-    }
-    if (!insideMacro) {
+    if (!isInsideMacro(stmt)) {
       const nameNode = stmt.childForFieldName("name");
       if (nameNode) {
         entries.push({
           name: nameNode.text,
           kind: SYMBOL_KINDS.VARIABLE,
           uri,
-          range: nodeToRange(nameNode),
+          range: nodeToRange(nameNode, sourceText),
           scope: "global",
         });
       }
     }
   }
 
-  // 3. Extract DATA step names (DATASET kind)
+  // 2b. %GLOBAL declarations anywhere in the file
+  const globalStmts = findNodesByType(rootNode, NODE_TYPES.macro_global_statement);
+  for (const stmt of globalStmts) {
+    for (const child of stmt.children) {
+      if (child.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: child.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          uri,
+          range: nodeToRange(child, sourceText),
+          scope: "global",
+        });
+      }
+    }
+  }
+
+  // 2c. Top-level PROC SQL INTO :var declarations
+  const intoClauses = findNodesByType(rootNode, NODE_TYPES.sql_into_clause);
+  for (const clause of intoClauses) {
+    if (isInsideMacro(clause)) continue;
+    for (let i = 0; i < clause.children.length - 1; i++) {
+      if (clause.children[i].type === ":" && clause.children[i + 1].type === NODE_TYPES.identifier) {
+        const idNode = clause.children[i + 1];
+        entries.push({
+          name: idNode.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          uri,
+          range: nodeToRange(idNode, sourceText),
+          scope: "global",
+        });
+      }
+    }
+  }
+
+  // 2d. Top-level (or explicit 'G') CALL SYMPUT/SYMPUTX declarations
+  const callStmts = findNodesByType(rootNode, NODE_TYPES.call_statement);
+  for (const callStmt of callStmts) {
+    const nameNode = callStmt.childForFieldName("name") ?? callStmt.children.find(c => c.type === NODE_TYPES.identifier);
+    const routine = (nameNode?.text ?? "").toLowerCase();
+    if (routine !== "symput" && routine !== "symputx") continue;
+    const args = extractCallArgs(callStmt);
+    const firstArg = args[0];
+    if (!firstArg || firstArg.length !== 1 || firstArg[0].type !== NODE_TYPES.quoted_string) continue;
+    const varName = stripQuotes(firstArg[0].text).trim();
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(varName)) continue;
+    const thirdArg = args[2];
+    const explicitGlobal =
+      thirdArg?.length === 1 &&
+      thirdArg[0].type === NODE_TYPES.quoted_string &&
+      /^g$/i.test(stripQuotes(thirdArg[0].text).trim());
+    if (!isInsideMacro(callStmt) || explicitGlobal) {
+      entries.push({
+        name: varName,
+        kind: SYMBOL_KINDS.VARIABLE,
+        uri,
+        range: nodeToRange(firstArg[0], sourceText),
+        scope: "global",
+      });
+    }
+  }
+
+  // 3. DATA step names (DATASET kind)
   const dataSteps = findNodesByType(rootNode, NODE_TYPES.data_step);
   for (const ds of dataSteps) {
     const dataNameNode = ds.childForFieldName("name");
     if (!dataNameNode) continue;
 
-    // Check for qualified name: library.dataset
     const libraryField = dataNameNode.childForFieldName("library");
     const datasetField = dataNameNode.childForFieldName("dataset");
 
     if (libraryField && datasetField) {
-      // Qualified: libref.datasetname
       entries.push({
         name: datasetField.text,
         kind: SYMBOL_KINDS.DATASET,
         uri,
-        range: nodeToRange(datasetField),
+        range: nodeToRange(datasetField, sourceText),
         scope: libraryField.text.toLowerCase(),
       });
     } else {
-      // Simple identifier or _NULL_: get first child
       const firstChild = dataNameNode.children[0];
       if (firstChild && firstChild.type === NODE_TYPES.identifier) {
         const nameText = firstChild.text;
-        // Skip _NULL_ data steps
         if (nameText.toUpperCase() !== "_NULL_") {
           entries.push({
             name: nameText,
             kind: SYMBOL_KINDS.DATASET,
             uri,
-            range: nodeToRange(firstChild),
+            range: nodeToRange(firstChild, sourceText),
             scope: "work",
           });
         }
@@ -236,7 +393,7 @@ function extractSymbols(rootNode: SyntaxNode, uri: string): SymbolEntry[] {
     }
   }
 
-  // 4. Extract LIBNAME declarations (LIBRARY kind)
+  // 4. LIBNAME declarations (LIBRARY kind)
   const libnameStmts = findNodesByType(rootNode, NODE_TYPES.libname_statement);
   for (const stmt of libnameStmts) {
     const nameNode = stmt.childForFieldName("name");
@@ -245,7 +402,7 @@ function extractSymbols(rootNode: SyntaxNode, uri: string): SymbolEntry[] {
         name: nameNode.text,
         kind: SYMBOL_KINDS.LIBRARY,
         uri,
-        range: nodeToRange(nameNode),
+        range: nodeToRange(nameNode, sourceText),
         scope: "global",
       });
     }
@@ -254,14 +411,14 @@ function extractSymbols(rootNode: SyntaxNode, uri: string): SymbolEntry[] {
   return entries;
 }
 
-/**
- * Built-in SAS macro keywords that should not be treated as user-defined macro calls.
- */
 const MACRO_KEYWORDS = new Set([
   "macro", "mend", "let", "do", "end", "if", "then", "else",
-  "global", "local", "put", "sysevalf", "sysfunc", "eval",
-  "scan", "substr", "upcase", "lowcase", "length", "index",
-  "quote", "nrquote", "str", "nrstr", "bquote", "nrbquote",
+  "global", "local", "put", "sysevalf", "sysfunc", "qsysfunc", "eval",
+  "scan", "qscan", "substr", "qsubstr", "upcase", "qupcase",
+  "lowcase", "qlowcase", "length", "index", "symget", "symexist",
+  "sysmacexist", "superq", "datatyp", "goto", "return", "abort",
+  "symdel", "include", "inc",
+  "quote", "nrquote", "str", "nrstr", "bquote", "nrbquote", "unquote",
   "cmpres", "qcmpres", "left", "qleft", "trim", "qtrim", "verify",
 ]);
 
@@ -269,26 +426,18 @@ function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * Find macro call sites via text scanning.
- * User macro calls (%mymacro;) parse as ERROR nodes, so AST-based
- * detection is impossible. Use regex instead.
- *
- * Excludes built-in macro keywords from matching.
- */
 function findMacroCallSites(text: string, macroName: string, uri: string): Location[] {
-  // Skip if the name matches a built-in keyword
   if (MACRO_KEYWORDS.has(macroName.toLowerCase())) return [];
 
   const results: Location[] = [];
   const pattern = new RegExp(`%${escapeRegex(macroName)}\\b`, "gi");
-  let match;
+  let match: RegExpExecArray | null;
   while ((match = pattern.exec(text)) !== null) {
-    // Calculate line and character from match index
     const before = text.substring(0, match.index);
     const lines = before.split("\n");
     const line = lines.length - 1;
-    const character = lines[lines.length - 1].length;
+    const rawColText = lines[lines.length - 1].replace(/\r$/, "");
+    const character = rawColText.length;
 
     results.push({
       uri,
