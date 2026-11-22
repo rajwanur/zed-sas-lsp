@@ -1,213 +1,276 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
+import { Parser, Language, Query } from "web-tree-sitter";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * Phase 3 (G15-G19) highlight-coverage gate.
- *
- * The existing query-files.test.ts validates that every node-type token
- * referenced in the .scm files is a real grammar node (catches typos). It does
- * NOT assert that new grammar node types added by Phase B actually receive a
- * highlight capture — a new node can parse correctly yet go entirely
- * unhighlighted if no .scm rule targets it.
- *
- * This test closes that gap for the Phase 3 grammar additions: for each new
- * named node type introduced by G14-G21, assert that either (a) the node type
- * is captured by name in highlights.scm, or (b) the statement's leading
- * keyword is captured as a literal (the robust pattern documented in
- * highlights.scm for PROC statements whose GLR routing varies).
- *
- * This catches the silent-unhighlight regression: adding a PROC FCMP rule
- * without a `function`/`subroutine`/`endsub` keyword capture would leave real
- * SAS code unhighlighted with no test failure.
+ * Runtime highlight-coverage tests using real web-tree-sitter Query matching
+ * with Zed's last-winning capture resolution semantics.
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LANG_DIR = path.resolve(__dirname, "../../languages/sas");
 const HIGHLIGHTS_SCM = fs.readFileSync(path.join(LANG_DIR, "highlights.scm"), "utf8");
-const OUTLINE_SCM = fs.readFileSync(path.join(LANG_DIR, "outline.scm"), "utf8");
 const NODE_TYPES_PATH = path.resolve(__dirname, "../../grammars/sas/src/node-types.json");
+const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
 
-/**
- * The 15 converted PROCs (Phase B1-B3 + Phase C1-C3). Each has a per-proc
- * `proc_<name>_step` grammar node, a `<name>_option_key` node, and a
- * `<name>_option_flag` node. Phase D adding a new per-proc struct without
- * wiring it into highlights.scm + outline.scm is the exact regression this
- * guard exists to catch (the Phase C whole-branch review found all 12 Phase C
- * PROCs were unwired — they parsed and linted but did not highlight or appear
- * in the outline).
- */
+describe("SAS highlights.scm runtime coverage", () => {
+  let parser: Parser;
+  let language: Language;
+  let highlightQuery: Query;
 
-/**
- * The new grammar node types introduced by Phase 3 (G14-G21), each paired with
- * the leading keyword(s) that highlights.scm should capture as @keyword. The
- * keyword form is the robust one per the highlights.scm comment (GLR routing
- * varies, but the keyword token is always present).
- */
-const PHASE3_CONSTRUCTS: Array<{ nodeType: string; keywords: string[] }> = [
-  // G15 — PROC FCMP DSL
-  { nodeType: "fcmp_function_block", keywords: ["function", "endsub"] },
-  { nodeType: "fcmp_subroutine_block", keywords: ["subroutine", "endsub"] },
-  { nodeType: "fcmp_return_statement", keywords: ["return"] },
-  { nodeType: "fcmp_outargs_statement", keywords: ["outargs"] },
-  // G15 — catalog_path (3-part lib.dataset.member). NOTE: outlib is a
-  // proc_option_key, NOT a standalone anonymous token, so it cannot be
-  // captured as "outlib" @keyword — doing so makes Zed reject the query.
-  { nodeType: "catalog_path", keywords: [] },
-  // G19 — PROC IMPORT wizard body statements (named nodes replace bare_statement)
-  { nodeType: "import_getnames_statement", keywords: ["getnames"] },
-  { nodeType: "import_datarow_statement", keywords: ["datarow"] },
-  { nodeType: "import_guessingrows_statement", keywords: ["guessingrows"] },
-];
-
-describe("Phase 3 highlight coverage (G14-G21)", () => {
-  it("highlights.scm captures the keyword for every new Phase 3 node type", () => {
-    const missing: Array<{ nodeType: string; missingKeywords: string[] }> = [];
-    for (const { nodeType, keywords } of PHASE3_CONSTRUCTS) {
-      const missingKeywords = keywords.filter(
-        kw => !HIGHLIGHTS_SCM.includes(`"${kw}" @keyword`) &&
-              !HIGHLIGHTS_SCM.includes(`"${kw}" @function`)
-      );
-      if (missingKeywords.length > 0) {
-        missing.push({ nodeType, missingKeywords });
-      }
-    }
-    expect(
-      missing,
-      `These Phase 3 node types have no keyword capture in highlights.scm (a new grammar node parsing correctly but going unhighlighted):\n${
-        missing.map(m => `  - ${m.nodeType}: missing ${m.missingKeywords.map(k => `"${k}"`).join(", ")}`).join("\n")
-      }`
-    ).toEqual([]);
-  });
-
-  it("the FCMP keyword block is present and captures valid anonymous tokens (G15)", () => {
-    // The Phase 3 keyword block documents which PROCs it covers. Asserting the
-    // block exists catches accidental removal during future .scm edits.
-    expect(HIGHLIGHTS_SCM).toContain("PROC FCMP / TTEST / LIFETEST");
-    // Only keywords that are registered anonymous token types in the grammar
-    // can be captured. paired/time/strata are NOT (GLR routing registers no
-    // anonymous token), so they must NOT appear here — see the regression test
-    // below (literal captures must be valid node types).
-    for (const kw of ["function", "subroutine", "endsub", "outargs"]) {
-      expect(HIGHLIGHTS_SCM, `keyword "${kw}" should be captured`).toContain(`"${kw}" @keyword`);
-    }
+  beforeAll(async () => {
+    await Parser.init();
+    parser = new Parser();
+    language = await Language.load(WASM_PATH);
+    parser.setLanguage(language);
+    highlightQuery = new Query(language, HIGHLIGHTS_SCM);
   });
 
   /**
-   * CRITICAL REGRESSION GUARD. Zed's query loader treats a bare `"word"` in an
-   * .scm file as a reference to an anonymous node type. If `word` is not a
-   * registered anonymous token in the grammar, Zed rejects the ENTIRE highlights
-   * query with "Invalid node type" — which disables ALL SAS highlighting and
-   * prevents the language (and its LSP) from loading at all.
-   *
-   * This was the root cause of the post-merge "extension installed but not
-   * highlighting" bug: Phase C added "paired"/"time"/"strata"/"outlib"/"cmplib"
-   * literal captures whose grammar rules don't register anonymous tokens.
+   * Compute Zed's last-winning highlight capture covering `token` within an
+   * optional `context` snippet (avoids trailing punctuation/whitespace mismatches
+   * and earlier substring hits).
    */
-  it("every literal \"word\" capture references a valid grammar node type", () => {
-    const NODE_TYPES_PATH = path.resolve(__dirname, "../../grammars/sas/src/node-types.json");
-    const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{ type: string; named: boolean }>;
-    const anon = new Set(raw.filter(e => !e.named).map(e => e.type));
-    const named = new Set(raw.filter(e => e.named).map(e => e.type));
+  function effectiveCapture(source: string, token: string, context?: string): string | null {
+    const tree = parser.parse(source);
+    expect(tree).not.toBeNull();
+    const captures = highlightQuery.captures(tree!.rootNode);
 
-    // Extract every `"token"` literal that appears as a query pattern start
-    // (a line whose non-comment content is a quoted string + capture).
-    const codeOnly = HIGHLIGHTS_SCM.replace(/;.*$/gm, ""); // strip scm comments
-    const literalCaptures = Array.from(codeOnly.matchAll(/^[\s]*"([^"]+)"\s*@\w+/gm))
-      .map(m => m[1]);
+    let searchStart = 0;
+    if (context !== undefined) {
+      const ctxIdx = source.indexOf(context);
+      if (ctxIdx < 0) throw new Error(`Context ${JSON.stringify(context)} not found`);
+      searchStart = ctxIdx;
+    }
+    const idx = source.indexOf(token, searchStart);
+    if (idx < 0) throw new Error(`Token ${JSON.stringify(token)} not found in context ${JSON.stringify(context)}`);
+    const end = idx + token.length;
 
-    const invalid: string[] = [];
-    for (const lit of literalCaptures) {
-      if (!anon.has(lit) && !named.has(lit)) {
-        invalid.push(lit);
+    let winner: string | null = null;
+    for (const c of captures) {
+      if (c.node.startIndex <= idx && c.node.endIndex >= end) {
+        winner = c.name;
       }
     }
+    return winner;
+  }
+
+  it("compiles with web-tree-sitter Query and validates every literal token against node-types.json", () => {
+    const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{
+      type: string;
+      named: boolean;
+    }>;
+    const validTokens = new Set(raw.map((e) => e.type));
+
+    const codeOnly = HIGHLIGHTS_SCM.replace(/;.*$/gm, "");
+    const literalCaptures = Array.from(codeOnly.matchAll(/^\s*"([^"]+)"\s*@[\w.]+/gm)).map((m) => m[1]);
+    const invalid = literalCaptures.filter((lit) => !validTokens.has(lit));
+
     expect(
       invalid,
-      `These literal captures in highlights.scm are not valid grammar node types and will make Zed reject the entire highlights query (disabling all SAS highlighting):\n${
-        invalid.map(l => `  - "${l}"`).join("\n")
-      }`
+      `Invalid literal node types in highlights.scm: ${invalid.join(", ")}`
     ).toEqual([]);
+    expect(highlightQuery.captureNames.length).toBeGreaterThan(10);
   });
 
-  it("does not regress the existing @comment / @string / @keyword capture categories", () => {
-    // Smoke check: the core capture names that downstream Zed rendering relies
-    // on are still present after the Phase 3 additions.
-    for (const capture of ["@comment", "@string", "@number", "@keyword", "@function", "@variable"]) {
-      expect(HIGHLIGHTS_SCM, `${capture} capture must remain`).toContain(capture);
+  it("never captures whole container blocks that would clobber nested highlighting inside %macro", () => {
+    const codeOnly = HIGHLIGHTS_SCM.replace(/;.*$/gm, "");
+    for (const container of [
+      "macro_definition",
+      "macro_do_block",
+      "macro_if_statement",
+      "macro_let_statement",
+      "macro_global_statement",
+      "macro_local_statement",
+      "macro_call_statement",
+      "macro_put_statement",
+    ]) {
+      expect(codeOnly).not.toMatch(new RegExp(`\\(${container}\\)\\s*@preproc`));
     }
   });
 
-  /**
-   * RECURRENCE GUARD (Phase C whole-branch review fix). The 12 Phase C PROCs
-   * were converted at the grammar + linter level but never wired into the .scm
-   * query files — they parsed and linted correctly but did not highlight or
-   * appear in the outline in Zed. This test derives the expected set of
-   * per-proc captures directly from the grammar's node types so Phase D cannot
-   * regress it: every per-proc option_key/option_flag node type must have a
-   * capture in highlights.scm, and every per-proc step node must have an
-   * @item entry in outline.scm.
-   */
-  it("every per-proc option_key/option_flag node type is captured in highlights.scm", () => {
-    const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{ type: string; named: boolean }>;
-    const namedNodeTypes = new Set(raw.filter(e => e.named).map(e => e.type));
+  it("highlights all constructs cleanly inside %macro ... %mend without preproc override", () => {
+    const sas = `%macro analyze(indata, debug=N);
+  /* block comment */
+  %* macro comment;
+  %let n = %sysfunc(countw(&indata));
+  %let q = %bquote(50% > 25%);
+  %let w = %scan(&indata, 1);
+  %if &n <= 5 %then %do;
+    data work.out(keep=end_var);
+      set &indata;
+      ** line comment;
+      len_val = substr(name, 1, 3);
+      total = 42;
+      format dt best12.;
+      length label_str $20.;
+      call symputx('nrecs', total);
+    run;
+    proc sql;
+      select count(distinct id) from work.out where age eq 18;
+    quit;
+  %end;
+  %else %put NOTE: skipped;
+  %helper(a=1);
+%mend analyze;
+`;
 
-    // Per-proc option node types look like "<proc>_option_key" / "<proc>_option_flag".
-    // Exclude the shared proc_option_key / proc_option_flag (handled separately).
-    const perProcOptionNodes = Array.from(namedNodeTypes).filter(t =>
-      /_option_(key|flag)$/.test(t) && t !== "proc_option_key" && t !== "proc_option_flag"
-    );
-
-    const missing: string[] = [];
-    for (const nodeType of perProcOptionNodes) {
-      if (!HIGHLIGHTS_SCM.includes(`(${nodeType}) @keyword`)) {
-        missing.push(nodeType);
-      }
+    // Macro directives -> preproc
+    for (const dir of ["%macro", "%let", "%if", "%then", "%do", "%end", "%else", "%put", "%mend"]) {
+      expect(effectiveCapture(sas, dir), dir).toBe("preproc");
     }
-    expect(
-      missing,
-      `These per-proc option node types exist in the grammar but have no capture in highlights.scm (the PROC converted but went unhighlighted — the Phase C regression):\n${
-        missing.map(n => `  - (${n}) @keyword`).join("\n")
-      }`
-    ).toEqual([]);
+
+    // Core SAS / SQL keywords inside %macro -> keyword (NOT preproc!)
+    expect(effectiveCapture(sas, "data", "data work.out")).toBe("keyword");
+    expect(effectiveCapture(sas, "set", "set &indata;")).toBe("keyword");
+    expect(effectiveCapture(sas, "format", "format dt")).toBe("keyword");
+    expect(effectiveCapture(sas, "length", "length label_str")).toBe("keyword");
+    expect(effectiveCapture(sas, "call", "call symputx")).toBe("keyword");
+    expect(effectiveCapture(sas, "run", "run;")).toBe("keyword");
+    expect(effectiveCapture(sas, "proc", "proc sql;")).toBe("keyword");
+    expect(effectiveCapture(sas, "select", "select count")).toBe("keyword");
+    expect(effectiveCapture(sas, "distinct", "distinct id")).toBe("keyword");
+    expect(effectiveCapture(sas, "from", "from work.out")).toBe("keyword");
+    expect(effectiveCapture(sas, "where", "where age")).toBe("keyword");
+    expect(effectiveCapture(sas, "quit", "quit;")).toBe("keyword");
+
+    // Step names -> constructor
+    expect(effectiveCapture(sas, "work.out", "data work.out")).toBe("constructor");
+    expect(effectiveCapture(sas, "sql", "proc sql;")).toBe("constructor");
+
+    // Function & macro-function calls -> function
+    expect(effectiveCapture(sas, "analyze", "%macro analyze")).toBe("function");
+    expect(effectiveCapture(sas, "%sysfunc")).toBe("function");
+    expect(effectiveCapture(sas, "%bquote")).toBe("function");
+    expect(effectiveCapture(sas, "%scan")).toBe("function");
+    expect(effectiveCapture(sas, "substr", "substr(name")).toBe("function");
+    expect(effectiveCapture(sas, "symputx", "call symputx")).toBe("function");
+    expect(effectiveCapture(sas, "%helper")).toBe("function");
+
+    // Variables, params, option keys, constants, formats, strings, comments, numbers, operators
+    expect(effectiveCapture(sas, "indata", "(indata, debug")).toBe("variable.parameter");
+    expect(effectiveCapture(sas, "debug", "(indata, debug")).toBe("variable.parameter");
+    expect(effectiveCapture(sas, "len_val", "len_val =")).toBe("variable");
+    expect(effectiveCapture(sas, "keep", "keep=end_var")).toBe("property");
+    expect(effectiveCapture(sas, "&indata", "countw(&indata)")).toBe("constant");
+    expect(effectiveCapture(sas, "&n", "%if &n <=")).toBe("constant");
+    expect(effectiveCapture(sas, "best12.")).toBe("attribute");
+    expect(effectiveCapture(sas, "$20.")).toBe("attribute");
+    expect(effectiveCapture(sas, "'nrecs'")).toBe("string");
+    expect(effectiveCapture(sas, "42", "total = 42")).toBe("number");
+    expect(effectiveCapture(sas, "<=", "&n <=")).toBe("operator");
+    expect(effectiveCapture(sas, "eq", "age eq 18")).toBe("operator");
+    expect(effectiveCapture(sas, "=", "len_val = substr")).toBe("operator");
+    expect(effectiveCapture(sas, "/* block comment */")).toBe("comment");
+    expect(effectiveCapture(sas, "%* macro comment;")).toBe("comment");
+    expect(effectiveCapture(sas, "** line comment;")).toBe("comment");
   });
 
-  it("every converted proc_<name>_step has an @item entry in outline.scm", () => {
-    // Derive the expected set from the grammar: every proc_<name>_step node
-    // EXCEPT proc_generic_step (which has a name: field and is captured via
-    // (proc_generic_step name: (proc_name) @name) @item).
-    const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{ type: string; named: boolean }>;
-    const namedNodeTypes = new Set(raw.filter(e => e.named).map(e => e.type));
-    const perProcSteps = Array.from(namedNodeTypes).filter(t =>
-      /^proc_[a-z]+_step$/.test(t) && t !== "proc_generic_step"
-    );
+  it("highlights FCMP, IMPORT, REPORT, SGPLOT, GTL, and MEANS/FREQ keywords via runtime captures", () => {
+    const fcmpAndImport = `
+proc fcmp outlib=work.funcs.pkg;
+  function bmi(w, h);
+    if h <= 0 then return(.);
+    return(w / h**2);
+  endsub;
+  subroutine sub1(x);
+    outargs x;
+    return;
+  endsub;
+run;
+proc import datafile="a.csv" dbms=csv out=work.imp replace;
+  getnames=yes;
+  datarow=2;
+  guessingrows=max;
+run;
+proc report data=work.imp nowd;
+  column trt val;
+  define trt / group;
+  compute after trt;
+    line '---';
+  endcomp;
+run;
+proc sgplot data=work.imp;
+  scatter x=age y=ht;
+  xaxis label="Age";
+run;
+proc template;
+  define statgraph my_sg;
+    begingraph;
+      layout overlay;
+        seriesplot x=avisit y=aval;
+      endlayout;
+    endgraph;
+  end;
+run;
+proc freq data=work.imp;
+  tables trt * sex / chisq;
+run;
+proc means data=work.imp;
+  class trt;
+  var age;
+run;
+`;
 
-    const missing: string[] = [];
-    for (const nodeType of perProcSteps) {
-      if (!OUTLINE_SCM.includes(`(${nodeType}) @item`)) {
-        missing.push(nodeType);
-      }
+    for (const [tok, ctx] of [
+      ["function", "function bmi"],
+      ["endsub", "endsub;"],
+      ["subroutine", "subroutine sub1"],
+      ["outargs", "outargs x"],
+      ["return", "return(.)"],
+      ["getnames", "getnames=yes"],
+      ["datarow", "datarow=2"],
+      ["guessingrows", "guessingrows=max"],
+      ["column", "column trt"],
+      ["define", "define trt"],
+      ["compute", "compute after"],
+      ["endcomp", "endcomp;"],
+      ["scatter", "scatter x=age"],
+      ["xaxis", "xaxis label="],
+      ["define", "define statgraph"],
+      ["statgraph", "define statgraph"],
+      ["begingraph", "begingraph;"],
+      ["layout", "layout overlay"],
+      ["endlayout", "endlayout;"],
+      ["tables", "tables trt"],
+      ["class", "class trt"],
+      ["var", "var age"],
+    ] as const) {
+      expect(effectiveCapture(fcmpAndImport, tok, ctx), `keyword ${tok} in '${ctx}'`).toBe("keyword");
     }
-    expect(
-      missing,
-      `These per-proc step node types exist in the grammar but have no @item entry in outline.scm (the PROC converted but does not appear in the outline — the Phase C regression):\n${
-        missing.map(n => `  - (${n}) @item`).join("\n")
-      }`
-    ).toEqual([]);
+
+    expect(effectiveCapture(fcmpAndImport, "outlib", "outlib=work.funcs.pkg")).toBe("property");
+    expect(effectiveCapture(fcmpAndImport, "my_sg", "define statgraph my_sg")).toBe("type");
+    expect(effectiveCapture(fcmpAndImport, ".", "return(.)")).toBe("constant.builtin");
   });
 
-  it("the PROC name is highlighted via the proc_generic_step name field capture", () => {
-    // The per-proc step rules were collapsed into a single proc_generic_step
-    // (aggressive refactor to shrink parser.c). The PROC name is now a plain
-    // proc_name identifier carried in the 'name' field, highlighted by this
-    // field capture uniformly for ALL procs -- no per-name keyword literals.
-    // Check the two load-bearing pieces (node + field capture) so the test is
-    // robust to whitespace/CRLF differences.
-    expect(
-      HIGHLIGHTS_SCM.includes("(proc_generic_step") &&
-        HIGHLIGHTS_SCM.includes("name: (proc_name) @constructor"),
-      `Expected a (proc_generic_step name: (proc_name) @constructor) field capture in highlights.scm -- without it, PROC headers do not highlight.`
-    ).toBe(true);
+  it("highlights date/time/datetime/hex literals, missing values, and labels", () => {
+    const sas = `
+%macro lbl_test;
+  data work.lits;
+    d = '01JAN2024'd;
+    t = '12:30:00't;
+    dt = '01JAN2024:12:30:00'dt;
+    hx = '4142'x;
+    miss = .;
+    goto done;
+  done:
+  run;
+  %goto exit_m;
+%exit_m:
+  %return;
+%mend lbl_test;
+`;
+
+    expect(effectiveCapture(sas, "'01JAN2024'd")).toBe("string.special");
+    expect(effectiveCapture(sas, "'12:30:00't")).toBe("string.special");
+    expect(effectiveCapture(sas, "'01JAN2024:12:30:00'dt")).toBe("string.special");
+    expect(effectiveCapture(sas, "'4142'x")).toBe("string.special");
+    expect(effectiveCapture(sas, ".", "miss = .;")).toBe("constant.builtin");
+    expect(effectiveCapture(sas, "done", "goto done;")).toBe("label");
+    expect(effectiveCapture(sas, "%exit_m", "%exit_m:")).toBe("label");
+    expect(effectiveCapture(sas, "exit_m", "%goto exit_m;")).toBe("label");
   });
 });

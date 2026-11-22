@@ -1,30 +1,38 @@
 ; SAS Document Outline for Zed
-; Source: tree-sitter-sas field definitions + Zed outline captures
-; D-11: Include steps, macros, and global statements
 
-; DATA steps
+; DATA and PROC steps (anchor . prevents duplicate items on multi-dataset DATA steps)
 (data_step
+  "data" @context .
   name: (data_name) @name) @item
 
-; PROC steps — proc_step wraps a single proc_generic_step child. The per-proc
-; step rules were collapsed into proc_generic_step (aggressive refactor to
-; shrink parser.c), so every PROC's name lives in the 'name' field and is
-; captured here uniformly.
 (proc_generic_step
+  "proc" @context .
   name: (proc_name) @name) @item
 
-; Macro definitions
+; Macro definitions (anchor . prevents duplicate item from closing %mend name)
 (macro_definition
+  "%macro" @context .
   name: (identifier) @name) @item
 
-; --- Nested structure (Phase 2 — 2D enrichment) ---
-; DO blocks surface as outline entries (node text used as the label since the
-; grammar has no name: field on do_block).
+; FCMP and GTL definitions
+(fcmp_function_block
+  "function" @context .
+  name: (identifier) @name) @item
+
+(fcmp_subroutine_block
+  "subroutine" @context .
+  name: (identifier) @name) @item
+
+(gtl_define_block
+  "define" @context
+  name: (identifier) @name) @item
+
+; Nested control blocks
 (do_block) @item
 (macro_do_block) @item
+(select_statement) @item
 
-; label / format / informat statements bind their target identifier
-; positionally (these statement nodes have no named field in the grammar).
+; DATA-step declarations
 (label_statement
   (identifier) @name) @item
 
@@ -34,14 +42,19 @@
 (informat_statement
   (identifier) @name) @item
 
-; Global statements (D-11: show these in outline)
+; Global statements
 (global_statement
   (libname_statement
+    "libname" @context .
     name: (identifier) @name)) @item
 
 (global_statement
   (filename_statement
+    "filename" @context .
     name: (identifier) @name)) @item
+
+(global_statement
+  (include_statement) @context) @item
 
 (global_statement
   (options_statement) @context) @item

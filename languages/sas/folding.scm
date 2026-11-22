@@ -1,19 +1,17 @@
-; SAS folding ranges for Zed (Phase 2 — 2D)
-;
-; Zed consumes folding.scm directly (auto-discovered; no extension.toml change).
-; Each captured node becomes a foldable range spanning the node's full extent.
-;
-; The foldable block types mirror indents.scm's INDENT_NODE_TYPES (the same
-; structural blocks that increase indentation), plus multi-line comments.
-; Node-type spellings verified against grammars/sas/src/node-types.json.
+; SAS Folding Ranges for Zed
 
-; --- Structural blocks ---
+; Structural blocks
 (data_step) @fold
 (proc_step) @fold
 (macro_definition) @fold
 (do_block) @fold
 (macro_do_block) @fold
+(select_statement) @fold
+(fcmp_function_block) @fold
+(fcmp_subroutine_block) @fold
+(gtl_define_block) @fold
+(report_compute_statement) @fold
 
-; --- Comments (fold only when multi-line; single-line folds are no-ops) ---
+; Comments (multi-line folds cleanly; single-line is a no-op)
 (block_comment) @fold
 (macro_comment) @fold

@@ -1,14 +1,14 @@
 ; SAS Bracket Matching for Zed
-; Source: Zed @open/@close captures
-; Only punctuation brackets present in the grammar.
-; Note: Curly braces { } are NOT in the grammar -- removed.
-; Note: DO/END and %DO/%END are structural brackets matched via
-;   AST node containment by Zed, not via brackets.scm.
+; Note: DO/END and %DO/%END are structural blocks matched via AST containment.
 
 ; Parentheses
 "(" @open
 ")" @close
 
-; Square brackets (used in array declarations)
+; Square brackets (array subscripts, PROC REPORT style attributes, etc.)
 "[" @open
 "]" @close
+
+; Curly braces (array subscripts, PROC statement options, etc.)
+"{" @open
+"}" @close

@@ -1,30 +1,56 @@
 ; SAS Vim Text Objects for Zed
-; Source: grammar container nodes + Zed text object captures
-; D-10: Standard Vim mappings
 
-; %MACRO definitions -> function
+; Macro and FCMP callables -> function
 (macro_definition) @function.around
 (macro_definition
-  name: (_) @function.inside)
+  ";"
+  (_)+ @function.inside
+  "%mend")
 
-; DATA steps -> class
+(fcmp_function_block) @function.around
+(fcmp_function_block
+  ";"
+  (_)+ @function.inside
+  "endsub")
+
+(fcmp_subroutine_block) @function.around
+(fcmp_subroutine_block
+  ";"
+  (_)+ @function.inside
+  "endsub")
+
+; Steps and scoping blocks -> class
 (data_step) @class.around
 (data_step
-  name: (_) @class.inside
-  (statement)*)
+  (statement)+ @class.inside)
 
-; DO blocks -> class (Zed recognizes class/function/comment; "block" is not a
-; recognized textobject prefix and emits WARN logs. DO blocks are scoping
-; constructs like DATA steps, so class.around/inside is the closest recognized
-; category — vim cac/cic selects the nearest enclosing scope.)
+(proc_step) @class.around
+(proc_generic_step
+  body: (proc_body) @class.inside)
+
 (do_block) @class.around
 (do_block
-  (statement)* @class.inside)
+  ";"
+  (_)+ @class.inside
+  "end")
 
-; %DO blocks -> class (same rationale as DO blocks above)
 (macro_do_block) @class.around
 (macro_do_block
-  (statement)* @class.inside)
+  ";"
+  (_)+ @class.inside
+  "%end")
+
+(select_statement) @class.around
+(select_statement
+  ";"
+  (_)+ @class.inside
+  "end")
+
+(gtl_define_block) @class.around
+(gtl_define_block
+  ";"
+  (_)+ @class.inside
+  "end")
 
 ; Comments -> comment
 (block_comment) @comment.around
