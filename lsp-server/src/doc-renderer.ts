@@ -1,13 +1,5 @@
 /**
  * Documentation rendering — shared by completion resolve and hover (2A).
- *
- * Phase 2: `formatFunctionDoc` was previously a private helper in
- * `completion.ts`. It is extracted here so hover can reuse the same param
- * rendering, and richer hover renderers are added that pull from the adopted
- * pubsdata docs (syntax blocks + argument tables) via the catalog-provider.
- *
- * All renderers return plain markdown strings; callers wrap them in
- * `MarkupContent` as appropriate.
  */
 
 import type { MarkupContent } from "vscode-languageserver/node.js";
@@ -20,11 +12,6 @@ import type {
   PubsdataArg,
 } from "./catalog-provider.js";
 
-/**
- * Render a function entry as plain text for completion documentation.
- * Preserved verbatim from the original completion.ts helper so completion
- * resolve behavior is unchanged.
- */
 export function formatFunctionDoc(entry: FunctionEntry): string {
   const params = entry.params
     .map(p => `${p.name}: ${p.type}${p.required ? "" : " (optional)"}`)
@@ -32,25 +19,17 @@ export function formatFunctionDoc(entry: FunctionEntry): string {
   return `${entry.description}\n\nParameters:\n${params}\n\nReturns: ${entry.returnType}`;
 }
 
-/**
- * Wrap a markdown string as LSP MarkupContent.
- */
 export function toMarkup(markdown: string): MarkupContent {
   return { kind: "markdown", value: markdown };
 }
 
-/**
- * Render a function as rich hover markdown.
- *
- * Prefers pubsdata when available (full syntax line + argument table);
- * falls back to the typed FunctionEntry (params + return type) otherwise.
- */
 export function renderFunctionHover(
   entry: FunctionEntry,
   pub?: PubsdataFunction,
+  kindLabel: string = "function",
 ): string {
   const lines: string[] = [];
-  lines.push(`### ${entry.name} *(function)*`);
+  lines.push(`### ${entry.name} *(${kindLabel})*`);
   lines.push("");
 
   if (pub?.description || entry.description) {
@@ -58,7 +37,6 @@ export function renderFunctionHover(
     lines.push("");
   }
 
-  // Syntax line from pubsdata (e.g. "ABS (*argument*)").
   const syntaxHelp = pub?.syntax?.help;
   if (syntaxHelp) {
     lines.push("```sas");
@@ -67,7 +45,6 @@ export function renderFunctionHover(
     lines.push("");
   }
 
-  // Arguments: prefer pubsdata (richer), fall back to typed params.
   const pubArgs = pub?.syntax?.arguments;
   if (pubArgs && pubArgs.length > 0) {
     lines.push("**Arguments:**");
@@ -96,12 +73,6 @@ export function renderFunctionHover(
   return lines.join("\n").trim();
 }
 
-/**
- * Render a PROC as rich hover markdown.
- *
- * Prefers pubsdata (the PROC MEANS statement's description + the PROC's
- * statement list); falls back to the typed ProcEntry.
- */
 export function renderProcHover(
   entry: ProcEntry,
   pub?: PubsdataProcedureFile,
@@ -110,7 +81,6 @@ export function renderProcHover(
   lines.push(`### PROC ${entry.name} *(procedure)*`);
   lines.push("");
 
-  // The PROC <NAME> statement in pubsdata carries the one-line purpose.
   const procHeader = pub?.statements?.find(s => /PROC\b/i.test(s.name ?? ""));
   const purpose = procHeader?.description ?? entry.description;
   if (purpose) {
@@ -118,7 +88,6 @@ export function renderProcHover(
     lines.push("");
   }
 
-  // Syntax help from the PROC header statement, if present.
   if (procHeader?.help) {
     lines.push("```sas");
     lines.push(procHeader.help);
@@ -126,12 +95,15 @@ export function renderProcHover(
     lines.push("");
   }
 
-  // Statement list — prefer pubsdata (full), fall back to typed statements.
   const stmts = pub?.statements ?? [];
   if (stmts.length > 0) {
     const named = stmts.filter(s => s.name && !/^PROC\b/i.test(s.name));
     if (named.length > 0) {
-      lines.push("**Statements:** " + named.slice(0, 12).map(s => `\`${s.name}\``).join(", ") + (named.length > 12 ? `, … (+${named.length - 12})` : ""));
+      lines.push(
+        "**Statements:** " +
+          named.slice(0, 12).map(s => `\`${s.name}\``).join(", ") +
+          (named.length > 12 ? `, … (+${named.length - 12})` : ""),
+      );
       lines.push("");
     }
   } else if (entry.statements.length > 0) {
@@ -142,9 +114,6 @@ export function renderProcHover(
   return lines.join("\n").trim();
 }
 
-/**
- * Render a SAS statement (DATA-step, global, macro) from pubsdata.
- */
 export function renderStatementHover(stmt: PubsdataStatement): string {
   const lines: string[] = [];
   lines.push(`### ${stmt.name ?? "statement"} *(statement)*`);
@@ -168,12 +137,6 @@ export function renderStatementHover(stmt: PubsdataStatement): string {
   return lines.join("\n").trim();
 }
 
-/**
- * Render a PROC / DATA-step / data-set option hover (e.g. `data=`, `keep=`,
- * `where=`). `name` is the option key WITH the trailing `=` preserved (as
- * stored in the option catalogs); `help` is the CDATA help text; `kindLabel`
- * distinguishes "DATA step option" vs "data set option".
- */
 export function renderOptionHover(name: string, help: string, kindLabel: string): string {
   const lines: string[] = [];
   lines.push(`### ${name} *(${kindLabel})*`);
@@ -185,9 +148,39 @@ export function renderOptionHover(name: string, help: string, kindLabel: string)
   return lines.join("\n").trim();
 }
 
-/**
- * Render a recursive argument list (pubsdata arguments can nest).
- */
+export function renderFormatHover(
+  rawName: string,
+  baseName: string,
+  help: string,
+  kindLabel: string,
+): string {
+  const lines: string[] = [];
+  lines.push(`### ${rawName} *(${kindLabel} \`${baseName}\`)*`);
+  lines.push("");
+  if (help) {
+    lines.push(help);
+    lines.push("");
+  }
+  return lines.join("\n").trim();
+}
+
+export function renderUserSymbolHover(
+  title: string,
+  subtitle: string,
+  detailLines: string[],
+): string {
+  const lines: string[] = [];
+  lines.push(`### ${title} *(${subtitle})*`);
+  lines.push("");
+  for (const d of detailLines) {
+    if (d) {
+      lines.push(d);
+      lines.push("");
+    }
+  }
+  return lines.join("\n").trim();
+}
+
 function renderArgList(args: PubsdataArg[], lines: string[], depth: number): void {
   const indent = "  ".repeat(depth);
   for (const arg of args) {
@@ -199,7 +192,6 @@ function renderArgList(args: PubsdataArg[], lines: string[], depth: number): voi
   }
 }
 
-/** Escape pipe characters for safe markdown-table cells. */
 function escapePipe(s: string): string {
   return s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
 }

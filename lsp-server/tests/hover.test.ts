@@ -196,4 +196,52 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       }
     });
   });
+
+  describe("Phase 3 enriched hovers (formats, macro funcs, user macros/vars, per-PROC options, CALL routines)", () => {
+    it("resolves format specifiers like best12. and yymmdd10.", () => {
+      const code = "data a;\n  format x best12. dt yymmdd10.;\nrun;\n";
+      const resBest = hover(code, 1, 12);
+      expect(resBest).not.toBeNull();
+      expect((resBest!.contents as { value: string }).value.toLowerCase()).toContain("format");
+
+      const resDate = hover(code, 1, 24);
+      expect(resDate).not.toBeNull();
+      expect((resDate!.contents as { value: string }).value.toLowerCase()).toContain("yymmdd");
+    });
+
+    it("resolves macro functions like %sysfunc", () => {
+      const code = "%let n = %sysfunc(today());\n";
+      const res = hover(code, 0, 11);
+      expect(res).not.toBeNull();
+      const md = (res!.contents as { value: string }).value;
+      expect(md.toUpperCase()).toContain("SYSFUNC");
+    });
+
+    it("resolves user-defined %macro signature and &var / &SYSDATE hover", () => {
+      const code = `%macro summarize(ds, var=age);\n  %put &ds &sysdate;\n%mend summarize;\n%summarize(sashelp.class);\n`;
+      const macroCallHover = hover(code, 3, 3);
+      expect(macroCallHover).not.toBeNull();
+      expect((macroCallHover!.contents as { value: string }).value).toContain("%summarize(ds, var=age)");
+
+      const autoHover = hover(code, 1, 13);
+      expect(autoHover).not.toBeNull();
+      expect((autoHover!.contents as { value: string }).value).toContain("SYSDATE");
+
+      const paramHover = hover(code, 1, 8);
+      expect(paramHover).not.toBeNull();
+      expect((paramHover!.contents as { value: string }).value).toContain("&ds");
+    });
+
+    it("resolves per-PROC option hover inside PROC REPORT and CALL routine hover", () => {
+      const procCode = "proc report data=sashelp.class bypageno=1;\n  column name;\nrun;\n";
+      const optHover = hover(procCode, 0, 33);
+      expect(optHover).not.toBeNull();
+      expect((optHover!.contents as { value: string }).value).toContain("PROC REPORT option");
+
+      const callCode = "data _null_;\n  call symputx('a', 1);\nrun;\n";
+      const callHover = hover(callCode, 1, 9);
+      expect(callHover).not.toBeNull();
+      expect((callHover!.contents as { value: string }).value).toContain("SYMPUTX");
+    });
+  });
 });
