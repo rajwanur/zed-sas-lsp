@@ -8906,6 +8906,35 @@ function utf16ColToUtf8(lineText, utf16Col) {
   if (isAscii) return clamped;
   return Buffer.byteLength(lineText.slice(0, clamped), "utf8");
 }
+function utf8ColToUtf16(lineText, utf8Col) {
+  if (utf8Col <= 0) return 0;
+  let bytes = 0;
+  let i = 0;
+  while (i < lineText.length && bytes < utf8Col) {
+    const cp = lineText.codePointAt(i);
+    const charBytes = cp <= 127 ? 1 : cp <= 2047 ? 2 : cp <= 65535 ? 3 : 4;
+    const charUnits = cp > 65535 ? 2 : 1;
+    if (bytes + charBytes > utf8Col) break;
+    bytes += charBytes;
+    i += charUnits;
+  }
+  return i;
+}
+function lspPosToTsPoint(position, sourceText) {
+  if (negotiatedEncoding === "utf-8" && sourceText !== void 0) {
+    const lineText = sourceText.split(/\r?\n/)[position.line];
+    if (lineText !== void 0) {
+      return {
+        row: position.line,
+        column: utf8ColToUtf16(lineText, position.character)
+      };
+    }
+  }
+  return {
+    row: position.line,
+    column: position.character
+  };
+}
 function nodeToRange(node, sourceText) {
   const lines = sourceText !== void 0 && negotiatedEncoding === "utf-8" ? sourceText.split(/\r?\n/) : void 0;
   return {
@@ -9204,6 +9233,16 @@ var NODE_TYPES = {
   if_statement: "if_statement",
   set_statement: "set_statement",
   merge_statement: "merge_statement",
+  length_statement: "length_statement",
+  format_statement: "format_statement",
+  informat_statement: "informat_statement",
+  label_statement: "label_statement",
+  attrib_statement: "attrib_statement",
+  retain_statement: "retain_statement",
+  array_statement: "array_statement",
+  keep_statement: "keep_statement",
+  drop_statement: "drop_statement",
+  var_range: "var_range",
   bare_statement: "bare_statement",
   identifier: "identifier",
   expression: "expression",
@@ -9299,7 +9338,9 @@ var SYMBOL_KINDS = {
   // by its syntactic context (ancestor proc_option/proc_option_key/
   // data_set_option) rather than its text. Distinct from KEYWORD/STATEMENT so
   // the hover renderer can look up option-specific documentation.
-  OPTION: "option"
+  OPTION: "option",
+  DATA_VARIABLE: "data-variable",
+  FCMP_FUNCTION: "fcmp-function"
 };
 
 // src/diagnostics.ts
@@ -9452,7 +9493,7 @@ function findNodeAtPosition(rootNode, row, column) {
     if (row < startRow || row > endRow) return null;
     if (row === startRow && column < startCol) return null;
     if (row === endRow && column > endCol) return null;
-    let foundChild = false;
+    let nextChild = null;
     for (const child of node.children) {
       const childStartRow = child.startPosition.row;
       const childStartCol = child.startPosition.column;
@@ -9460,12 +9501,25 @@ function findNodeAtPosition(rootNode, row, column) {
       const childEndCol = child.endPosition.column;
       if (row < childStartRow || row > childEndRow) continue;
       if (row === childStartRow && column < childStartCol) continue;
-      if (row === childEndRow && column > childEndCol) continue;
-      node = child;
-      foundChild = true;
+      if (row === childEndRow && column >= childEndCol) continue;
+      nextChild = child;
       break;
     }
-    if (!foundChild) return node;
+    if (!nextChild) {
+      for (const child of node.children) {
+        const childStartRow = child.startPosition.row;
+        const childStartCol = child.startPosition.column;
+        const childEndRow = child.endPosition.row;
+        const childEndCol = child.endPosition.column;
+        if (childStartRow === childEndRow && childStartCol === childEndCol) continue;
+        if (row === childEndRow && column === childEndCol && /[a-zA-Z0-9_%&]/.test(child.text)) {
+          nextChild = child;
+          break;
+        }
+      }
+    }
+    if (!nextChild) return node;
+    node = nextChild;
   }
   return null;
 }
@@ -22259,7 +22313,7 @@ function setupDocuments(connection2, index) {
         diagnostics
       });
       if (symbolIndex) {
-        symbolIndex.updateFile(uri, tree.rootNode);
+        symbolIndex.updateFile(uri, tree.rootNode, sourceText);
       }
     }, 500);
     timers.set(uri, timer);
@@ -22267,9 +22321,10 @@ function setupDocuments(connection2, index) {
   });
   documents2.onDidOpen((event) => {
     if (!parser) return;
-    const tree = parser.parse(event.document.getText());
+    const text = event.document.getText();
+    const tree = parser.parse(text);
     if (tree && symbolIndex) {
-      symbolIndex.updateFile(event.document.uri, tree.rootNode);
+      symbolIndex.updateFile(event.document.uri, tree.rootNode, text);
     }
   });
   documents2.onDidClose((event) => {
@@ -22787,6 +22842,34 @@ function extractSymbols(rootNode, uri, sourceText) {
       });
     }
   }
+  for (const blockType of [NODE_TYPES.fcmp_function_block, NODE_TYPES.fcmp_subroutine_block]) {
+    const blocks = findNodesByType(rootNode, blockType);
+    const kindLabel = blockType === NODE_TYPES.fcmp_subroutine_block ? "subroutine" : "function";
+    for (const block of blocks) {
+      const nameNode = block.childForFieldName("name");
+      if (!nameNode) continue;
+      const params = [];
+      let inParens = false;
+      for (const child of block.children) {
+        if (child.type === "(") {
+          inParens = true;
+          continue;
+        }
+        if (child.type === ")") break;
+        if (inParens && child.type === NODE_TYPES.identifier) {
+          params.push({ name: child.text });
+        }
+      }
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.FCMP_FUNCTION,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: kindLabel,
+        ...params.length > 0 ? { params } : {}
+      });
+    }
+  }
   return entries;
 }
 var MACRO_KEYWORDS = /* @__PURE__ */ new Set([
@@ -23206,25 +23289,56 @@ var LIB;
 var { URI, Utils } = LIB;
 
 // src/analysis/cursor-symbol.ts
-var OPTION_CONTEXT_TYPES = /* @__PURE__ */ new Set([
-  NODE_TYPES.proc_options,
-  NODE_TYPES.proc_option,
-  NODE_TYPES.proc_option_key,
-  NODE_TYPES.proc_option_flag,
-  NODE_TYPES.data_set_option,
-  NODE_TYPES.data_set_option_key
-]);
-function ancestorTypes(node) {
-  const types = [];
+function isOptionKeyContext(node) {
   let cur = node;
   while (cur) {
-    types.push(cur.type);
+    if (cur.type === NODE_TYPES.proc_option_key || cur.type === NODE_TYPES.data_set_option_key) {
+      return true;
+    }
+    if (cur.type === NODE_TYPES.proc_option || cur.type === NODE_TYPES.data_set_option || cur.type === NODE_TYPES.proc_options || cur.type === NODE_TYPES.statement) {
+      break;
+    }
     cur = cur.parent;
   }
-  return types;
+  return false;
 }
-function isInOptionContext(node) {
-  return ancestorTypes(node).some((t) => OPTION_CONTEXT_TYPES.has(t));
+function isInDataSetRef(node) {
+  let cur = node;
+  while (cur) {
+    if (cur.type === NODE_TYPES.data_name || cur.type === NODE_TYPES.data_reference) {
+      return true;
+    }
+    if (cur.type === NODE_TYPES.data_step || cur.type === NODE_TYPES.proc_step || cur.type === NODE_TYPES.macro_definition) {
+      break;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
+function isInsideDataOrFcmpStep(node) {
+  let cur = node;
+  while (cur) {
+    if (cur.type === NODE_TYPES.data_step || cur.type === NODE_TYPES.fcmp_function_block || cur.type === NODE_TYPES.fcmp_subroutine_block) {
+      return true;
+    }
+    if (cur.type === NODE_TYPES.proc_step || cur.type === NODE_TYPES.macro_definition) {
+      return false;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
+function isMacroDoLoopVar(node) {
+  const parent = node.parent;
+  if (!parent || parent.type !== NODE_TYPES.macro_do_block) return false;
+  const children = parent.children;
+  return children.length >= 3 && children[0].text.toLowerCase() === "%do" && children[1].startIndex === node.startIndex && children[2].type === "=";
+}
+function isSqlIntoVar(node) {
+  const parent = node.parent;
+  if (!parent || parent.type !== NODE_TYPES.sql_into_clause) return false;
+  const prev = node.previousSibling;
+  return prev !== null && prev.type === ":";
 }
 function nearestStatementAncestor(node) {
   let cur = node;
@@ -23253,10 +23367,40 @@ function cleanNodeRange(node, docText) {
   }
   return range;
 }
+function detectMacroRefInToken(tokenNode, tsRow, tsCol, docText, symbolIndex3) {
+  const startRow = tokenNode.startPosition.row;
+  const startCol = tokenNode.startPosition.column;
+  const rawLines = tokenNode.text.split("\n");
+  const lineOffset = tsRow - startRow;
+  if (lineOffset < 0 || lineOffset >= rawLines.length) return null;
+  const lineSlice = rawLines[lineOffset];
+  const lineStartCol = lineOffset === 0 ? startCol : 0;
+  const colInSlice = tsCol - lineStartCol;
+  if (colInSlice < 0 || colInSlice > lineSlice.length) return null;
+  const re = /&+([a-zA-Z_][a-zA-Z0-9_]*)\.?/g;
+  let match;
+  while ((match = re.exec(lineSlice)) !== null) {
+    const mStart = match.index;
+    const mEnd = match.index + match[0].length;
+    if (colInSlice >= mStart && colInSlice < mEnd) {
+      const name = match[1];
+      const varEntry = symbolIndex3.lookup(name).find((e) => e.kind === SYMBOL_KINDS.VARIABLE || e.kind === SYMBOL_KINDS.PARAMETER);
+      return {
+        name,
+        kind: varEntry?.kind ?? SYMBOL_KINDS.VARIABLE,
+        range: {
+          start: tsPointToLsp({ row: tsRow, column: lineStartCol + mStart }, docText),
+          end: tsPointToLsp({ row: tsRow, column: lineStartCol + mEnd }, docText)
+        },
+        isExplicitMacroRef: true
+      };
+    }
+  }
+  return null;
+}
 function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
-  const row = position.line;
-  const col = position.character;
   const docText = document.getText();
+  const { row, column: col } = lspPosToTsPoint(position, docText);
   const rawNode = findNodeAtPosition(rootNode, row, col);
   if (rawNode) {
     if (rawNode.type === NODE_TYPES.format_specifier) {
@@ -23265,6 +23409,10 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
         kind: SYMBOL_KINDS.FORMAT,
         range: cleanNodeRange(rawNode, docText)
       };
+    }
+    if (rawNode.type === NODE_TYPES.double_quoted_string || rawNode.type === NODE_TYPES.macro_text_token || rawNode.type === NODE_TYPES.macro_quoted_text_token) {
+      const inlineVar = detectMacroRefInToken(rawNode, row, col, docText, symbolIndex3);
+      if (inlineVar) return inlineVar;
     }
     if (rawNode.type === NODE_TYPES.macro_call_name) {
       const raw = rawNode.text.trim();
@@ -23302,7 +23450,7 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
       if (text && /^[a-zA-Z_]+$/.test(text)) {
         const upper = text.toUpperCase();
         const procCtx = enclosingProcName(rawNode);
-        if (isInOptionContext(rawNode)) {
+        if (isOptionKeyContext(rawNode)) {
           return {
             name: text,
             kind: SYMBOL_KINDS.OPTION,
@@ -23311,27 +23459,19 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
           };
         }
         const stmtAncestor = nearestStatementAncestor(rawNode);
-        if (stmtAncestor) {
-          if (procCtx || loadCatalogDataStmt(upper)) {
-            return {
-              name: text,
-              kind: SYMBOL_KINDS.STATEMENT,
-              range: nodeToRange(rawNode, docText),
-              contextProc: procCtx
-            };
-          }
+        const insideFunctionArgs = rawNode.parent?.type === NODE_TYPES.function_call;
+        if (stmtAncestor && !insideFunctionArgs && (stmtAncestor.startIndex === rawNode.startIndex || Boolean(procCtx)) && (procCtx || loadCatalogDataStmt(upper))) {
+          return {
+            name: text,
+            kind: SYMBOL_KINDS.STATEMENT,
+            range: nodeToRange(rawNode, docText),
+            contextProc: procCtx
+          };
         }
-        if (PROC_CATALOG[upper]) {
+        if (PROC_CATALOG[upper] && rawNode.parent?.type === NODE_TYPES.proc_name) {
           return {
             name: text,
             kind: SYMBOL_KINDS.PROC,
-            range: nodeToRange(rawNode, docText)
-          };
-        }
-        if (FUNCTION_CATALOG[upper] && !stmtAncestor) {
-          return {
-            name: text,
-            kind: SYMBOL_KINDS.FUNCTION,
             range: nodeToRange(rawNode, docText)
           };
         }
@@ -23368,7 +23508,8 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
         return {
           name,
           kind: varEntry?.kind ?? SYMBOL_KINDS.VARIABLE,
-          range: cleanNodeRange(macroVarNode, docText)
+          range: cleanNodeRange(macroVarNode, docText),
+          isExplicitMacroRef: true
         };
       }
     }
@@ -23381,18 +23522,47 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
       if (parent?.type === NODE_TYPES.macro_parameter) {
         return { name: node.text, kind: SYMBOL_KINDS.PARAMETER, range: nodeToRange(node, docText) };
       }
-      if (parent?.type === NODE_TYPES.macro_let_statement) {
-        return { name: node.text, kind: SYMBOL_KINDS.VARIABLE, range: nodeToRange(node, docText) };
+      if (parent?.type === NODE_TYPES.macro_let_statement && parent.childForFieldName("name")?.startIndex === node.startIndex) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          range: nodeToRange(node, docText),
+          isExplicitMacroRef: true
+        };
+      }
+      if (parent?.type === NODE_TYPES.macro_local_statement || parent?.type === NODE_TYPES.macro_global_statement) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          range: nodeToRange(node, docText),
+          isExplicitMacroRef: true
+        };
+      }
+      if (isMacroDoLoopVar(node) || isSqlIntoVar(node)) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.VARIABLE,
+          range: nodeToRange(node, docText),
+          isExplicitMacroRef: true
+        };
+      }
+      if ((parent?.type === NODE_TYPES.fcmp_function_block || parent?.type === NODE_TYPES.fcmp_subroutine_block) && parent.childForFieldName("name")?.startIndex === node.startIndex) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.FCMP_FUNCTION,
+          range: nodeToRange(node, docText)
+        };
       }
       if (parent?.type === NODE_TYPES.call_statement && parent.childForFieldName("name")?.startIndex === node.startIndex) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
-      const entries = symbolIndex3.lookup(node.text);
-      const macroEntry = entries.find((e) => e.kind === SYMBOL_KINDS.MACRO);
-      if (macroEntry) {
-        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
+      if (parent?.type === NODE_TYPES.proc_name || parent?.type === NODE_TYPES.proc_generic_step && parent.childForFieldName("name")?.startIndex === node.startIndex) {
+        return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node, docText) };
       }
-      if (isInOptionContext(node)) {
+      if (parent?.type === NODE_TYPES.function_call && parent.childForFieldName("name")?.startIndex === node.startIndex) {
+        return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+      }
+      if (isOptionKeyContext(node)) {
         return {
           name: node.text,
           kind: SYMBOL_KINDS.OPTION,
@@ -23400,24 +23570,25 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
           contextProc: procCtx
         };
       }
-      if (ancestorTypes(node).includes(NODE_TYPES.function_call)) {
-        const fnNameNode = parent?.type === NODE_TYPES.function_call ? parent.childForFieldName("name") : null;
-        if (!fnNameNode || fnNameNode.startIndex === node.startIndex) {
-          if (FUNCTION_CATALOG[node.text.toUpperCase()]) {
-            return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
-          }
-        }
-      }
       const stmtAncestor = nearestStatementAncestor(node);
-      if (stmtAncestor) {
-        if (loadCatalogDataStmt(node.text.toUpperCase())) {
-          return {
-            name: node.text,
-            kind: SYMBOL_KINDS.STATEMENT,
-            range: nodeToRange(node, docText),
-            contextProc: procCtx
-          };
-        }
+      if (stmtAncestor && stmtAncestor.type !== NODE_TYPES.assignment_statement && stmtAncestor.type !== "sum_statement" && stmtAncestor.type !== "expression_statement" && stmtAncestor.startIndex === node.startIndex && loadCatalogDataStmt(node.text.toUpperCase())) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.STATEMENT,
+          range: nodeToRange(node, docText),
+          contextProc: procCtx
+        };
+      }
+      if (isInsideDataOrFcmpStep(node) && !isInDataSetRef(node)) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.DATA_VARIABLE,
+          range: nodeToRange(node, docText)
+        };
+      }
+      const macroEntry = symbolIndex3.lookup(node.text).find((e) => e.kind === SYMBOL_KINDS.MACRO);
+      if (macroEntry) {
+        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
       }
       if (PROC_CATALOG[node.text.toUpperCase()]) {
         return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node, docText) };
@@ -23440,23 +23611,21 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
     if (node.type === NODE_TYPES.function_call) {
       const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.isNamed);
       const name = nameNode?.text ?? "";
-      if (name) {
-        return { name, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+      if (name && (rawNode === node || rawNode.startIndex === nameNode?.startIndex)) {
+        return { name, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(nameNode ?? node, docText) };
       }
     }
     if (node.type === NODE_TYPES.macro_function_call || node.type === NODE_TYPES.macro_quoting_function) {
       const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.isNamed);
       const rawName = (nameNode?.text ?? "").trim();
       const name = rawName.startsWith("%") ? rawName.slice(1) : rawName;
-      if (name) {
+      if (name && (rawNode === node || rawNode.startIndex === nameNode?.startIndex)) {
         return { name, kind: SYMBOL_KINDS.MACRO_FUNCTION, range: cleanNodeRange(node, docText) };
       }
     }
   }
-  const lineText = document.getText({
-    start: { line: row, character: 0 },
-    end: { line: row, character: col + 100 }
-  });
+  const docLines = docText.split(/\r?\n/);
+  const lineText = docLines[row] ?? "";
   const macroPattern = /%([a-zA-Z_][a-zA-Z0-9_]*)/g;
   let match;
   while ((match = macroPattern.exec(lineText)) !== null) {
@@ -23471,7 +23640,10 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
         return {
           name: macroName,
           kind: SYMBOL_KINDS.MACRO,
-          range: { start: { line: row, character: matchStart }, end: { line: row, character: matchEnd } }
+          range: {
+            start: tsPointToLsp({ row, column: matchStart }, docText),
+            end: tsPointToLsp({ row, column: matchEnd }, docText)
+          }
         };
       }
     }
@@ -24778,6 +24950,548 @@ function clampTabSize2(tabSize) {
 
 // src/hover.ts
 import path2 from "node:path";
+
+// src/analysis/local-symbols.ts
+function truncatePreview(raw, maxLen) {
+  const collapsed = raw.replace(/\s+/g, " ").trim();
+  if (collapsed.length <= maxLen) return collapsed;
+  return `${collapsed.slice(0, maxLen - 3)}...`;
+}
+function stripQuotes3(raw) {
+  const t = raw.trim();
+  if (t.length >= 2 && (t.startsWith("'") && t.endsWith("'") || t.startsWith('"') && t.endsWith('"'))) {
+    const q = t[0];
+    return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
+  }
+  return t;
+}
+function extractCallArgs3(callNode) {
+  const args = [];
+  let inParens = false;
+  let current = [];
+  for (const child of callNode.children) {
+    if (child.type === "(") {
+      inParens = true;
+      continue;
+    }
+    if (child.type === ")") {
+      if (current.length > 0 || args.length > 0) args.push(current);
+      break;
+    }
+    if (!inParens) continue;
+    if (child.type === ",") {
+      args.push(current);
+      current = [];
+    } else {
+      current.push(child);
+    }
+  }
+  return args;
+}
+function matchesVarRange(rangeText, targetLower) {
+  const parts = rangeText.split("-").map((s) => s.trim());
+  if (parts.length !== 2) return false;
+  if (parts[0].toLowerCase() === targetLower || parts[1].toLowerCase() === targetLower) {
+    return true;
+  }
+  const m1 = /^([a-zA-Z_]+?)(\d+)$/.exec(parts[0]);
+  const m2 = /^([a-zA-Z_]+?)(\d+)$/.exec(parts[1]);
+  const mt = /^([a-zA-Z_]+?)(\d+)$/.exec(targetLower);
+  if (!m1 || !m2 || !mt) return false;
+  if (m1[1].toLowerCase() !== m2[1].toLowerCase() || m1[1].toLowerCase() !== mt[1].toLowerCase()) {
+    return false;
+  }
+  const n1 = Number(m1[2]);
+  const n2 = Number(m2[2]);
+  const nt = Number(mt[2]);
+  const lo = Math.min(n1, n2);
+  const hi = Math.max(n1, n2);
+  return nt >= lo && nt <= hi;
+}
+function collectLetValue(letStmt) {
+  let seenEq = false;
+  const parts = [];
+  for (const child of letStmt.children) {
+    if (child.type === "=") {
+      seenEq = true;
+      continue;
+    }
+    if (!seenEq || child.type === ";") continue;
+    parts.push(child.text);
+  }
+  const joined = truncatePreview(parts.join(" "), 80);
+  return joined.length > 0 ? joined : void 0;
+}
+function collectEnclosingMacros(node) {
+  const macros = [];
+  let cur = node;
+  while (cur) {
+    if (cur.type === NODE_TYPES.macro_definition) {
+      macros.push(cur);
+    }
+    cur = cur.parent;
+  }
+  return macros;
+}
+function scanSingleScopeForVar(scopeRoot, targetLower, macroName) {
+  let paramHit = null;
+  let localDeclLine;
+  let localDeclName;
+  let letHit = null;
+  let doHit = null;
+  let sqlHit = null;
+  let symputHit = null;
+  let globalHit = null;
+  const isMacroScope = macroName !== null;
+  const localScopeLabel = isMacroScope ? `local to \`%${macroName}\`` : "global";
+  if (isMacroScope) {
+    const paramsNode = scopeRoot.childForFieldName("params");
+    if (paramsNode) {
+      for (const child of paramsNode.children) {
+        if (child.type !== NODE_TYPES.macro_parameter) continue;
+        const nameNode = child.childForFieldName("name");
+        if (nameNode && nameNode.text.toLowerCase() === targetLower) {
+          const defNode = child.childForFieldName("default");
+          const defaultVal = defNode ? truncatePreview(defNode.text, 80) : void 0;
+          paramHit = {
+            name: nameNode.text,
+            kind: "parameter",
+            scopeLabel: `macro \`%${macroName}\``,
+            declaredVia: "%macro parameter",
+            line: nameNode.startPosition.row,
+            ...defaultVal ? { defaultValue: defaultVal } : {}
+          };
+          break;
+        }
+      }
+    }
+  }
+  walkExcludingNestedMacros(scopeRoot, (node) => {
+    if (node.type === NODE_TYPES.macro_local_statement) {
+      for (const child of node.children) {
+        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
+          if (localDeclLine === void 0) {
+            localDeclLine = child.startPosition.row;
+            localDeclName = child.text;
+          }
+        }
+      }
+      return;
+    }
+    if (node.type === NODE_TYPES.macro_let_statement) {
+      const nameNode = node.childForFieldName("name");
+      if (nameNode && nameNode.text.toLowerCase() === targetLower) {
+        const value = collectLetValue(node);
+        letHit = {
+          name: nameNode.text,
+          kind: "variable",
+          scopeLabel: localScopeLabel,
+          declaredVia: "%let",
+          line: nameNode.startPosition.row,
+          ...value !== void 0 ? { value } : {}
+        };
+      }
+      return;
+    }
+    if (node.type === NODE_TYPES.macro_do_block) {
+      const children = node.children;
+      if (children.length >= 3 && children[0].text.toLowerCase() === "%do" && children[1].type === NODE_TYPES.identifier && children[2].type === "=" && children[1].text.toLowerCase() === targetLower && !doHit) {
+        doHit = {
+          name: children[1].text,
+          kind: "variable",
+          scopeLabel: localScopeLabel,
+          declaredVia: "%do",
+          line: children[1].startPosition.row
+        };
+      }
+      return;
+    }
+    if (node.type === NODE_TYPES.sql_into_clause) {
+      for (let i = 0; i < node.children.length - 1; i++) {
+        if (node.children[i].type === ":" && node.children[i + 1].type === NODE_TYPES.identifier && node.children[i + 1].text.toLowerCase() === targetLower) {
+          sqlHit = {
+            name: node.children[i + 1].text,
+            kind: "variable",
+            scopeLabel: localScopeLabel,
+            declaredVia: "PROC SQL INTO",
+            line: node.children[i + 1].startPosition.row
+          };
+          break;
+        }
+      }
+      return;
+    }
+    if (node.type === NODE_TYPES.call_statement) {
+      const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.type === NODE_TYPES.identifier);
+      const routine = (nameNode?.text ?? "").toLowerCase();
+      if (routine !== "symput" && routine !== "symputx") return;
+      const args = extractCallArgs3(node);
+      const firstArg = args[0];
+      if (!firstArg || firstArg.length !== 1 || firstArg[0].type !== NODE_TYPES.quoted_string) return;
+      const rawVar = stripQuotes3(firstArg[0].text).trim();
+      if (rawVar.toLowerCase() !== targetLower) return;
+      const thirdArg = args[2];
+      const explicitGlobal = thirdArg?.length === 1 && thirdArg[0].type === NODE_TYPES.quoted_string && /^g$/i.test(stripQuotes3(thirdArg[0].text).trim());
+      symputHit = {
+        name: rawVar,
+        kind: "variable",
+        scopeLabel: explicitGlobal ? "global" : localScopeLabel,
+        declaredVia: "CALL SYMPUT/SYMPUTX",
+        line: firstArg[0].startPosition.row
+      };
+      return;
+    }
+    if (node.type === NODE_TYPES.macro_global_statement) {
+      for (const child of node.children) {
+        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
+          if (!globalHit) {
+            globalHit = {
+              name: child.text,
+              kind: "variable",
+              scopeLabel: "global",
+              declaredVia: "%global",
+              line: child.startPosition.row
+            };
+          }
+        }
+      }
+    }
+  });
+  if (paramHit) {
+    const base = paramHit;
+    const assignedValue = letHit ? letHit.value : void 0;
+    return assignedValue !== void 0 ? { ...base, value: assignedValue } : base;
+  }
+  if (letHit) {
+    const found = letHit;
+    if (globalHit && localDeclLine === void 0 && isMacroScope) {
+      return { ...found, scopeLabel: "global" };
+    }
+    return found;
+  }
+  if (localDeclLine !== void 0) {
+    return {
+      name: localDeclName ?? targetLower,
+      kind: "variable",
+      scopeLabel: localScopeLabel,
+      declaredVia: "%local",
+      line: localDeclLine
+    };
+  }
+  if (doHit) return doHit;
+  if (sqlHit) return sqlHit;
+  if (symputHit) return symputHit;
+  if (globalHit) return globalHit;
+  return null;
+}
+function resolveMacroVarInScope(rootNode, cursorNode, varName) {
+  const targetLower = varName.toLowerCase();
+  const enclosingMacros = collectEnclosingMacros(cursorNode);
+  for (const mac of enclosingMacros) {
+    const macroName = mac.childForFieldName("name")?.text ?? "macro";
+    const hit = scanSingleScopeForVar(mac, targetLower, macroName);
+    if (hit) return hit;
+  }
+  const topHit = scanSingleScopeForVar(rootNode, targetLower, null);
+  if (topHit) return topHit;
+  const globalStack = [rootNode];
+  while (globalStack.length > 0) {
+    const cur = globalStack.pop();
+    if (cur.type === NODE_TYPES.macro_global_statement) {
+      for (const child of cur.children) {
+        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
+          return {
+            name: child.text,
+            kind: "variable",
+            scopeLabel: "global",
+            declaredVia: "%global",
+            line: child.startPosition.row
+          };
+        }
+      }
+    }
+    for (let i = cur.children.length - 1; i >= 0; i--) {
+      globalStack.push(cur.children[i]);
+    }
+  }
+  return null;
+}
+function findEnclosingStepNode(cursorNode) {
+  let cur = cursorNode;
+  while (cur) {
+    if (cur.type === NODE_TYPES.data_step || cur.type === NODE_TYPES.fcmp_function_block || cur.type === NODE_TYPES.fcmp_subroutine_block) {
+      return cur;
+    }
+    cur = cur.parent;
+  }
+  return null;
+}
+function formatStepLabel(stepNode) {
+  if (stepNode.type === NODE_TYPES.data_step) {
+    const dsName = stepNode.childForFieldName("name")?.text?.trim();
+    return dsName ? `DATA ${dsName}` : "DATA step";
+  }
+  const fnName = stepNode.childForFieldName("name")?.text?.trim() ?? "function";
+  if (stepNode.type === NODE_TYPES.fcmp_subroutine_block) {
+    return `FCMP subroutine ${fnName}`;
+  }
+  return `FCMP function ${fnName}`;
+}
+function recordEarliestDecl(info, line) {
+  if (info.declaredLine === void 0 || line < info.declaredLine) {
+    info.declaredLine = line;
+  }
+}
+function resolveDataStepVariable(cursorNode, varName) {
+  const stepNode = findEnclosingStepNode(cursorNode);
+  if (!stepNode) return null;
+  const targetLower = varName.toLowerCase();
+  const info = {
+    name: varName,
+    stepLabel: formatStepLabel(stepNode)
+  };
+  let foundAny = false;
+  if (stepNode.type === NODE_TYPES.fcmp_function_block || stepNode.type === NODE_TYPES.fcmp_subroutine_block) {
+    let inParens = false;
+    for (const child of stepNode.children) {
+      if (child.type === "(") {
+        inParens = true;
+        continue;
+      }
+      if (child.type === ")") break;
+      if (inParens && child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
+        info.name = child.text;
+        info.isFcmpParam = true;
+        recordEarliestDecl(info, child.startPosition.row);
+        foundAny = true;
+        break;
+      }
+    }
+  }
+  function walkStep(node) {
+    if (node !== stepNode) {
+      if (node.type === NODE_TYPES.macro_definition || node.type === NODE_TYPES.proc_step || node.type === NODE_TYPES.data_step) {
+        return;
+      }
+    }
+    switch (node.type) {
+      case NODE_TYPES.length_statement: {
+        const pending = [];
+        const children = node.children;
+        for (let i = 0; i < children.length; i++) {
+          const ch = children[i];
+          if (ch.type === NODE_TYPES.identifier) {
+            pending.push(ch);
+          } else if (ch.type === "$" && children[i + 1]?.type === NODE_TYPES.number) {
+            const lenStr = `$${children[i + 1].text}`;
+            for (const p of pending) {
+              if (p.text.toLowerCase() === targetLower) {
+                info.name = p.text;
+                info.varType = "Character";
+                info.length = lenStr;
+                recordEarliestDecl(info, p.startPosition.row);
+                foundAny = true;
+              }
+            }
+            pending.length = 0;
+            i++;
+          } else if (ch.type === NODE_TYPES.number) {
+            for (const p of pending) {
+              if (p.text.toLowerCase() === targetLower) {
+                info.name = p.text;
+                info.varType = "Numeric";
+                info.length = ch.text;
+                recordEarliestDecl(info, p.startPosition.row);
+                foundAny = true;
+              }
+            }
+            pending.length = 0;
+          } else if (ch.type === NODE_TYPES.format_specifier) {
+            const isChar = ch.text.trim().startsWith("$");
+            for (const p of pending) {
+              if (p.text.toLowerCase() === targetLower) {
+                info.name = p.text;
+                info.varType = isChar ? "Character" : "Numeric";
+                info.length = ch.text.trim();
+                recordEarliestDecl(info, p.startPosition.row);
+                foundAny = true;
+              }
+            }
+            pending.length = 0;
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.format_statement:
+      case NODE_TYPES.informat_statement: {
+        const isInformat = node.type === NODE_TYPES.informat_statement;
+        const pending = [];
+        for (const ch of node.children) {
+          if (ch.type === NODE_TYPES.identifier || ch.type === NODE_TYPES.var_range) {
+            pending.push(ch);
+          } else if (ch.type === NODE_TYPES.format_specifier || ch.type === NODE_TYPES.number && ch.text.includes(".")) {
+            const spec = ch.text.trim();
+            for (const p of pending) {
+              const hit = p.type === NODE_TYPES.var_range ? matchesVarRange(p.text, targetLower) : p.text.toLowerCase() === targetLower;
+              if (hit) {
+                if (p.type === NODE_TYPES.identifier) info.name = p.text;
+                if (isInformat) {
+                  info.informat = spec;
+                } else {
+                  info.format = spec;
+                }
+                if (!info.varType) {
+                  info.varType = spec.startsWith("$") ? "Character" : "Numeric";
+                }
+                recordEarliestDecl(info, p.startPosition.row);
+                foundAny = true;
+              }
+            }
+            pending.length = 0;
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.label_statement: {
+        const children = node.children;
+        for (let i = 0; i < children.length - 2; i++) {
+          if (children[i].type === NODE_TYPES.identifier && children[i + 1].type === "=" && children[i + 2].type === NODE_TYPES.quoted_string && children[i].text.toLowerCase() === targetLower) {
+            info.name = children[i].text;
+            info.label = children[i + 2].text;
+            recordEarliestDecl(info, children[i].startPosition.row);
+            foundAny = true;
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.attrib_statement: {
+        let pendingVars = [];
+        let inAttrs = false;
+        const children = node.children;
+        const applyAttr = (attrKind, attrVal, isChar) => {
+          for (const v of pendingVars) {
+            if (v.text.toLowerCase() !== targetLower) continue;
+            info.name = v.text;
+            recordEarliestDecl(info, v.startPosition.row);
+            foundAny = true;
+            if (attrKind === "length") {
+              info.length = attrVal;
+              info.varType = isChar || attrVal.startsWith("$") ? "Character" : "Numeric";
+            } else if (attrKind === "format") {
+              info.format = attrVal;
+              if (!info.varType) info.varType = attrVal.startsWith("$") ? "Character" : "Numeric";
+            } else if (attrKind === "informat") {
+              info.informat = attrVal;
+              if (!info.varType) info.varType = attrVal.startsWith("$") ? "Character" : "Numeric";
+            } else if (attrKind === "label") {
+              info.label = attrVal;
+            }
+          }
+        };
+        for (let i = 1; i < children.length; i++) {
+          const ch = children[i];
+          if (ch.type === ";") break;
+          const lower = ch.text.toLowerCase();
+          if (!ch.isNamed && (lower === "length" || lower === "format" || lower === "informat" || lower === "label" || lower === "transcode") && children[i + 1]?.type === "=") {
+            inAttrs = true;
+            if (lower === "length") {
+              if (children[i + 2]?.type === "$" && children[i + 3]?.type === NODE_TYPES.number) {
+                applyAttr("length", `$${children[i + 3].text}`, true);
+                i += 3;
+              } else if (children[i + 2]) {
+                applyAttr("length", children[i + 2].text);
+                i += 2;
+              }
+            } else if (lower === "format" || lower === "informat" || lower === "label") {
+              if (children[i + 2]) {
+                applyAttr(lower, children[i + 2].text);
+                i += 2;
+              }
+            } else {
+              i += 2;
+            }
+            continue;
+          }
+          if (ch.type === NODE_TYPES.identifier) {
+            if (inAttrs) {
+              pendingVars = [ch];
+              inAttrs = false;
+            } else {
+              pendingVars.push(ch);
+            }
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.retain_statement: {
+        const children = node.children;
+        for (let i = 1; i < children.length; i++) {
+          const ch = children[i];
+          const hit = ch.type === NODE_TYPES.var_range ? matchesVarRange(ch.text, targetLower) : ch.type === NODE_TYPES.identifier && ch.text.toLowerCase() === targetLower;
+          if (hit) {
+            if (ch.type === NODE_TYPES.identifier) info.name = ch.text;
+            info.retained = true;
+            const next = children[i + 1];
+            if (next && (next.type === NODE_TYPES.expression || next.type === NODE_TYPES.number || next.type === NODE_TYPES.quoted_string)) {
+              info.retainInitial = truncatePreview(next.text, 40);
+            }
+            recordEarliestDecl(info, ch.startPosition.row);
+            foundAny = true;
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.array_statement: {
+        const firstId = node.children.find((c) => c.type === NODE_TYPES.identifier);
+        if (firstId && firstId.text.toLowerCase() === targetLower) {
+          info.name = firstId.text;
+          info.isArray = true;
+          info.arrayDecl = truncatePreview(node.text, 80);
+          recordEarliestDecl(info, firstId.startPosition.row);
+          foundAny = true;
+        }
+        return;
+      }
+      case NODE_TYPES.assignment_statement: {
+        const targetNode = node.childForFieldName("target") ?? node.children.find((c) => c.type === NODE_TYPES.identifier);
+        if (targetNode) {
+          const idNode = targetNode.type === NODE_TYPES.identifier ? targetNode : targetNode.children.find((c) => c.type === NODE_TYPES.identifier);
+          if (idNode && idNode.text.toLowerCase() === targetLower) {
+            info.name = idNode.text;
+            if (info.assignedLine === void 0 || node.startPosition.row < info.assignedLine) {
+              info.assignedLine = node.startPosition.row;
+              const valNode = node.childForFieldName("value");
+              if (valNode) {
+                info.assignedExpr = truncatePreview(valNode.text, 60);
+              }
+            }
+            foundAny = true;
+          }
+        }
+        break;
+      }
+      case NODE_TYPES.do_block: {
+        const children = node.children;
+        if (children.length >= 3 && !children[0].isNamed && children[0].text.toLowerCase() === "do" && children[1].type === NODE_TYPES.identifier && children[2].type === "=" && children[1].text.toLowerCase() === targetLower) {
+          info.name = children[1].text;
+          if (!info.varType) info.varType = "Numeric";
+          if (info.assignedLine === void 0 || children[1].startPosition.row < info.assignedLine) {
+            info.assignedLine = children[1].startPosition.row;
+          }
+          foundAny = true;
+        }
+        break;
+      }
+    }
+    for (const child of node.children) {
+      walkStep(child);
+    }
+  }
+  walkStep(stepNode);
+  return foundAny ? info : null;
+}
+
+// src/hover.ts
 function findProcArg(args, optionUpper) {
   if (!args) return void 0;
   for (const arg of args) {
@@ -24852,8 +25566,11 @@ function lookupFormatDoc(rawFormat, data) {
 function handleHover(params, symbolIndex3, documents2, parser3) {
   const doc = documents2.get(params.textDocument.uri);
   if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
+  const docText = doc.getText();
+  const tree = parser3.parse(docText);
   if (!tree) return null;
+  const tsPos = lspPosToTsPoint(params.position, docText);
+  const cursorNode = findNodeAtPosition(tree.rootNode, tsPos.row, tsPos.column);
   const cursor = identifyCursorSymbol(
     params.position,
     doc,
@@ -24869,6 +25586,11 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
       const pub = data.pubsdataProcedures.get(upper);
       if (!entry && !pub) return null;
       return buildHover(cursor.range, renderProcHover(entry ?? synthProc(cursor.name), pub));
+    }
+    case SYMBOL_KINDS.FCMP_FUNCTION: {
+      const fcmpEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
+      if (!fcmpEntry) return null;
+      return renderFcmpEntryHover(fcmpEntry, cursor.range);
     }
     case SYMBOL_KINDS.FUNCTION: {
       const upper = cursor.name.toUpperCase();
@@ -24890,6 +25612,10 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
             "CALL routine"
           )
         );
+      }
+      const fcmpEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
+      if (fcmpEntry) {
+        return renderFcmpEntryHover(fcmpEntry, cursor.range);
       }
       return null;
     }
@@ -24992,6 +25718,24 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
     }
     case SYMBOL_KINDS.VARIABLE:
     case SYMBOL_KINDS.PARAMETER: {
+      const resolved = resolveMacroVarInScope(tree.rootNode, cursorNode, cursor.name);
+      if (resolved) {
+        const fileName = path2.basename(params.textDocument.uri) || params.textDocument.uri;
+        const subtitle = resolved.kind === "parameter" ? `macro parameter (${resolved.scopeLabel})` : `macro variable (${resolved.scopeLabel})`;
+        const details = [
+          `Declared via \`${resolved.declaredVia}\` in \`${fileName}\` at line ${resolved.line + 1}`
+        ];
+        if (resolved.defaultValue !== void 0) {
+          details.push(`Default: \`${resolved.defaultValue}\``);
+        }
+        if (resolved.value !== void 0) {
+          details.push(`Value: \`${resolved.value}\``);
+        }
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`&${resolved.name}`, subtitle, details)
+        );
+      }
       const upper = cursor.name.toUpperCase();
       const autoEntry = AUTO_MACRO_VARS.find((v) => v.name.toUpperCase() === upper);
       const autoDesc = autoEntry?.description || data.autoVariables.get(upper);
@@ -25014,11 +25758,70 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           ])
         );
       }
+      if (cursor.isExplicitMacroRef) {
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`&${cursor.name}`, "macro variable", [
+            "No static declaration found in current file or workspace."
+          ])
+        );
+      }
       return null;
+    }
+    case SYMBOL_KINDS.DATA_VARIABLE: {
+      const info = resolveDataStepVariable(cursorNode, cursor.name);
+      if (!info) return null;
+      const details = [];
+      if (info.isFcmpParam) {
+        details.push(`Parameter of \`${info.stepLabel}\``);
+      }
+      if (info.isArray && info.arrayDecl) {
+        details.push(`Array: \`${info.arrayDecl}\``);
+      }
+      if (info.varType || info.length) {
+        const typeStr = info.varType ?? "";
+        const lenStr = info.length ? ` (\`${info.length}\`)` : "";
+        details.push(`Type: ${typeStr}${lenStr}`.trim());
+      }
+      if (info.format) {
+        details.push(`Format: \`${info.format}\``);
+      }
+      if (info.informat) {
+        details.push(`Informat: \`${info.informat}\``);
+      }
+      if (info.label) {
+        details.push(`Label: ${info.label}`);
+      }
+      if (info.retained) {
+        details.push(
+          `Retained${info.retainInitial ? ` (initial: \`${info.retainInitial}\`)` : ""}`
+        );
+      }
+      if (info.assignedLine !== void 0) {
+        const exprPart = info.assignedExpr ? `: \`${info.assignedExpr}\`` : "";
+        details.push(`Assigned at line ${info.assignedLine + 1} in \`${info.stepLabel}\`${exprPart}`);
+      } else if (info.declaredLine !== void 0) {
+        details.push(`Declared at line ${info.declaredLine + 1} in \`${info.stepLabel}\``);
+      }
+      const subtitle = info.isArray ? "DATA step array" : info.isFcmpParam ? "FCMP parameter" : "DATA step variable";
+      return buildHover(
+        cursor.range,
+        renderUserSymbolHover(info.name, subtitle, details)
+      );
     }
     default:
       return null;
   }
+}
+function renderFcmpEntryHover(entry, range) {
+  const paramsStr = (entry.params ?? []).map((p) => p.name).join(", ");
+  const fileName = path2.basename(entry.uri) || entry.uri;
+  return buildHover(
+    range,
+    renderUserSymbolHover(`${entry.name}(${paramsStr})`, `PROC FCMP ${entry.scope}`, [
+      `Defined in \`${fileName}\` at line ${entry.range.start.line + 1}`
+    ])
+  );
 }
 function buildHover(range, markdown) {
   const contents = toMarkup(markdown);
