@@ -3,6 +3,8 @@ name = "zed-sas"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+description = "SAS language support extension for Zed"
+repository = "https://github.com/rajwanur/zed-sas-lsp"
 
 [lib]
 crate-type = ["cdylib"]

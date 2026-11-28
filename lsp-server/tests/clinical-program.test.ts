@@ -1,8 +1,8 @@
 /**
  * Conformance harness for the large clinical table-generation program
- * (../../test3.sas).
+ * (./fixtures/clinical-program.sas).
  *
- * test3.sas is a realistic CRO-style ADaM program containing:
+ * clinical-program.sas is a realistic CRO-style ADaM program containing:
  *   - %count_records        : positional-parameter utility macro
  *   - %build_analysis_suite : a macro that DEFINES and CALLS a nested
  *                             macro (%derive_flag) inside its own body
@@ -20,8 +20,7 @@
  *   2. "outstanding issues" -- report-only. Runs the full parse +
  *      diagnostic pipeline and logs every ERROR/MISSING node and semantic
  *      warning with its source line. Asserts only that the pipeline emits
- *      well-formed diagnostics. The gap catalog and fix plan live in:
- *        .planning/quick/20260714-test3-clinical-program/PLAN.md
+ *      well-formed diagnostics.
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { Parser, Language } from "web-tree-sitter";
@@ -37,9 +36,9 @@ import fs from "node:fs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
-const TEST3_PATH = path.resolve(__dirname, "../../test3.sas");
+const TEST3_PATH = path.resolve(__dirname, "./fixtures/clinical-program.sas");
 
-describe("Clinical table-generation program (test3.sas)", () => {
+describe("Clinical table-generation program (clinical-program.sas)", () => {
   let parser: Parser;
   let source: string;
   let sourceLines: string[];

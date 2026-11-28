@@ -1,8 +1,6 @@
-# zed-sas
+# SAS Language Support for Zed
 
-SAS language support for the [Zed editor](https://zed.dev), combining a custom tree-sitter grammar with a TypeScript Language Server Protocol (LSP) backend.
-
-This extension is currently installed from source as a Zed development extension.
+SAS language support for the [Zed editor](https://zed.dev), combining a custom tree-sitter grammar (`tree-sitter-sas`) with a TypeScript Language Server Protocol (LSP) backend.
 
 ## Features
 
@@ -48,20 +46,26 @@ Diagnostics run on open and after edits (500 ms debounce):
 
 ## Installing in Zed
 
+### From Zed Extension Gallery (once published)
+1. Open Zed and run **`zed: extensions`** from the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`).
+2. Search for **SAS Language Support** (`sas`) and click **Install**.
+3. Open any `.sas` file — Zed automatically downloads the self-contained LSP server bundle from GitHub Releases on first activation.
+
+> **Requirement:** Node.js 20+ (or Zed's managed Node runtime) is used to run the LSP server.
+
+### As a Dev Extension (from source)
 1. Ensure the LSP bundle and Rust extension build cleanly (see [Building from Source](#building-from-source)).
 2. Open Zed's Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`).
 3. Run **`zed: install dev extension`** and select the root of this repository.
 4. Open any `.sas` file.
 
-Pre-built artifacts (`lsp-server/dist/server.js` and `lsp-server/grammars/tree-sitter-sas.wasm`) are already committed, so rebuilding the tarball or grammar is only necessary when modifying the server or grammar sources.
-
-> **Windows note:** Zed looks up Node.js and `npm` from `PATH`. If your local `npm` fails during dev-extension installation, [`src/lib.rs`](src/lib.rs) automatically falls back to launching `<extensions>/installed/zed-sas/lsp-server/dist/server.js` directly with `node`.
+When running locally before a release exists (or offline without a cached release), [`src/lib.rs`](src/lib.rs) automatically falls back to `<extensions>/installed/sas/lsp-server/dist/server.js`. Set `ZED_SAS_LSP_PATH` in your shell environment to point directly to a custom `dist/server.js` during local LSP development.
 
 ## Building from Source
 
 ### Prerequisites
-- **[Node.js](https://nodejs.org/) 20+** (required on `PATH` to run the LSP server)
-- **[Bun](https://bun.sh/)** (used for LSP dependency management, tests, and bundling)
+- **[Node.js](https://nodejs.org/) 20+** (required to run the LSP server)
+- **[Bun](https://bun.sh/)** (used for LSP dependency management, type-checking, tests, and bundling)
 - **[Rust](https://www.rust-lang.org/tools/install)** with the WASI target installed:
   ```bash
   rustup target add wasm32-wasip2
@@ -71,16 +75,17 @@ Pre-built artifacts (`lsp-server/dist/server.js` and `lsp-server/grammars/tree-s
 ### Commands
 
 ```bash
-# 1. LSP server checks, tests, bundle, and local tarball
+# 1. LSP server checks, tests, bundle, and release archive
 cd lsp-server
-bun install
+bun install --frozen-lockfile
 bun run check          # tsc --noEmit
-bunx vitest run        # 19 test suites, 372 tests
+bun run test           # 19 test suites, 372 tests
 bun run build          # esbuild -> dist/server.js
-npm pack               # produces sas-lsp-server-0.1.0.tgz
+bun run package        # builds ../sas-lsp-server.tar.gz
 
 # 2. Rust extension wrapper (from repo root)
 cd ..
+cargo clippy --target wasm32-wasip2 -- -D warnings
 cargo build --target wasm32-wasip2 --release
 ```
 
@@ -97,18 +102,17 @@ The LSP server negotiates `utf-8` or `utf-16` position encoding during initializ
 
 ## Known Limitations
 
-- **Static analysis only:** `zed-sas` does not connect to a SAS runtime or execute code.
+- **Static analysis only:** `sas` does not connect to a SAS runtime or execute code.
 - **No dynamic macro execution:** Turing-complete macro expansion and dynamically constructed tokens (such as runtime string-built code via `CALL EXECUTE` or macro-concatenated identifiers constructed conditionally) cannot be evaluated statically; macro scopes are analyzed syntactically.
-- **Dev extension distribution:** `src/lib.rs` resolves the repo root via Zed's `installed/zed-sas` symlink rather than fetching a published npm package from a remote registry.
 
 ## Architecture
 
 ```
 Zed Editor
  ├── Rust/WASM wrapper (src/lib.rs, target: wasm32-wasip2)
- │     Detects host OS via zed::current_platform(), unpacks sas-lsp-server-0.1.0.tgz
- │     into node_modules/ (or falls back to installed/zed-sas/lsp-server/dist/server.js),
- │     and launches Node over stdio.
+ │     Downloads sas-lsp-server.tar.gz from GitHub Releases into the extension
+ │     work dir (with cached offline and local dev-extension fallbacks), and
+ │     launches Node over stdio.
  │
  ├── Native tree-sitter grammar (compiled by Zed from extension.toml commit pin)
  │     Drives editor highlighting, brackets, indentation, folding, outline, text objects.
@@ -120,4 +124,4 @@ Zed Editor
 
 ## License
 
-MIT. Catalog JSON assets under `lsp-server/src/data/` are adopted from [`sassoftware/vscode-sas-extension`](https://github.com/sassoftware/vscode-sas-extension) under the Apache License 2.0 (see [`lsp-server/src/data/LICENSE.apache`](lsp-server/src/data/LICENSE.apache) and [`NOTICE`](NOTICE)).
+MIT — see [`LICENSE`](LICENSE). Catalog JSON assets under `lsp-server/src/data/` are adopted from [`sassoftware/vscode-sas-extension`](https://github.com/sassoftware/vscode-sas-extension) under the Apache License 2.0 (see [`lsp-server/src/data/LICENSE.apache`](lsp-server/src/data/LICENSE.apache) and [`NOTICE`](NOTICE)).

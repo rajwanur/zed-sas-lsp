@@ -5,8 +5,7 @@ node_modules/
 # dir so the file can be tracked); keep the sourcemap ignored (debug-only).
 dist/*
 !dist/server.js
-# The local npm tarball (sas-lsp-server-<version>.tgz) is a build artifact the
-# extension installs via npm_install_package("file:..."). Regenerate with
-# `npm pack` after changing server code; not committed (binary churn).
+# Release archives created locally by `bun run package` (not committed).
 *.tgz
+*.tar.gz
 

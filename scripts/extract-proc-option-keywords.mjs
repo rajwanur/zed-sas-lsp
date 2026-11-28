@@ -1,4 +1,4 @@
-// D:\Work\MIC\scripts\extract-proc-option-keywords.mjs
+// scripts/extract-proc-option-keywords.mjs
 // Reads all 423 pubsdata procedure JSON files and extracts the per-proc option
 // keyword lists + the union set. Output is the single source of truth for the
 // grammar alias arms, the highlight literal captures, and the linter lookup.

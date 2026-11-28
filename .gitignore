@@ -23,6 +23,10 @@ node_modules/
 Thumbs.db
 desktop.ini
 
+# --- Release archive build output ---
+/sas-lsp-server*.tar.gz
+/sas-lsp-server*.tgz
+
 # --- Logs & TS incremental build info ---
 *.log
 *.tsbuildinfo

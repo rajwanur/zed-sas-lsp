@@ -2,56 +2,14 @@ use std::path::PathBuf;
 use zed_extension_api as zed;
 use zed::{EnvVars, LanguageServerId, Result, Worktree};
 
-// The SAS LSP server is delivered to Zed as an npm package (`sas-lsp-server`)
-// installed from a LOCAL TARBALL into the extension's `node_modules`. This
-// mirrors Zed's official HTML extension, which installs its JS server from npm
-// into node_modules and references it there.
-//
-// WHY A LOCAL TARBALL (and not a manual file copy, or a public npm publish):
-// Zed runs the wasm extension inside a WASI sandbox whose only visible
-// directory is the per-extension npm work dir (`…/extensions/work/zed-sas/`).
-//   - Manually copying server.js into the work dir does NOT survive: Zed wipes
-//     the work dir (except node_modules) on every reinstall.
-//   - `node_modules` is the only durable location, and `npm_install_package` is
-//     the only API that writes there.
-//
-// HOW THE INSTALL SPEC IS BUILT (critical, learned the hard way):
-// `npm_install_package(name, version)` internally concatenates `{name}@{version}`
-// and passes the whole thing to `npm install <that string>`. It ALWAYS appends
-// an `@` between the two args, even if version is empty — so the tarball path
-// can NEVER live in the `name` slot (it would produce `path.tgz@` or
-// `path.tgz@0.1.0`, neither of which npm recognizes as a valid file).
-//
-// The correct form is npm's native local-tarball specifier:
-//     <package-name>@file:<absolute-path-to-tgz>
-// e.g. sas-lsp-server@file:C:\Users\...\lsp-server\sas-lsp-server-0.1.0.tgz
-//
-// So we call:
-//     npm_install_package(PACKAGE_NAME, &format!("file:{tarball_path}"))
-// and the API's `{name}@{version}` concatenation produces the exact string
-// `npm install` expects for a local tarball install.
-//
-// The repo path is derived from the Worktree's REAL shell environment (not the
-// sandboxed std::env, which returns empty under wasm): LOCALAPPDATA / HOME /
-// etc. → Zed extensions root → `installed/zed-sas`, which is a symlink to the
-// repo for a dev extension.
-
-const PACKAGE_NAME: &str = "sas-lsp-server";
-const EXTENSION_ID: &str = "zed-sas";
-
-// Where the installed server lives inside the work dir's node_modules.
-const SERVER_PATH: &str = "node_modules/sas-lsp-server/dist/server.js";
-// Where the tarball is expected to live in the repo, relative to the repo root.
-const TARBALL_REL: &str = "lsp-server/sas-lsp-server-0.1.0.tgz";
-// Direct bundled server entry point under installed/<id>/ when npm cannot run.
+const EXTENSION_ID: &str = "sas";
+const GITHUB_REPO: &str = "rajwanur/zed-sas-lsp";
+const ASSET_NAME: &str = "sas-lsp-server.tar.gz";
+const VERSION_DIR_PREFIX: &str = "sas-lsp-server-";
 const DIRECT_SERVER_REL: &str = "lsp-server/dist/server.js";
-const STAMP_PATH: &str = "node_modules/.sas-lsp-stamp";
-// Bump whenever the bundled LSP server or grammar WASM changes so Zed
-// reinstalls the refreshed local tarball instead of reusing stale node_modules/.
-const BUILD_STAMP: &str = "0.1.0-2026.11.22-v4";
 
-/// Look up a key in an EnvVars (which is a Vec<(String, String)>, not a map),
-/// preferring an exact match and falling back to ASCII case-insensitive match.
+/// Look up a key in an `EnvVars` slice, preferring an exact match and falling
+/// back to an ASCII case-insensitive match (needed for Windows environment keys).
 fn env_get<'a>(env: &'a EnvVars, key: &str) -> Option<&'a str> {
     env.iter()
         .find_map(|(k, v)| if k == key { Some(v.as_str()) } else { None })
@@ -66,11 +24,9 @@ fn env_get<'a>(env: &'a EnvVars, key: &str) -> Option<&'a str> {
         })
 }
 
-/// Standard Zed per-user extension roots, derived from a REAL environment
-/// (the Worktree's shell_env, not the sandboxed std::env) and scoped to the
-/// host OS. Zed places dev / installed extensions under `<root>/installed/<id>`
-/// (a symlink to the repo for a dev extension; an extracted tarball for a
-/// published one).
+/// Standard Zed per-user extension roots derived from the worktree's real
+/// shell environment, used as a fallback when running as a local dev extension
+/// before a GitHub Release exists or while offline.
 fn zed_extension_roots(shell_env: &EnvVars) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     let (os, _arch) = zed::current_platform();
@@ -130,32 +86,6 @@ fn zed_extension_roots(shell_env: &EnvVars) -> Vec<PathBuf> {
     roots
 }
 
-/// Resolve the repo root for a DEV extension by locating the `installed/<id>`
-/// symlink path via the Worktree's real shell environment.
-///
-/// Returns the path to the `installed/<id>` entry (a symlink to the repo for a
-/// dev extension). Does NOT canonicalize or stat the path: the WASI sandbox
-/// hides paths outside the work dir, so any fs check would falsely fail. We
-/// only construct the path string here; the host npm process (which runs
-/// OUTSIDE the sandbox) follows the symlink and reads the tarball.
-fn resolve_repo_root(shell_env: &EnvVars) -> std::result::Result<PathBuf, String> {
-    let roots = zed_extension_roots(shell_env);
-    if roots.is_empty() {
-        let env_keys: Vec<&str> = shell_env.iter().map(|(k, _)| k.as_str()).collect();
-        return Err(format!(
-            "shell_env() exposed no path env vars (LOCALAPPDATA / USERPROFILE / HOME), so the \
-             Zed extension root cannot be derived. shell_env keys seen ({}): [{}]. \
-             This delivery mode needs the real shell environment to locate the repo.",
-            env_keys.len(),
-            env_keys.join(", ")
-        ));
-    }
-    // Return the first candidate installed/<id> path. We cannot verify it from
-    // inside the sandbox (fs calls on out-of-work-dir paths fail), so we trust
-    // the standard layout and let the host npm fail loudly if it's wrong.
-    Ok(roots[0].join("installed").join(EXTENSION_ID))
-}
-
 /// Normalize a host filesystem path for the current platform (ensuring clean
 /// backslashes on Windows even when joining slash-separated relative segments).
 fn normalize_host_path(path: PathBuf) -> String {
@@ -167,61 +97,185 @@ fn normalize_host_path(path: PathBuf) -> String {
     }
 }
 
+/// Remove older extracted `sas-lsp-server-*` directories after a newer version
+/// has been verified on disk.
+fn prune_old_release_dirs(keep_dir: &str) {
+    let Ok(entries) = std::fs::read_dir(".") else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else {
+            continue;
+        };
+        if name_str.starts_with(VERSION_DIR_PREFIX)
+            && name_str != keep_dir
+            && entry.file_type().is_ok_and(|ft| ft.is_dir())
+        {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+/// Find an already-extracted cached release directory inside the extension work
+/// dir, returning the relative path to `dist/server.js` if present.
+fn find_cached_release_entry() -> Option<String> {
+    let entries = std::fs::read_dir(".").ok()?;
+    let mut candidates: Vec<String> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            if !name.starts_with(VERSION_DIR_PREFIX)
+                || !entry.file_type().is_ok_and(|ft| ft.is_dir())
+            {
+                return None;
+            }
+            let entry_rel = format!("{name}/dist/server.js");
+            if std::fs::metadata(&entry_rel).is_ok_and(|m| m.is_file()) {
+                Some(entry_rel)
+            } else {
+                None
+            }
+        })
+        .collect();
+    candidates.sort();
+    candidates.pop()
+}
+
 struct SasExtension {
-    /// Cached host path to the LSP server script (`dist/server.js`), avoiding
-    /// re-probing or re-running npm on every `language_server_command` call.
+    /// Cached host path to `dist/server.js` across `language_server_command` calls.
     resolved_server_path: Option<String>,
 }
 
 impl SasExtension {
-    /// Resolve the runnable host path to `dist/server.js`. Prefers the durable
-    /// tarball extract inside `node_modules/sas-lsp-server/dist/server.js`, and
-    /// falls back to the dev extension's `installed/<id>/lsp-server/dist/server.js`
-    /// entry point if `npm_install_package` fails (e.g. broken or offline host npm).
-    fn resolve_server_path(&mut self, worktree: &Worktree) -> Result<String> {
+    fn download_latest_release(
+        &self,
+        language_server_id: &LanguageServerId,
+        work_dir: &std::path::Path,
+    ) -> Result<String> {
+        zed::set_language_server_installation_status(
+            language_server_id,
+            &zed::LanguageServerInstallationStatus::CheckingForUpdate,
+        );
+
+        let release = zed::latest_github_release(
+            GITHUB_REPO,
+            zed::GithubReleaseOptions {
+                require_assets: true,
+                pre_release: false,
+            },
+        )?;
+
+        let version_dir = format!("{VERSION_DIR_PREFIX}{}", release.version);
+        let entry_rel = format!("{version_dir}/dist/server.js");
+
+        if !std::fs::metadata(&entry_rel).is_ok_and(|m| m.is_file()) {
+            let asset = release
+                .assets
+                .iter()
+                .find(|a| a.name == ASSET_NAME)
+                .ok_or_else(|| {
+                    format!(
+                        "GitHub release {} for {GITHUB_REPO} is missing asset {ASSET_NAME}",
+                        release.version
+                    )
+                })?;
+
+            zed::set_language_server_installation_status(
+                language_server_id,
+                &zed::LanguageServerInstallationStatus::Downloading,
+            );
+
+            zed::download_file(
+                &asset.download_url,
+                &version_dir,
+                zed::DownloadedFileType::GzipTar,
+            )?;
+
+            if !std::fs::metadata(&entry_rel).is_ok_and(|m| m.is_file()) {
+                return Err(format!(
+                    "Downloaded {ASSET_NAME} into {version_dir}, but {entry_rel} was not found"
+                ));
+            }
+            prune_old_release_dirs(&version_dir);
+        }
+
+        zed::set_language_server_installation_status(
+            language_server_id,
+            &zed::LanguageServerInstallationStatus::None,
+        );
+
+        Ok(normalize_host_path(work_dir.join(entry_rel)))
+    }
+
+    fn resolve_server_path(
+        &mut self,
+        language_server_id: &LanguageServerId,
+        worktree: &Worktree,
+    ) -> Result<String> {
         if let Some(ref cached) = self.resolved_server_path {
             return Ok(cached.clone());
         }
 
+        let shell_env = worktree.shell_env();
+
+        // 1. Explicit developer override.
+        if let Some(override_path) =
+            env_get(&shell_env, "ZED_SAS_LSP_PATH").filter(|v| !v.is_empty())
+        {
+            let resolved = override_path.to_string();
+            self.resolved_server_path = Some(resolved.clone());
+            return Ok(resolved);
+        }
+
         let work_dir =
             std::env::current_dir().map_err(|e| format!("failed to resolve work dir: {e}"))?;
-        let work_server_abs = normalize_host_path(work_dir.join(SERVER_PATH));
 
-        // Skip reinstall only when both the server bundle and matching build
-        // stamp are present inside the work dir's durable node_modules/.
-        let server_present = std::fs::metadata(SERVER_PATH).is_ok_and(|s| s.is_file());
-        let stamp_matches = std::fs::read_to_string(STAMP_PATH)
-            .ok()
-            .is_some_and(|s| s.trim() == BUILD_STAMP);
-        if server_present && stamp_matches {
-            self.resolved_server_path = Some(work_server_abs.clone());
-            return Ok(work_server_abs);
+        // 2. Primary delivery: self-contained bundle from GitHub Releases.
+        let github_err = match self.download_latest_release(language_server_id, &work_dir) {
+            Ok(path) => {
+                self.resolved_server_path = Some(path.clone());
+                return Ok(path);
+            }
+            Err(err) => err,
+        };
+
+        // 3. Offline fallback: reuse any previously downloaded release in work dir.
+        if let Some(cached_rel) = find_cached_release_entry() {
+            zed::set_language_server_installation_status(
+                language_server_id,
+                &zed::LanguageServerInstallationStatus::None,
+            );
+            let path = normalize_host_path(work_dir.join(cached_rel));
+            self.resolved_server_path = Some(path.clone());
+            return Ok(path);
         }
 
-        // Clear any prior extracted package and lockfile so npm cleanly unpacks
-        // the refreshed local tarball for the same package version.
-        let _ = std::fs::remove_dir_all("node_modules/sas-lsp-server");
-        let _ = std::fs::remove_file("package-lock.json");
-
-        // Locate the repo / installed extension root via the Worktree's real shell env.
-        let shell_env = worktree.shell_env();
-        let repo_root = resolve_repo_root(&shell_env)?;
-        let tarball_path = normalize_host_path(repo_root.join(TARBALL_REL));
-        let version_slot = format!("file:{tarball_path}");
-
-        if zed::npm_install_package(PACKAGE_NAME, &version_slot).is_ok()
-            && std::fs::metadata(SERVER_PATH).is_ok_and(|s| s.is_file())
-        {
-            let _ = std::fs::write(STAMP_PATH, BUILD_STAMP);
-            self.resolved_server_path = Some(work_server_abs.clone());
-            return Ok(work_server_abs);
+        // 4. Local dev-extension fallback: `<extensions>/installed/sas/lsp-server/dist/server.js`.
+        let roots = zed_extension_roots(&shell_env);
+        if let Some(root) = roots.first() {
+            zed::set_language_server_installation_status(
+                language_server_id,
+                &zed::LanguageServerInstallationStatus::None,
+            );
+            let direct_path = normalize_host_path(
+                root.join("installed")
+                    .join(EXTENSION_ID)
+                    .join(DIRECT_SERVER_REL),
+            );
+            self.resolved_server_path = Some(direct_path.clone());
+            return Ok(direct_path);
         }
 
-        // Fallback when system npm fails or tarball isn't unpacked: launch the
-        // bundled ESM server directly from `<extensions>/installed/zed-sas/lsp-server/dist/server.js`.
-        let direct_server_abs = normalize_host_path(repo_root.join(DIRECT_SERVER_REL));
-        self.resolved_server_path = Some(direct_server_abs.clone());
-        Ok(direct_server_abs)
+        let err = format!(
+            "Failed to locate SAS Language Server (GitHub release download failed: {github_err}; \
+             and shell_env() exposed no path env vars to locate a local dev extension)."
+        );
+        zed::set_language_server_installation_status(
+            language_server_id,
+            &zed::LanguageServerInstallationStatus::Failed(err.clone()),
+        );
+        Err(err)
     }
 }
 
@@ -234,10 +288,10 @@ impl zed::Extension for SasExtension {
 
     fn language_server_command(
         &mut self,
-        _language_server_id: &LanguageServerId,
+        language_server_id: &LanguageServerId,
         worktree: &Worktree,
     ) -> Result<zed::Command> {
-        let server_abs = self.resolve_server_path(worktree)?;
+        let server_abs = self.resolve_server_path(language_server_id, worktree)?;
 
         Ok(zed::Command {
             command: zed::node_binary_path()?,

@@ -1,40 +1,41 @@
 # Developer Guide
 
-This document covers the architecture, repository layout, test suite, and build/release workflow for `zed-sas`. For end-user setup and feature overview, see [`README.md`](README.md).
+This document covers the architecture, repository layout, test suite, and build/release workflow for the `sas` Zed extension (`zed-sas-lsp`). For end-user setup and feature overview, see [`README.md`](README.md).
 
 ## Architecture
 
 SAS code is parsed in two places using the same grammar definition:
 
 1. **Editor side:** Zed clones and compiles the grammar repository pinned in [`extension.toml`](extension.toml) (`https://github.com/rajwanur/tree-sitter-sas`) to native code, then runs the query files under [`languages/sas/`](languages/sas/config.toml).
-2. **LSP side:** [`lsp-server/`](lsp-server/README.md) loads the compiled WASM build of that grammar (`lsp-server/grammars/tree-sitter-sas.wasm`, 5,228,791 bytes) through `web-tree-sitter` to drive diagnostics, hover, navigation, completion, signature help, and formatting.
+2. **LSP side:** [`lsp-server/`](lsp-server/README.md) loads the compiled WASM build of that grammar (`lsp-server/grammars/tree-sitter-sas.wasm`) through `web-tree-sitter` to drive diagnostics, hover, navigation, completion, signature help, and formatting.
 
 Both sides need to stay on the same commit of `tree-sitter-sas` so AST node types expected by queries and TypeScript analyzers match what Zed parses.
 
 ### Rust Extension Wrapper (`src/lib.rs`)
 
-Zed executes extensions inside a WASI sandbox (`wasm32-wasip2`) whose working directory is isolated to `.../Zed/extensions/work/zed-sas/`. Because host filesystem checks outside that directory fail inside WASI, [`src/lib.rs`](src/lib.rs) resolves the host path to the installed extension using `worktree.shell_env()` and `zed::current_platform()`:
+Zed executes extensions inside a WASI sandbox (`wasm32-wasip2`) whose working directory is isolated to `.../Zed/extensions/work/sas/`. [`src/lib.rs`](src/lib.rs) resolves `dist/server.js` in the following order:
 
-- **Windows:** `%LOCALAPPDATA%\Zed\extensions\installed\zed-sas` (fallback `%USERPROFILE%\AppData\Local\...`)
-- **macOS:** `$HOME/Library/Application Support/Zed/extensions/installed/zed-sas`
-- **Linux:** `$XDG_DATA_HOME/zed/extensions/...` / `$HOME/.local/share/zed/extensions/...` (with `$XDG_CONFIG_HOME` / `~/.config` fallbacks)
-
-On startup, `resolve_server_path`:
-1. Reuses `node_modules/sas-lsp-server/dist/server.js` if present and matching `BUILD_STAMP` (`node_modules/.sas-lsp-stamp`).
-2. Otherwise clears any stale extracted copy and invokes `zed::npm_install_package("sas-lsp-server", "file:<tarball>")` to unpack `lsp-server/sas-lsp-server-0.1.0.tgz`.
-3. If `npm_install_package` fails (for instance, when offline or if the host `npm` CLI errors), falls back directly to `<installed>/zed-sas/lsp-server/dist/server.js` and launches it via `zed::node_binary_path()`.
+1. **Developer override (`ZED_SAS_LSP_PATH`):** if set in `worktree.shell_env()`, launches that path directly (useful when iterating on `lsp-server/dist/server.js` locally).
+2. **GitHub Release bundle:** queries `zed::latest_github_release("rajwanur/zed-sas-lsp", ...)`, extracts `sas-lsp-server.tar.gz` into `sas-lsp-server-<version>/` inside the extension work dir if not already present, prunes older `sas-lsp-server-*` directories, and launches `<work_dir>/sas-lsp-server-<version>/dist/server.js`.
+3. **Offline cached release fallback:** if GitHub is unreachable, reuses the newest `sas-lsp-server-*/dist/server.js` already present in the extension work dir.
+4. **Local dev-extension fallback:** resolves `<extensions>/installed/sas/lsp-server/dist/server.js` via `worktree.shell_env()` and `zed::current_platform()` (Windows `%LOCALAPPDATA%\Zed\extensions`, macOS `~/Library/Application Support/Zed/extensions`, Linux `$XDG_DATA_HOME/zed/extensions` / `~/.local/share/zed/extensions`).
 
 ## Repository Layout
 
 ```
 .
-├── extension.toml                  # Zed manifest (grammar pin, LSP entry, snippets)
+├── extension.toml                  # Zed manifest (id = "sas", grammar pin, LSP entry, snippets)
 ├── Cargo.toml / src/lib.rs         # Rust WASI wrapper
+├── LICENSE / NOTICE                # MIT license + Apache-2.0 data attribution
 ├── snippets/sas.json               # SAS snippets
 ├── languages/sas/                  # config.toml + .scm queries
+├── .github/workflows/              # CI and tagged Release automation
+├── scripts/
+│   ├── package-lsp.mjs             # Builds self-contained sas-lsp-server.tar.gz
+│   └── extract-proc-option-keywords.mjs
 ├── lsp-server/
 │   ├── esbuild.config.mjs          # Bundles src/server.ts -> dist/server.js (ESM)
-│   ├── package.json
+│   ├── package.json / bun.lock
 │   ├── dist/server.js              # Committed runtime bundle
 │   ├── grammars/tree-sitter-sas.wasm
 │   ├── src/
@@ -64,7 +65,7 @@ On startup, `resolve_server_path`:
 │   │   │   ├── debounce.ts
 │   │   │   └── position.ts         # UTF-16 <-> UTF-8 LSP position/range conversion
 │   │   └── data/                   # SAS docs JSON (server-data, pubsdata, proc-options)
-│   └── tests/                      # 19 Vitest suites (372 tests)
+│   └── tests/                      # 19 Vitest suites (372 tests) + fixtures/clinical-program.sas
 ├── grammars/
 │   ├── sas/                        # Separate git clone of github.com/rajwanur/tree-sitter-sas (gitignored)
 │   └── sas.wasm                    # Zed native grammar cache (gitignored)
@@ -91,13 +92,13 @@ Catalog size loaded by [`catalogs.ts`](lsp-server/src/catalogs.ts): 197 keywords
 ## Build and Test
 
 ```bash
-# Type-check, test, bundle, and pack the LSP server
+# Type-check, test, bundle, and package the LSP server
 cd lsp-server
-bun install
+bun install --frozen-lockfile
 bun run check
-bunx vitest run        # 19 suites, 372 tests
+bun run test           # 19 suites, 372 tests
 bun run build
-npm pack
+bun run package        # creates ../sas-lsp-server.tar.gz
 
 # Build and lint the Rust extension wrapper (from repo root)
 cd ..
@@ -124,21 +125,21 @@ Follow these steps whenever modifying [`grammars/sas/`](https://github.com/rajwa
    ```bash
    cd lsp-server
    bun run check
-   bunx vitest run
+   bun run test
    bun run build
-   npm pack
+   bun run package
    ```
-7. Bump `BUILD_STAMP` in [`src/lib.rs`](src/lib.rs) so cached `node_modules/` extracts refresh, run `cargo build --target wasm32-wasip2 --release`, and run **`zed: install dev extension`** in Zed.
+7. Run `cargo clippy --target wasm32-wasip2 -- -D warnings` and `cargo build --target wasm32-wasip2 --release`, then test via **`zed: install dev extension`** in Zed.
 
 ### Query Notes
 
 - **Do not apply `@preproc` across whole macro containers** (`macro_definition`, `macro_do_block`, `macro_if_statement`, `macro_else_clause`, `macro_let_statement`). Zed applies captures last-wins, and broad container captures wash out SAS syntax inside macro bodies. Capture macro keywords (`%macro`, `%do`, `%if`, `%mend`, etc.) and macro functions individually instead.
-- Check new node or token names against `grammars/sas/src/node-types.json` and run `bunx vitest run tests/query-files.test.ts tests/highlights.test.ts`. A single invalid node name in any `.scm` file disables the entire SAS language in Zed.
+- Check new node or token names against `grammars/sas/src/node-types.json` and run `bun run test -- tests/query-files.test.ts tests/highlights.test.ts`. A single invalid node name in any `.scm` file disables the entire SAS language in Zed.
 
 ## Troubleshooting
 
-Check `%LocalAppData%\Zed\logs\Zed.log` when an install or server startup fails:
+Check `%LocalAppData%\Zed\logs\Zed.log` (or `~/.local/share/zed/logs/Zed.log`) when an install or server startup fails:
 
 - **Grammar checkout failure in `grammars/sas/`:** Zed checks out the pinned commit inside `grammars/sas/`. Stash or clean uncommitted files there, or delete stale `grammars/sas.wasm` if Zed logs that compilation was skipped.
 - **`Error loading highlights query` / `Invalid node type`:** mismatch between `languages/sas/*.scm` and the commit pinned in `extension.toml`. Run `query-files.test.ts` to catch unknown node names early.
-- **Stale server bundle or failing `npm install`:** verify `lsp-server/dist/server.js` was rebuilt, `BUILD_STAMP` in `src/lib.rs` matches, and `node` 20+ is on `PATH`. If the host `npm` fails, `src/lib.rs` automatically falls back to `installed/zed-sas/lsp-server/dist/server.js`.
+- **LSP server startup or download issues:** verify `node` 20+ is available, check whether `sas-lsp-server-<version>/dist/server.js` exists in Zed's extension work directory, or set `ZED_SAS_LSP_PATH` to point directly at `lsp-server/dist/server.js` while developing locally.

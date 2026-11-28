@@ -705,14 +705,13 @@ run;
   });
 
   describe("Phase 3 semantic precision & false-positive elimination", () => {
-    it("produces zero semantic warnings across test2.sas and all 13 s-test files", () => {
+    it("produces zero semantic warnings across all 13 s-test files", () => {
       const repoRoot = path.resolve(__dirname, "../..");
-      const sTestFiles = fs
+      const targets = fs
         .readdirSync(path.join(repoRoot, "s-test"))
         .filter(f => f.endsWith(".sas"))
         .sort()
         .map(f => path.join(repoRoot, "s-test", f));
-      const targets = [path.join(repoRoot, "test2.sas"), ...sTestFiles];
 
       for (const filePath of targets) {
         const src = fs.readFileSync(filePath, "utf8");
@@ -722,8 +721,8 @@ run;
       }
     });
 
-    it("eliminates false positives on test3.sas (0 undeclared-variable, 0 invalid-proc-option)", () => {
-      const test3Path = path.resolve(__dirname, "../../test3.sas");
+    it("eliminates false positives on clinical-program.sas (0 undeclared-variable, 0 invalid-proc-option)", () => {
+      const test3Path = path.resolve(__dirname, "./fixtures/clinical-program.sas");
       const src = fs.readFileSync(test3Path, "utf8");
       const tree = parser.parse(src);
       const ws = lintSemantic(tree!.rootNode, src);

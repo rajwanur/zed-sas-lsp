@@ -9,8 +9,8 @@ import { fileURLToPath } from "node:url";
  *
  * Compiles all 6 Zed Tree-sitter query files (.scm) with web-tree-sitter's real
  * `new Query(language, scm)` compiler, verifies non-empty matches against real SAS
- * programs (`test3.sas` and `s-test/13_dominolab_macro1.sas`), validates all node-type
- * references against grammars/sas/src/node-types.json, and validates snippets/sas.json.
+ * programs (`fixtures/clinical-program.sas` and `s-test/13_dominolab_macro1.sas`), validates all node-type
+ * references against grammars/sas/src/node-types.json (when present locally), and validates snippets/sas.json.
  */
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,7 +18,7 @@ const LANG_DIR = path.resolve(__dirname, "../../languages/sas");
 const SNIPPETS_PATH = path.resolve(__dirname, "../../snippets/sas.json");
 const NODE_TYPES_PATH = path.resolve(__dirname, "../../grammars/sas/src/node-types.json");
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
-const TEST3_PATH = path.resolve(__dirname, "../../test3.sas");
+const TEST3_PATH = path.resolve(__dirname, "./fixtures/clinical-program.sas");
 const S13_PATH = path.resolve(__dirname, "../../s-test/13_dominolab_macro1.sas");
 
 const EXPECTED_SCM_FILES = [
@@ -30,7 +30,8 @@ const EXPECTED_SCM_FILES = [
   "textobjects.scm",
 ];
 
-function loadGrammarNodeTypes(): { named: Set<string>; anon: Set<string> } {
+function loadGrammarNodeTypes(): { named: Set<string>; anon: Set<string> } | null {
+  if (!fs.existsSync(NODE_TYPES_PATH)) return null;
   const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{
     type: string;
     named: boolean;
@@ -58,7 +59,7 @@ function stripComments(scm: string): string {
 }
 
 describe("languages/sas query files", () => {
-  const { named, anon } = loadGrammarNodeTypes();
+  const nodeTypes = loadGrammarNodeTypes();
   let parser: Parser;
   let language: Language;
   let realWorldTree: ReturnType<Parser["parse"]>;
@@ -93,7 +94,8 @@ describe("languages/sas query files", () => {
       expect(captures.length).toBeGreaterThan(0);
     });
 
-    it(`${file} references only valid grammar node types`, () => {
+    it.skipIf(!nodeTypes)(`${file} references only valid grammar node types`, () => {
+      const { named, anon } = nodeTypes!;
       const scm = fs.readFileSync(path.join(LANG_DIR, file), "utf8");
       const codeOnly = stripComments(scm);
       const refs = referencedNodeTypes(codeOnly);

@@ -1,6 +1,6 @@
 # sas-lsp-server
 
-Language Server Protocol implementation for SAS. Used by [`zed-sas`](https://github.com/rajwanur/zed-sas) and runnable standalone with any LSP editor over stdio.
+Language Server Protocol implementation for SAS. Used by [`zed-sas-lsp`](https://github.com/rajwanur/zed-sas-lsp) (Zed extension ID `sas`) and runnable standalone with any LSP editor over stdio.
 
 ## Capabilities
 
@@ -15,16 +15,16 @@ Language Server Protocol implementation for SAS. Used by [`zed-sas`](https://git
 ## Building and Packaging
 
 ```bash
-bun install
+bun install --frozen-lockfile
 bun run check          # tsc --noEmit
-bunx vitest run        # 19 suites, 372 tests
+bun run test           # 19 suites, 372 tests
 bun run build          # esbuild -> dist/server.js
-npm pack               # creates sas-lsp-server-0.1.0.tgz
+bun run package        # creates ../sas-lsp-server.tar.gz for GitHub Releases
 ```
 
-- [`esbuild.config.mjs`](esbuild.config.mjs) bundles TypeScript into `dist/server.js` (ESM with a `createRequire` shim). `web-tree-sitter` stays external and loads `grammars/tree-sitter-sas.wasm` at runtime.
-- `dist/server.js` is committed so Zed dev installs work without a build hook. Rebuild and commit it whenever TypeScript source files change.
-- For dev-extension delivery via `src/lib.rs`, `npm pack` builds `sas-lsp-server-0.1.0.tgz` (gitignored); bump `BUILD_STAMP` in `src/lib.rs` to invalidate cached `node_modules/` installs. If `npm` fails on the host, `src/lib.rs` falls back to `installed/zed-sas/lsp-server/dist/server.js` directly.
+- [`esbuild.config.mjs`](esbuild.config.mjs) bundles TypeScript and all JS dependencies except `web-tree-sitter` into `dist/server.js` (ESM with a `createRequire` shim). `web-tree-sitter` stays external and loads `grammars/tree-sitter-sas.wasm` at runtime.
+- `dist/server.js` is committed so local dev installs work without a build hook. Rebuild and commit it whenever TypeScript source files change.
+- `bun run package` invokes `../scripts/package-lsp.mjs` to create a self-contained `sas-lsp-server.tar.gz` containing `dist/server.js`, `grammars/tree-sitter-sas.wasm`, `src/data/`, and `node_modules/web-tree-sitter/`. Tagged releases attach this archive to GitHub Releases for `src/lib.rs` to download automatically.
 
 ## Running Standalone
 
@@ -64,7 +64,7 @@ On `initialized`, the workspace is scanned for `.sas` files (ignoring hidden dir
 
 ## Test Suite
 
-`bunx vitest run` executes 19 suites (372 tests):
+`bun run test` executes 19 suites (372 tests):
 
 - `grammar-loading.test.ts`, `stress-conformance.test.ts`, `clinical-program.test.ts`, `query-files.test.ts`, `highlights.test.ts`
 - `diagnostics.test.ts`, `linter.test.ts`, `proc-options.test.ts`, `code-actions.test.ts`

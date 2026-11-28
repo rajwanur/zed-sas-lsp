@@ -1,4 +1,4 @@
-// D:\Work\MIC\lsp-server\tests\proc-options.test.ts
+// lsp-server/tests/proc-options.test.ts
 import { describe, it, expect } from "vitest";
 import { getValidOptionsForProc, UNION_OPTIONS } from "../src/analysis/proc-options.js";
 

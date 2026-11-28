@@ -1,0 +1,81 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip2
+          components: clippy
+
+      - name: Install LSP dependencies
+        working-directory: lsp-server
+        run: bun install --frozen-lockfile
+
+      - name: Type-check, test, and build LSP server
+        working-directory: lsp-server
+        run: |
+          bun run check
+          bun run test
+          bun run build
+
+      - name: Lint and build Rust extension
+        run: |
+          cargo clippy --target wasm32-wasip2 -- -D warnings
+          cargo build --target wasm32-wasip2 --release
+
+      - name: Package LSP server archive
+        run: node scripts/package-lsp.mjs --out sas-lsp-server.tar.gz
+
+      - name: Smoke-test packaged LSP server
+        run: |
+          mkdir -p /tmp/sas-lsp-smoke
+          tar -xzf sas-lsp-server.tar.gz -C /tmp/sas-lsp-smoke
+          node --input-type=module -e '
+            import { spawn } from "node:child_process";
+            const proc = spawn("node", ["/tmp/sas-lsp-smoke/dist/server.js", "--stdio"], { stdio: ["pipe", "pipe", "pipe"] });
+            let out = "";
+            proc.stdout.on("data", (d) => {
+              out += d.toString();
+              if (out.includes("hoverProvider")) {
+                console.log("Smoke test passed: initialize response received");
+                proc.kill();
+                process.exit(0);
+              }
+            });
+            proc.stderr.on("data", (d) => process.stderr.write(d));
+            const req = JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              method: "initialize",
+              params: { processId: null, rootUri: null, capabilities: { general: { positionEncodings: ["utf-8"] } } }
+            });
+            proc.stdin.write(`Content-Length: ${Buffer.byteLength(req, "utf8")}\r\n\r\n${req}`);
+            setTimeout(() => { console.error("Smoke test timed out"); process.exit(1); }, 10000);
+          '
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: sas-lsp-server.tar.gz
+          generate_release_notes: true
