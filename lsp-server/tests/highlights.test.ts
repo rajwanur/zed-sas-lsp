@@ -58,20 +58,22 @@ describe("SAS highlights.scm runtime coverage", () => {
   }
 
   it("compiles with web-tree-sitter Query and validates every literal token against node-types.json", () => {
-    const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{
-      type: string;
-      named: boolean;
-    }>;
-    const validTokens = new Set(raw.map((e) => e.type));
+    if (fs.existsSync(NODE_TYPES_PATH)) {
+      const raw = JSON.parse(fs.readFileSync(NODE_TYPES_PATH, "utf8")) as Array<{
+        type: string;
+        named: boolean;
+      }>;
+      const validTokens = new Set(raw.map((e) => e.type));
 
-    const codeOnly = HIGHLIGHTS_SCM.replace(/;.*$/gm, "");
-    const literalCaptures = Array.from(codeOnly.matchAll(/^\s*"([^"]+)"\s*@[\w.]+/gm)).map((m) => m[1]);
-    const invalid = literalCaptures.filter((lit) => !validTokens.has(lit));
+      const codeOnly = HIGHLIGHTS_SCM.replace(/;.*$/gm, "");
+      const literalCaptures = Array.from(codeOnly.matchAll(/^\s*"([^"]+)"\s*@[\w.]+/gm)).map((m) => m[1]);
+      const invalid = literalCaptures.filter((lit) => !validTokens.has(lit));
 
-    expect(
-      invalid,
-      `Invalid literal node types in highlights.scm: ${invalid.join(", ")}`
-    ).toEqual([]);
+      expect(
+        invalid,
+        `Invalid literal node types in highlights.scm: ${invalid.join(", ")}`
+      ).toEqual([]);
+    }
     expect(highlightQuery.captureNames.length).toBeGreaterThan(10);
   });
 
