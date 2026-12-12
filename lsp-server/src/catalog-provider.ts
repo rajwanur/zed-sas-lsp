@@ -59,11 +59,30 @@ export interface ProcEntry {
 // are left untyped rather than discarded — we never touch them.
 // ---------------------------------------------------------------------------
 
-/** A `server/data/*.json` keyword entry: `{ Name, Type, Help: { "#cdata" } }`. */
+/** A `server/data/*.json` keyword entry: `{ Name, Type, Help: { "#cdata" }, Values, ToolTips, SubOptionsKeywords }`. */
 interface ServerDataKeyword {
   Name: string;
   Type?: string;
   Help?: { "#cdata"?: string };
+  Values?: Record<string, string>;
+  ToolTips?: Record<string, string>;
+  SubOptionsKeywords?: string;
+}
+
+/** Normalized option/statement entry from `server/data/Statements/*.json` or `Procedures/*.json`. */
+export interface ServerOptionEntry {
+  name: string;
+  aliases: string[];
+  type?: string;
+  help: string;
+  values: Array<{ name: string; help?: string }>;
+  subOptions: string[];
+}
+
+export interface ServerProcedureStatement {
+  name: string;
+  help: string;
+  options: Map<string, ServerOptionEntry>;
 }
 
 /** The `{ Keywords: { Keyword: [...] | {...} } }` envelope used by server/data. */
@@ -72,6 +91,21 @@ interface ServerDataFile {
 }
 
 /** A `server/data/Procedures/*.json` file: `{ Procedure: { ... } }`. */
+interface ServerDataProcedureOption {
+  StatementOptionName?: string;
+  StatementOptionType?: string;
+  StatementOptionHelp?: { "#cdata"?: string };
+  StatementOptionValues?: Record<string, string>;
+  StatementOptionToolTips?: Record<string, string>;
+  SubOptionsKeywords?: string;
+}
+interface ServerDataProcStatement {
+  StatementName?: string;
+  StatementHelp?: { "#cdata"?: string };
+  StatementOptions?: {
+    StatementOption?: ServerDataProcedureOption[] | ServerDataProcedureOption;
+  };
+}
 interface ServerDataProcedureFile {
   Procedure?: {
     Name?: string;
@@ -81,19 +115,17 @@ interface ServerDataProcedureFile {
     };
   };
 }
-interface ServerDataProcStatement {
-  StatementName?: string;
-  StatementHelp?: { "#cdata"?: string };
-}
 
 /** A recursive pubsdata argument (procedures, statements, function syntax). */
 export interface PubsdataArg {
   name?: string;
+  aliases?: string[];
   description?: string;
   help?: string;
   optional?: boolean;
   type?: string;
   dataTypes?: string[];
+  followsDelimiter?: string;
   placeholder?: boolean;
   arguments?: PubsdataArg[];
 }
@@ -101,6 +133,7 @@ export interface PubsdataArg {
 /** A `pubsdata/Statements/en/*.json` or `pubsdata/Procedures/en/*.json` item. */
 export interface PubsdataStatement {
   name?: string;
+  aliases?: string[];
   description?: string;
   help?: string;
   arguments?: PubsdataArg[];
@@ -109,6 +142,7 @@ export interface PubsdataStatement {
 /** A `pubsdata/Procedures/en/*.json` file (single object, not a list). */
 export interface PubsdataProcedureFile {
   name?: string;
+  interactive?: boolean;
   statements?: PubsdataStatement[];
 }
 
@@ -174,6 +208,20 @@ export interface LoadedCatalogData {
   autoVariables: Map<string, string>; // SASAutoVariables.json: name → help
   callRoutines: Map<string, string>; // SASCallRoutines.json
   sqlKeywords: Map<string, string>; // SQLKeywords.json
+  globalProcedureStatements: Map<string, string>; // SASGlobalProcedureStatements.json
+  statisticsKeywords: Map<string, string>; // StatisticsKeywords.json
+  /**
+   * server-data/Statements/<NAME>.json: uppercase statement name →
+   * map of UPPERCASE option name (without trailing '=') → ServerOptionEntry.
+   */
+  statementOptions: Map<string, Map<string, ServerOptionEntry>>;
+  /**
+   * server-data/Procedures/<NAME>.json: uppercase proc/context name →
+   * map of UPPERCASE statement name → ServerProcedureStatement.
+   */
+  serverDataProcedures: Map<string, Map<string, ServerProcedureStatement>>;
+  /** Procedures marked interactive (`QUIT;` terminator), from pubsdata + SQL/GMAP. */
+  interactiveProcs: Set<string>;
   /**
    * DATA-step options (SASDataStepOptions.json + SASDataStepOptions2.json),
    * keyed by UPPER-CASE name WITH the trailing `=` preserved (e.g. "DATA=").
@@ -255,6 +303,132 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     }
   }
 
+  const parseOptionValues = (
+    values?: Record<string, string>,
+    tooltips?: Record<string, string>,
+  ): Array<{ name: string; help?: string }> => {
+    if (!values) return [];
+    const out: Array<{ name: string; help?: string }> = [];
+    let i = 1;
+    while (values[`@Value${i}`]) {
+      const tip = tooltips?.[`@ToolTip${i}`];
+      for (const raw of values[`@Value${i}`].split("|")) {
+        const trimmed = raw.trim();
+        if (trimmed) out.push({ name: trimmed, help: tip });
+      }
+      i++;
+    }
+    return out;
+  };
+
+  const parseServerOptionEntry = (
+    primaryName: string,
+    aliases: string[],
+    type: string | undefined,
+    help: unknown,
+    values?: Record<string, string>,
+    tooltips?: Record<string, string>,
+    subOpts?: string,
+  ): ServerOptionEntry => ({
+    name: primaryName,
+    aliases,
+    type,
+    help: cdataHelp(help),
+    values: parseOptionValues(values, tooltips),
+    subOptions: subOpts
+      ? subOpts.split("|").map(s => s.trim()).filter(Boolean)
+      : [],
+  });
+
+  const indexStatementOptionsFile = (filePath: string): Map<string, ServerOptionEntry> => {
+    const file = readJSON<ServerDataFile>(filePath);
+    const map = new Map<string, ServerOptionEntry>();
+    for (const item of keywordList(file)) {
+      if (!item.Name) continue;
+      const parts = item.Name.split("|").map(s => s.trim()).filter(Boolean);
+      if (parts.length === 0) continue;
+      const primary = parts[0];
+      const aliases = parts.slice(1);
+      const entry = parseServerOptionEntry(
+        primary,
+        aliases,
+        item.Type,
+        item.Help,
+        item.Values,
+        item.ToolTips,
+        item.SubOptionsKeywords,
+      );
+      for (const p of parts) {
+        const key = p.replace(/=+$/, "").toUpperCase();
+        if (key && !map.has(key)) map.set(key, entry);
+      }
+    }
+    return map;
+  };
+
+  // Load all server-data/Statements/*.json files.
+  const statementOptions = new Map<string, Map<string, ServerOptionEntry>>();
+  const stmtDir = path.join(serverData, "Statements");
+  if (fs.existsSync(stmtDir)) {
+    for (const entry of fs.readdirSync(stmtDir)) {
+      if (!entry.endsWith(".json")) continue;
+      const stmtName = entry.replace(/\.json$/i, "").toUpperCase();
+      statementOptions.set(stmtName, indexStatementOptionsFile(path.join(stmtDir, entry)));
+    }
+  }
+
+  // Helper to load a server-data/Procedures/<NAME>.json file.
+  const loadServerDataProc = (fileName: string): Map<string, ServerProcedureStatement> => {
+    const out = new Map<string, ServerProcedureStatement>();
+    const full = path.join(serverData, "Procedures", fileName);
+    if (!fs.existsSync(full)) return out;
+    const doc = readJSON<ServerDataProcedureFile>(full);
+    const rawStmts = doc?.Procedure?.ProcedureStatements?.ProcedureStatement;
+    const stmts = !rawStmts ? [] : Array.isArray(rawStmts) ? rawStmts : [rawStmts];
+    for (const s of stmts) {
+      if (!s.StatementName) continue;
+      const optMap = new Map<string, ServerOptionEntry>();
+      const rawOpts = s.StatementOptions?.StatementOption;
+      const opts = !rawOpts ? [] : Array.isArray(rawOpts) ? rawOpts : [rawOpts];
+      for (const o of opts) {
+        if (!o.StatementOptionName) continue;
+        const parts = o.StatementOptionName.split("|").map(x => x.trim()).filter(Boolean);
+        if (parts.length === 0) continue;
+        const entry = parseServerOptionEntry(
+          parts[0],
+          parts.slice(1),
+          o.StatementOptionType,
+          o.StatementOptionHelp,
+          o.StatementOptionValues,
+          o.StatementOptionToolTips,
+          o.SubOptionsKeywords,
+        );
+        for (const p of parts) {
+          const key = p.replace(/=+$/, "").toUpperCase();
+          if (key && !optMap.has(key)) optMap.set(key, entry);
+        }
+      }
+      const stmtNames = s.StatementName.split("|").map(x => x.trim()).filter(Boolean);
+      for (const sn of stmtNames) {
+        out.set(sn.toUpperCase(), {
+          name: sn,
+          help: cdataHelp(s.StatementHelp),
+          options: optMap,
+        });
+      }
+    }
+    return out;
+  };
+
+  const serverDataProcedures = new Map<string, Map<string, ServerProcedureStatement>>();
+  serverDataProcedures.set("DATA", loadServerDataProc("DATA.json"));
+
+  // Interactive PROCs from pubsdata + SQL/GMAP.
+  const interactiveProcs = new Set<string>(["SQL", "GMAP"]);
+  for (const [name, doc] of pubsdataProcedures) {
+    if (doc.interactive) interactiveProcs.add(name);
+  }
+
   // DATA-step options span two files (SASDataStepOptions.json +
   // SASDataStepOptions2.json); merge them into one map. Keys are stored WITH a
   // trailing '=' (e.g. "DATA=", "OBS=") in the source, so they are preserved
@@ -278,6 +452,11 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     autoVariables: indexServerData("SASAutoVariables.json"),
     callRoutines: indexServerData("SASCallRoutines.json"),
     sqlKeywords: indexServerData("SQLKeywords.json"),
+    globalProcedureStatements: indexServerData("SASGlobalProcedureStatements.json"),
+    statisticsKeywords: indexServerData("StatisticsKeywords.json"),
+    statementOptions,
+    serverDataProcedures,
+    interactiveProcs,
     dataStepOptions,
     dataSetOptions: indexServerData("SASDataSetOptions.json"),
     pubsdataFunctions,
@@ -468,6 +647,12 @@ export function buildCatalog(
       if (synth) procedures[name] = synth;
     }
   }
+  for (const name of data.procedures.keys()) {
+    if (!(name in procedures)) {
+      const synth = synthesizeProcEntry(name, data);
+      if (synth) procedures[name] = synth;
+    }
+  }
 
   // --- Functions: overlay wins (it has typed params); JSON fills the rest.
   const functions: Record<string, FunctionEntry> = { ...overlay.functions };
@@ -517,4 +702,134 @@ export function buildCatalog(
 export function __resetMergedCatalogCacheForTests(): void {
   mergedCache = null;
   __resetCatalogCacheForTests();
+}
+
+// ---------------------------------------------------------------------------
+// Statement & option lookup helpers (Stage 1).
+// ---------------------------------------------------------------------------
+
+/**
+ * Find a statement inside a pubsdata procedure doc by canonical name or alias
+ * (case-insensitive).
+ */
+export function findPubsdataStatement(
+  procDoc: PubsdataProcedureFile | undefined,
+  stmtName: string,
+): PubsdataStatement | undefined {
+  if (!procDoc?.statements) return undefined;
+  const upper = stmtName.trim().toUpperCase();
+  return procDoc.statements.find(s => {
+    if ((s.name ?? "").toUpperCase() === upper) return true;
+    return (s.aliases ?? []).some(a => a.toUpperCase() === upper);
+  });
+}
+
+/**
+ * Recursively search a pubsdata argument tree by option name or alias
+ * (ignoring trailing `=` and placeholders).
+ */
+export function findPubsdataArg(
+  args: PubsdataArg[] | undefined,
+  optionName: string,
+): PubsdataArg | undefined {
+  if (!args) return undefined;
+  const upper = optionName.replace(/=+$/, "").trim().toUpperCase();
+  for (const arg of args) {
+    if (!arg.placeholder) {
+      const clean = (arg.name ?? "").replace(/=+$/, "").toUpperCase();
+      if (clean === upper) return arg;
+      if ((arg.aliases ?? []).some(a => a.replace(/=+$/, "").toUpperCase() === upper)) {
+        return arg;
+      }
+    }
+    const nested = findPubsdataArg(arg.arguments, upper);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
+/**
+ * Collect option entries for a statement inside a PROC (combining pubsdata
+ * statement arguments + aliases with server-data/Procedures/<PROC>.json).
+ */
+export function getProcStatementOptions(
+  procName: string,
+  stmtName: string,
+  data: LoadedCatalogData,
+): Array<{ name: string; description: string; isAlias?: boolean; arg?: PubsdataArg }> {
+  const out: Array<{ name: string; description: string; isAlias?: boolean; arg?: PubsdataArg }> = [];
+  const seen = new Set<string>();
+  const procUpper = procName.toUpperCase();
+  const stmtUpper = stmtName.toUpperCase();
+
+  const pubProc = data.pubsdataProcedures.get(procUpper);
+  const pubStmt = findPubsdataStatement(pubProc, stmtUpper);
+  if (pubStmt?.arguments) {
+    for (const arg of pubStmt.arguments) {
+      if (arg.name && !arg.placeholder) {
+        const key = arg.name.replace(/=+$/, "").toUpperCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({ name: arg.name, description: arg.description ?? "", arg });
+        }
+      }
+      for (const alias of arg.aliases ?? []) {
+        const aKey = alias.replace(/=+$/, "").toUpperCase();
+        if (aKey && !seen.has(aKey)) {
+          seen.add(aKey);
+          out.push({ name: alias, description: arg.description ?? "", isAlias: true, arg });
+        }
+      }
+    }
+  }
+
+  const sdProc = data.serverDataProcedures.get(procUpper);
+  const sdStmt = sdProc?.get(stmtUpper);
+  if (sdStmt) {
+    for (const [key, opt] of sdStmt.options) {
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ name: opt.name, description: opt.help });
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Collect option entries for a global or DATA step statement (merging
+ * `server-data/Statements/<NAME>.json` and `pubsdataStatements`).
+ */
+export function getGlobalStatementOptions(
+  stmtName: string,
+  data: LoadedCatalogData,
+): Array<{ name: string; description: string; serverEntry?: ServerOptionEntry; pubArg?: PubsdataArg }> {
+  const out: Array<{ name: string; description: string; serverEntry?: ServerOptionEntry; pubArg?: PubsdataArg }> = [];
+  const seen = new Set<string>();
+  const upper = stmtName.toUpperCase();
+
+  const pubStmt = data.pubsdataStatements.get(upper);
+  if (pubStmt?.arguments) {
+    for (const arg of pubStmt.arguments) {
+      if (!arg.name || arg.placeholder) continue;
+      const key = arg.name.replace(/=+$/, "").toUpperCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ name: arg.name, description: arg.description ?? "", pubArg: arg });
+      }
+    }
+  }
+
+  const sdMap = data.statementOptions.get(upper);
+  if (sdMap) {
+    for (const [key, entry] of sdMap) {
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ name: entry.name, description: entry.help, serverEntry: entry });
+      }
+    }
+  }
+
+  return out;
 }

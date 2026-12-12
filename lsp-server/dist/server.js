@@ -20500,6 +20500,109 @@ function loadCatalogData(dataRootOverride) {
       if (name) pubsdataStatements.set(name, stmt);
     }
   }
+  const parseOptionValues = (values, tooltips) => {
+    if (!values) return [];
+    const out = [];
+    let i = 1;
+    while (values[`@Value${i}`]) {
+      const tip = tooltips?.[`@ToolTip${i}`];
+      for (const raw of values[`@Value${i}`].split("|")) {
+        const trimmed = raw.trim();
+        if (trimmed) out.push({ name: trimmed, help: tip });
+      }
+      i++;
+    }
+    return out;
+  };
+  const parseServerOptionEntry = (primaryName, aliases, type, help, values, tooltips, subOpts) => ({
+    name: primaryName,
+    aliases,
+    type,
+    help: cdataHelp(help),
+    values: parseOptionValues(values, tooltips),
+    subOptions: subOpts ? subOpts.split("|").map((s) => s.trim()).filter(Boolean) : []
+  });
+  const indexStatementOptionsFile = (filePath) => {
+    const file = readJSON(filePath);
+    const map = /* @__PURE__ */ new Map();
+    for (const item of keywordList(file)) {
+      if (!item.Name) continue;
+      const parts = item.Name.split("|").map((s) => s.trim()).filter(Boolean);
+      if (parts.length === 0) continue;
+      const primary = parts[0];
+      const aliases = parts.slice(1);
+      const entry = parseServerOptionEntry(
+        primary,
+        aliases,
+        item.Type,
+        item.Help,
+        item.Values,
+        item.ToolTips,
+        item.SubOptionsKeywords
+      );
+      for (const p of parts) {
+        const key = p.replace(/=+$/, "").toUpperCase();
+        if (key && !map.has(key)) map.set(key, entry);
+      }
+    }
+    return map;
+  };
+  const statementOptions = /* @__PURE__ */ new Map();
+  const stmtDir = path.join(serverData, "Statements");
+  if (fs.existsSync(stmtDir)) {
+    for (const entry of fs.readdirSync(stmtDir)) {
+      if (!entry.endsWith(".json")) continue;
+      const stmtName = entry.replace(/\.json$/i, "").toUpperCase();
+      statementOptions.set(stmtName, indexStatementOptionsFile(path.join(stmtDir, entry)));
+    }
+  }
+  const loadServerDataProc = (fileName) => {
+    const out = /* @__PURE__ */ new Map();
+    const full = path.join(serverData, "Procedures", fileName);
+    if (!fs.existsSync(full)) return out;
+    const doc = readJSON(full);
+    const rawStmts = doc?.Procedure?.ProcedureStatements?.ProcedureStatement;
+    const stmts = !rawStmts ? [] : Array.isArray(rawStmts) ? rawStmts : [rawStmts];
+    for (const s of stmts) {
+      if (!s.StatementName) continue;
+      const optMap = /* @__PURE__ */ new Map();
+      const rawOpts = s.StatementOptions?.StatementOption;
+      const opts = !rawOpts ? [] : Array.isArray(rawOpts) ? rawOpts : [rawOpts];
+      for (const o of opts) {
+        if (!o.StatementOptionName) continue;
+        const parts = o.StatementOptionName.split("|").map((x) => x.trim()).filter(Boolean);
+        if (parts.length === 0) continue;
+        const entry = parseServerOptionEntry(
+          parts[0],
+          parts.slice(1),
+          o.StatementOptionType,
+          o.StatementOptionHelp,
+          o.StatementOptionValues,
+          o.StatementOptionToolTips,
+          o.SubOptionsKeywords
+        );
+        for (const p of parts) {
+          const key = p.replace(/=+$/, "").toUpperCase();
+          if (key && !optMap.has(key)) optMap.set(key, entry);
+        }
+      }
+      const stmtNames = s.StatementName.split("|").map((x) => x.trim()).filter(Boolean);
+      for (const sn of stmtNames) {
+        out.set(sn.toUpperCase(), {
+          name: sn,
+          help: cdataHelp(s.StatementHelp),
+          options: optMap
+        });
+      }
+    }
+    return out;
+  };
+  const serverDataProcedures = /* @__PURE__ */ new Map();
+  serverDataProcedures.set("DATA", loadServerDataProc("DATA.json"));
+  const interactiveProcs = /* @__PURE__ */ new Set(["SQL", "GMAP"]);
+  for (const [name, doc] of pubsdataProcedures) {
+    if (doc.interactive) interactiveProcs.add(name);
+  }
   const dataStepOptions = indexServerData("SASDataStepOptions.json");
   for (const [k, v] of indexServerData("SASDataStepOptions2.json")) {
     if (!dataStepOptions.has(k)) dataStepOptions.set(k, v);
@@ -20517,6 +20620,11 @@ function loadCatalogData(dataRootOverride) {
     autoVariables: indexServerData("SASAutoVariables.json"),
     callRoutines: indexServerData("SASCallRoutines.json"),
     sqlKeywords: indexServerData("SQLKeywords.json"),
+    globalProcedureStatements: indexServerData("SASGlobalProcedureStatements.json"),
+    statisticsKeywords: indexServerData("StatisticsKeywords.json"),
+    statementOptions,
+    serverDataProcedures,
+    interactiveProcs,
     dataStepOptions,
     dataSetOptions: indexServerData("SASDataSetOptions.json"),
     pubsdataFunctions,
@@ -20616,6 +20724,12 @@ function buildCatalog(overlay, dataRootOverride) {
       if (synth) procedures[name] = synth;
     }
   }
+  for (const name of data.procedures.keys()) {
+    if (!(name in procedures)) {
+      const synth = synthesizeProcEntry(name, data);
+      if (synth) procedures[name] = synth;
+    }
+  }
   const functions = { ...overlay.functions };
   for (const name of data.pubsdataFunctions.keys()) {
     if (!(name in functions)) {
@@ -20650,6 +20764,93 @@ function buildCatalog(overlay, dataRootOverride) {
   };
   if (!dataRootOverride) mergedCache = merged;
   return merged;
+}
+function findPubsdataStatement(procDoc, stmtName) {
+  if (!procDoc?.statements) return void 0;
+  const upper = stmtName.trim().toUpperCase();
+  return procDoc.statements.find((s) => {
+    if ((s.name ?? "").toUpperCase() === upper) return true;
+    return (s.aliases ?? []).some((a) => a.toUpperCase() === upper);
+  });
+}
+function findPubsdataArg(args, optionName) {
+  if (!args) return void 0;
+  const upper = optionName.replace(/=+$/, "").trim().toUpperCase();
+  for (const arg of args) {
+    if (!arg.placeholder) {
+      const clean = (arg.name ?? "").replace(/=+$/, "").toUpperCase();
+      if (clean === upper) return arg;
+      if ((arg.aliases ?? []).some((a) => a.replace(/=+$/, "").toUpperCase() === upper)) {
+        return arg;
+      }
+    }
+    const nested = findPubsdataArg(arg.arguments, upper);
+    if (nested) return nested;
+  }
+  return void 0;
+}
+function getProcStatementOptions(procName, stmtName, data) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const procUpper = procName.toUpperCase();
+  const stmtUpper = stmtName.toUpperCase();
+  const pubProc = data.pubsdataProcedures.get(procUpper);
+  const pubStmt = findPubsdataStatement(pubProc, stmtUpper);
+  if (pubStmt?.arguments) {
+    for (const arg of pubStmt.arguments) {
+      if (arg.name && !arg.placeholder) {
+        const key = arg.name.replace(/=+$/, "").toUpperCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push({ name: arg.name, description: arg.description ?? "", arg });
+        }
+      }
+      for (const alias of arg.aliases ?? []) {
+        const aKey = alias.replace(/=+$/, "").toUpperCase();
+        if (aKey && !seen.has(aKey)) {
+          seen.add(aKey);
+          out.push({ name: alias, description: arg.description ?? "", isAlias: true, arg });
+        }
+      }
+    }
+  }
+  const sdProc = data.serverDataProcedures.get(procUpper);
+  const sdStmt = sdProc?.get(stmtUpper);
+  if (sdStmt) {
+    for (const [key, opt] of sdStmt.options) {
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ name: opt.name, description: opt.help });
+      }
+    }
+  }
+  return out;
+}
+function getGlobalStatementOptions(stmtName, data) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const upper = stmtName.toUpperCase();
+  const pubStmt = data.pubsdataStatements.get(upper);
+  if (pubStmt?.arguments) {
+    for (const arg of pubStmt.arguments) {
+      if (!arg.name || arg.placeholder) continue;
+      const key = arg.name.replace(/=+$/, "").toUpperCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ name: arg.name, description: arg.description ?? "", pubArg: arg });
+      }
+    }
+  }
+  const sdMap = data.statementOptions.get(upper);
+  if (sdMap) {
+    for (const [key, entry] of sdMap) {
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push({ name: entry.name, description: entry.help, serverEntry: entry });
+      }
+    }
+  }
+  return out;
 }
 
 // src/catalogs.ts
@@ -22094,7 +22295,7 @@ var unbalancedProcRunRule = {
         const procName = nameNode?.text ?? inferProcNameFromStep(innerStep);
         const procRange = nodeToRange(proc, text);
         const range = nameNode ? nodeToRange(nameNode, text) : procRange;
-        const terminator = /^(sql|datasets)$/i.test(procName) ? "quit;" : "run;";
+        const terminator = loadCatalogData().interactiveProcs.has(procName.toUpperCase()) ? "quit;" : "run;";
         diagnostics.push({
           severity: WARNING,
           range,
@@ -23563,12 +23764,32 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
       if (isOptionKeyContext(node)) {
+        const stmtAnc = nearestStatementAncestor(node);
+        let contextStmt;
+        if (stmtAnc) {
+          const kwNode = stmtAnc.childForFieldName("keyword") ?? stmtAnc.children[0];
+          if (kwNode) contextStmt = kwNode.text;
+        }
         return {
           name: node.text,
           kind: SYMBOL_KINDS.OPTION,
           range: nodeToRange(node, docText),
-          contextProc: procCtx
+          contextProc: procCtx,
+          contextStmt
         };
+      }
+      if (parent?.type === NODE_TYPES.options_statement || (parent?.type === NODE_TYPES.libname_statement || parent?.type === NODE_TYPES.filename_statement) && parent.childForFieldName("name")?.startIndex !== node.startIndex) {
+        const kwNode = parent.children[0];
+        const prev = node.previousSibling;
+        if (!prev || prev.type !== "=") {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.OPTION,
+            range: nodeToRange(node, docText),
+            contextProc: procCtx,
+            contextStmt: kwNode?.text
+          };
+        }
       }
       const stmtAncestor = nearestStatementAncestor(node);
       if (stmtAncestor && stmtAncestor.type !== NODE_TYPES.assignment_statement && stmtAncestor.type !== "sum_statement" && stmtAncestor.type !== "expression_statement" && stmtAncestor.startIndex === node.startIndex && loadCatalogDataStmt(node.text.toUpperCase())) {
@@ -23682,6 +23903,67 @@ function classifyZone(ancestors) {
     if (zone) return zone;
   }
   return "global";
+}
+function enclosingStatementInfo(ancestors, docText, position) {
+  let stmtNode;
+  for (const a of ancestors) {
+    if (a.isNamed && a.type.endsWith("_statement")) {
+      stmtNode = a;
+      break;
+    }
+  }
+  if (!stmtNode) {
+    return { afterSlash: false, afterEquals: false };
+  }
+  let stmtName;
+  const kwNode = stmtNode.childForFieldName("keyword");
+  if (kwNode) {
+    stmtName = kwNode.text.toUpperCase();
+  } else {
+    const first = stmtNode.children[0];
+    if (first && /^[a-zA-Z_%][a-zA-Z0-9_]*$/.test(first.text)) {
+      stmtName = first.text.toUpperCase();
+    }
+  }
+  const lines = docText.split(/\r?\n/);
+  const startRow = stmtNode.startPosition.row;
+  const startCol = stmtNode.startPosition.column;
+  const curRow = position.line;
+  const curCol = position.character;
+  let slice = "";
+  for (let r = startRow; r <= curRow && r < lines.length; r++) {
+    const line = lines[r] ?? "";
+    const from = r === startRow ? startCol : 0;
+    const to = r === curRow ? curCol : line.length;
+    slice += line.slice(from, to) + (r < curRow ? "\n" : "");
+  }
+  const cleaned = slice.replace(/'([^']|'')*'/g, "''").replace(/"([^"]|"")*"/g, '""');
+  const afterSlash = cleaned.includes("/");
+  let insideParensOfOption;
+  let depth = 0;
+  for (let i = cleaned.length - 1; i >= 0; i--) {
+    const ch = cleaned[i];
+    if (ch === ")") depth++;
+    else if (ch === "(") {
+      if (depth === 0) {
+        const before = cleaned.slice(0, i);
+        const m = before.match(/([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*$/);
+        if (m) insideParensOfOption = m[1].toUpperCase();
+        break;
+      }
+      depth--;
+    }
+  }
+  const eqMatch = cleaned.match(/([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*([a-zA-Z0-9_]*)$/);
+  const afterEquals = Boolean(eqMatch);
+  const currentOption = eqMatch ? eqMatch[1].toUpperCase() : insideParensOfOption;
+  return {
+    stmtName,
+    afterSlash,
+    currentOption,
+    afterEquals,
+    insideParensOfOption
+  };
 }
 
 // src/navigation.ts
@@ -24212,13 +24494,14 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
     if (!doc) return null;
     return getDatasetCompletions(doc, params.position, symbolIndex3);
   }
-  const { zone, procName } = computeZoneAndProc(documents2, params, parser3);
-  return getDefaultCompletions(zone, procName);
+  const { zone, procName, stmtInfo } = computeZoneAndProc(documents2, params, parser3);
+  return getDefaultCompletions(zone, procName, stmtInfo);
 }
 function computeZoneAndProc(documents2, params, parser3) {
   const doc = documents2.get(params.textDocument.uri);
   if (!doc) return { zone: "global" };
-  const tree = parser3.parse(doc.getText());
+  const text = doc.getText();
+  const tree = parser3.parse(text);
   if (!tree) return { zone: "global" };
   const ancestors = getAncestorsAtPosition(
     tree.rootNode,
@@ -24231,7 +24514,8 @@ function computeZoneAndProc(documents2, params, parser3) {
     const procStep = ancestors.find((n) => n.type === NODE_TYPES.proc_generic_step);
     procName = procStep?.childForFieldName("name")?.text;
   }
-  return { zone, procName };
+  const stmtInfo = enclosingStatementInfo(ancestors, text, params.position);
+  return { zone, procName, stmtInfo };
 }
 function handleResolve(item) {
   const data = item.data;
@@ -24259,10 +24543,43 @@ function handleResolve(item) {
     const catalogData = loadCatalogData();
     const key = data.name.toUpperCase();
     const pubStmt = catalogData.pubsdataStatements.get(key);
-    const flat = catalogData.dataStepStatements.get(key) ?? catalogData.globalStatements.get(key) ?? catalogData.macroStatements.get(key);
+    const flat = catalogData.dataStepStatements.get(key) ?? catalogData.globalStatements.get(key) ?? catalogData.globalProcedureStatements.get(key) ?? catalogData.macroStatements.get(key);
     if (pubStmt?.description || flat) {
       item.detail = cleanDocText(pubStmt?.description ?? flat ?? "");
       item.documentation = pubStmt?.help ? cleanSyntaxHelp(pubStmt.help) : cleanDocText(flat ?? "");
+    }
+  } else if (data?.type === "option" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.replace(/=+$/, "").toUpperCase();
+    let help = "";
+    if (data.procName) {
+      const pubProc = catalogData.pubsdataProcedures.get(data.procName.toUpperCase());
+      const pubStmt = data.stmtName ? findPubsdataStatement(pubProc, data.stmtName) : void 0;
+      const arg = findPubsdataArg(pubStmt?.arguments, key) ?? pubProc?.statements?.map((s) => findPubsdataArg(s.arguments, key)).find(Boolean);
+      help = arg?.description ?? arg?.help ?? "";
+    }
+    if (!help && data.stmtName) {
+      const sdOpt = catalogData.statementOptions.get(data.stmtName.toUpperCase())?.get(key);
+      if (sdOpt) help = sdOpt.help;
+      if (!help) {
+        const pubStmt = catalogData.pubsdataStatements.get(data.stmtName.toUpperCase());
+        const arg = findPubsdataArg(pubStmt?.arguments, key);
+        help = arg?.description ?? arg?.help ?? "";
+      }
+    }
+    if (!help) {
+      help = catalogData.dataStepOptions.get(`${key}=`) ?? catalogData.dataSetOptions.get(`${key}=`) ?? "";
+    }
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "stat_keyword" && data.name) {
+    const catalogData = loadCatalogData();
+    const help = catalogData.statisticsKeywords.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
     }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
@@ -24382,7 +24699,7 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
   }
   return items;
 }
-function getDefaultCompletions(zone, procName) {
+function getDefaultCompletions(zone, procName, stmtInfo) {
   const items = [];
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
@@ -24411,10 +24728,10 @@ function getDefaultCompletions(zone, procName) {
       data: { type: "function", name }
     });
   }
-  appendZoneStatements(items, zone, procName);
+  appendZoneStatements(items, zone, procName, stmtInfo);
   return items;
 }
-function appendZoneStatements(items, zone, procName) {
+function appendZoneStatements(items, zone, procName, stmtInfo) {
   const data = loadCatalogData();
   const byKey = /* @__PURE__ */ new Map();
   for (const item of items) {
@@ -24455,6 +24772,13 @@ function appendZoneStatements(items, zone, procName) {
       });
     }
   } else if (zone === "proc") {
+    for (const name of data.globalProcedureStatements.keys()) {
+      addItem({
+        label: name,
+        kind: import_node4.CompletionItemKind.Keyword,
+        data: { type: "statement", name }
+      });
+    }
     const procUpper = procName?.toUpperCase();
     if (procUpper) {
       const pubProc = data.pubsdataProcedures.get(procUpper);
@@ -24475,10 +24799,45 @@ function appendZoneStatements(items, zone, procName) {
                   label: arg.name,
                   kind: import_node4.CompletionItemKind.Property,
                   detail: arg.description ? cleanDocText(arg.description) : void 0,
-                  data: { type: "option", name: arg.name }
+                  data: { type: "option", name: arg.name, procName: procUpper, stmtName: stmt.name }
                 });
               }
             }
+          }
+        }
+      }
+      if (stmtInfo?.stmtName) {
+        const pubStmt = findPubsdataStatement(pubProc, stmtInfo.stmtName);
+        if ((stmtInfo.afterEquals || stmtInfo.insideParensOfOption) && stmtInfo.currentOption) {
+          const activeArg = findPubsdataArg(pubStmt?.arguments, stmtInfo.currentOption);
+          if (activeArg?.arguments) {
+            for (const sub of activeArg.arguments) {
+              if (sub.name && !sub.placeholder) {
+                addItem({
+                  label: sub.name,
+                  kind: sub.type === "value" ? import_node4.CompletionItemKind.Value : import_node4.CompletionItemKind.Property,
+                  detail: sub.description ? cleanDocText(sub.description) : void 0,
+                  data: { type: "option", name: sub.name, procName: procUpper, stmtName: stmtInfo.stmtName }
+                });
+              }
+            }
+          }
+        }
+        for (const opt of getProcStatementOptions(procUpper, stmtInfo.stmtName, data)) {
+          addItem({
+            label: opt.name,
+            kind: import_node4.CompletionItemKind.Property,
+            detail: opt.description ? cleanDocText(opt.description) : void 0,
+            data: { type: "option", name: opt.name, procName: procUpper, stmtName: stmtInfo.stmtName }
+          });
+        }
+        if (/^(OUTPUT|TABLES|VAR|CLASS)$/i.test(stmtInfo.stmtName) || /^(MEANS|SUMMARY|TABULATE|FREQ)$/i.test(procUpper)) {
+          for (const stat of data.statisticsKeywords.keys()) {
+            addItem({
+              label: stat,
+              kind: import_node4.CompletionItemKind.Keyword,
+              data: { type: "stat_keyword", name: stat }
+            });
           }
         }
       }
@@ -24491,6 +24850,44 @@ function appendZoneStatements(items, zone, procName) {
           data: { type: "statement", name }
         });
       }
+    }
+  }
+  if (stmtInfo?.stmtName && (zone === "global" || zone === "data" || zone === "macro")) {
+    const stmtOpts = getGlobalStatementOptions(stmtInfo.stmtName, data);
+    if (stmtInfo.afterEquals && stmtInfo.currentOption) {
+      const hit = stmtOpts.find(
+        (o) => o.name.replace(/=+$/, "").toUpperCase() === stmtInfo.currentOption
+      );
+      if (hit?.serverEntry?.values.length) {
+        for (const val of hit.serverEntry.values) {
+          addItem({
+            label: val.name,
+            kind: import_node4.CompletionItemKind.Value,
+            detail: val.help ? cleanDocText(val.help) : void 0,
+            data: { type: "value", name: val.name }
+          });
+        }
+      }
+      if (hit?.pubArg?.arguments) {
+        for (const sub of hit.pubArg.arguments) {
+          if (sub.name && !sub.placeholder) {
+            addItem({
+              label: sub.name,
+              kind: import_node4.CompletionItemKind.Value,
+              detail: sub.description ? cleanDocText(sub.description) : void 0,
+              data: { type: "value", name: sub.name }
+            });
+          }
+        }
+      }
+    }
+    for (const opt of stmtOpts) {
+      addItem({
+        label: opt.name,
+        kind: import_node4.CompletionItemKind.Property,
+        detail: opt.description ? cleanDocText(opt.description) : void 0,
+        data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName }
+      });
     }
   }
 }
@@ -25526,27 +25923,24 @@ function resolveDataStepVariable(cursorNode, varName) {
 }
 
 // src/hover.ts
-function findProcArg(args, optionUpper) {
-  if (!args) return void 0;
-  for (const arg of args) {
-    const clean = (arg.name ?? "").replace(/=+$/, "").toUpperCase();
-    if (clean === optionUpper && !arg.placeholder) {
-      return arg;
-    }
-    const nested = findProcArg(arg.arguments, optionUpper);
-    if (nested) return nested;
-  }
-  return void 0;
-}
-function findPerProcOption(pubProc, optionName) {
+function findPerProcOption(pubProc, optionName, contextStmt) {
   const upper = optionName.replace(/=+$/, "").toUpperCase();
   const stmts = pubProc.statements ?? [];
-  const sorted = [
+  const prioritized = contextStmt ? [
+    ...stmts.filter(
+      (s) => (s.name ?? "").toUpperCase() === contextStmt.toUpperCase() || (s.aliases ?? []).some((a) => a.toUpperCase() === contextStmt.toUpperCase())
+    ),
+    ...stmts.filter((s) => /^PROC\b/i.test(s.name ?? "")),
+    ...stmts
+  ] : [
     ...stmts.filter((s) => /^PROC\b/i.test(s.name ?? "")),
     ...stmts.filter((s) => !/^PROC\b/i.test(s.name ?? ""))
   ];
-  for (const stmt of sorted) {
-    const hit = findProcArg(stmt.arguments, upper);
+  const seen = /* @__PURE__ */ new Set();
+  for (const stmt of prioritized) {
+    if (seen.has(stmt)) continue;
+    seen.add(stmt);
+    const hit = findPubsdataArg(stmt.arguments, upper);
     if (hit) {
       const help = hit.description ?? hit.help ?? "";
       if (help || hit.name) {
@@ -25658,13 +26052,35 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
       if (cursor.contextProc) {
         const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
         if (pubProc) {
-          const perProc = findPerProcOption(pubProc, cursor.name);
+          const perProc = findPerProcOption(pubProc, cursor.name, cursor.contextStmt);
           if (perProc) {
             return buildHover(
               cursor.range,
               renderOptionHover(perProc.name, perProc.help, `PROC ${cursor.contextProc.toUpperCase()} option`)
             );
           }
+        }
+      }
+      if (cursor.contextStmt) {
+        const stmtUpper = cursor.contextStmt.toUpperCase();
+        const sdOpt = data.statementOptions.get(stmtUpper)?.get(upper);
+        if (sdOpt && sdOpt.help) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(sdOpt.name, sdOpt.help, `${stmtUpper} statement option`)
+          );
+        }
+        const pubStmt = data.pubsdataStatements.get(stmtUpper);
+        const pubArg = findPubsdataArg(pubStmt?.arguments, upper);
+        if (pubArg && (pubArg.description || pubArg.help)) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(
+              pubArg.name ?? upper,
+              pubArg.description ?? pubArg.help ?? "",
+              `${stmtUpper} statement option`
+            )
+          );
         }
       }
       const key = `${upper}=`;
@@ -25711,7 +26127,7 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
       const upper = cursor.name.toUpperCase();
       if (cursor.contextProc) {
         const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
-        const procStmt = pubProc?.statements?.find((s) => (s.name ?? "").toUpperCase() === upper);
+        const procStmt = findPubsdataStatement(pubProc, upper);
         if (procStmt) {
           return buildHover(cursor.range, renderStatementHover(procStmt));
         }
@@ -25720,7 +26136,7 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
       if (stmt) {
         return buildHover(cursor.range, renderStatementHover(stmt));
       }
-      const flatStmtHelp = data.dataStepStatements.get(upper) ?? data.globalStatements.get(upper) ?? data.macroStatements.get(upper);
+      const flatStmtHelp = data.dataStepStatements.get(upper) ?? data.globalStatements.get(upper) ?? data.globalProcedureStatements.get(upper) ?? data.macroStatements.get(upper) ?? data.statisticsKeywords.get(upper);
       if (flatStmtHelp) {
         return buildHover(
           cursor.range,

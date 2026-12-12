@@ -15,9 +15,20 @@ import {
   AUTO_MACRO_VARS,
 } from "./catalogs.js";
 import { cleanDocText, cleanSyntaxHelp, formatFunctionDoc } from "./doc-renderer.js";
-import { loadCatalogData } from "./catalog-provider.js";
+import {
+  loadCatalogData,
+  findPubsdataStatement,
+  findPubsdataArg,
+  getProcStatementOptions,
+  getGlobalStatementOptions,
+} from "./catalog-provider.js";
 import { getAncestorsAtPosition } from "./analysis/ast-helpers.js";
-import { classifyZone, type Zone } from "./analysis/cursor-symbol.js";
+import {
+  classifyZone,
+  enclosingStatementInfo,
+  type EnclosingStatementInfo,
+  type Zone,
+} from "./analysis/cursor-symbol.js";
 
 const MACRO_DIRECTIVE_COMPLETIONS = [
   "macro", "mend", "let", "local", "global", "put",
@@ -57,18 +68,19 @@ export function handleCompletion(
     return getDatasetCompletions(doc, params.position, symbolIndex);
   }
 
-  const { zone, procName } = computeZoneAndProc(documents, params, parser);
-  return getDefaultCompletions(zone, procName);
+  const { zone, procName, stmtInfo } = computeZoneAndProc(documents, params, parser);
+  return getDefaultCompletions(zone, procName, stmtInfo);
 }
 
 function computeZoneAndProc(
   documents: TextDocuments<TextDocument>,
   params: CompletionParams,
   parser: Parser,
-): { zone: Zone; procName?: string } {
+): { zone: Zone; procName?: string; stmtInfo?: EnclosingStatementInfo } {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return { zone: "global" };
-  const tree = parser.parse(doc.getText());
+  const text = doc.getText();
+  const tree = parser.parse(text);
   if (!tree) return { zone: "global" };
   const ancestors = getAncestorsAtPosition(
     tree.rootNode,
@@ -81,11 +93,17 @@ function computeZoneAndProc(
     const procStep = ancestors.find(n => n.type === NODE_TYPES.proc_generic_step);
     procName = procStep?.childForFieldName("name")?.text;
   }
-  return { zone, procName };
+  const stmtInfo = enclosingStatementInfo(ancestors, text, params.position);
+  return { zone, procName, stmtInfo };
 }
 
 export function handleResolve(item: CompletionItem): CompletionItem {
-  const data = item.data as { type?: string; name?: string } | undefined;
+  const data = item.data as {
+    type?: string;
+    name?: string;
+    procName?: string;
+    stmtName?: string;
+  } | undefined;
 
   if (data?.type === "function" && data.name) {
     const entry = FUNCTION_CATALOG[data.name.toUpperCase()];
@@ -116,12 +134,53 @@ export function handleResolve(item: CompletionItem): CompletionItem {
     const flat =
       catalogData.dataStepStatements.get(key) ??
       catalogData.globalStatements.get(key) ??
+      catalogData.globalProcedureStatements.get(key) ??
       catalogData.macroStatements.get(key);
     if (pubStmt?.description || flat) {
       item.detail = cleanDocText(pubStmt?.description ?? flat ?? "");
       item.documentation = pubStmt?.help
         ? cleanSyntaxHelp(pubStmt.help)
         : cleanDocText(flat ?? "");
+    }
+  } else if (data?.type === "option" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.replace(/=+$/, "").toUpperCase();
+    let help = "";
+    if (data.procName) {
+      const pubProc = catalogData.pubsdataProcedures.get(data.procName.toUpperCase());
+      const pubStmt = data.stmtName
+        ? findPubsdataStatement(pubProc, data.stmtName)
+        : undefined;
+      const arg =
+        findPubsdataArg(pubStmt?.arguments, key) ??
+        pubProc?.statements?.map(s => findPubsdataArg(s.arguments, key)).find(Boolean);
+      help = arg?.description ?? arg?.help ?? "";
+    }
+    if (!help && data.stmtName) {
+      const sdOpt = catalogData.statementOptions.get(data.stmtName.toUpperCase())?.get(key);
+      if (sdOpt) help = sdOpt.help;
+      if (!help) {
+        const pubStmt = catalogData.pubsdataStatements.get(data.stmtName.toUpperCase());
+        const arg = findPubsdataArg(pubStmt?.arguments, key);
+        help = arg?.description ?? arg?.help ?? "";
+      }
+    }
+    if (!help) {
+      help =
+        catalogData.dataStepOptions.get(`${key}=`) ??
+        catalogData.dataSetOptions.get(`${key}=`) ??
+        "";
+    }
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "stat_keyword" && data.name) {
+    const catalogData = loadCatalogData();
+    const help = catalogData.statisticsKeywords.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
     }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
@@ -266,7 +325,11 @@ function getDatasetCompletions(
   return items;
 }
 
-function getDefaultCompletions(zone: Zone, procName?: string): CompletionItem[] {
+function getDefaultCompletions(
+  zone: Zone,
+  procName?: string,
+  stmtInfo?: EnclosingStatementInfo,
+): CompletionItem[] {
   const items: CompletionItem[] = [];
 
   if (zone === "global" || zone === "data" || zone === "proc") {
@@ -299,11 +362,16 @@ function getDefaultCompletions(zone: Zone, procName?: string): CompletionItem[] 
     });
   }
 
-  appendZoneStatements(items, zone, procName);
+  appendZoneStatements(items, zone, procName, stmtInfo);
   return items;
 }
 
-function appendZoneStatements(items: CompletionItem[], zone: Zone, procName?: string): void {
+function appendZoneStatements(
+  items: CompletionItem[],
+  zone: Zone,
+  procName?: string,
+  stmtInfo?: EnclosingStatementInfo,
+): void {
   const data = loadCatalogData();
   const byKey = new Map<string, CompletionItem>();
   for (const item of items) {
@@ -346,6 +414,13 @@ function appendZoneStatements(items: CompletionItem[], zone: Zone, procName?: st
       });
     }
   } else if (zone === "proc") {
+    for (const name of data.globalProcedureStatements.keys()) {
+      addItem({
+        label: name,
+        kind: CompletionItemKind.Keyword,
+        data: { type: "statement", name },
+      });
+    }
     const procUpper = procName?.toUpperCase();
     if (procUpper) {
       const pubProc = data.pubsdataProcedures.get(procUpper);
@@ -366,10 +441,49 @@ function appendZoneStatements(items: CompletionItem[], zone: Zone, procName?: st
                   label: arg.name,
                   kind: CompletionItemKind.Property,
                   detail: arg.description ? cleanDocText(arg.description) : undefined,
-                  data: { type: "option", name: arg.name },
+                  data: { type: "option", name: arg.name, procName: procUpper, stmtName: stmt.name },
                 });
               }
             }
+          }
+        }
+      }
+
+      // Statement-level options, nested sub-options, and values
+      if (stmtInfo?.stmtName) {
+        const pubStmt = findPubsdataStatement(pubProc, stmtInfo.stmtName);
+        if ((stmtInfo.afterEquals || stmtInfo.insideParensOfOption) && stmtInfo.currentOption) {
+          const activeArg = findPubsdataArg(pubStmt?.arguments, stmtInfo.currentOption);
+          if (activeArg?.arguments) {
+            for (const sub of activeArg.arguments) {
+              if (sub.name && !sub.placeholder) {
+                addItem({
+                  label: sub.name,
+                  kind: sub.type === "value" ? CompletionItemKind.Value : CompletionItemKind.Property,
+                  detail: sub.description ? cleanDocText(sub.description) : undefined,
+                  data: { type: "option", name: sub.name, procName: procUpper, stmtName: stmtInfo.stmtName },
+                });
+              }
+            }
+          }
+        }
+
+        for (const opt of getProcStatementOptions(procUpper, stmtInfo.stmtName, data)) {
+          addItem({
+            label: opt.name,
+            kind: CompletionItemKind.Property,
+            detail: opt.description ? cleanDocText(opt.description) : undefined,
+            data: { type: "option", name: opt.name, procName: procUpper, stmtName: stmtInfo.stmtName },
+          });
+        }
+
+        if (/^(OUTPUT|TABLES|VAR|CLASS)$/i.test(stmtInfo.stmtName) || /^(MEANS|SUMMARY|TABULATE|FREQ)$/i.test(procUpper)) {
+          for (const stat of data.statisticsKeywords.keys()) {
+            addItem({
+              label: stat,
+              kind: CompletionItemKind.Keyword,
+              data: { type: "stat_keyword", name: stat },
+            });
           }
         }
       }
@@ -382,6 +496,46 @@ function appendZoneStatements(items: CompletionItem[], zone: Zone, procName?: st
           data: { type: "statement", name },
         });
       }
+    }
+  }
+
+  // Global / DATA step statement options (e.g. OPTIONS, LIBNAME, FILENAME, INFILE, FILE, CAS)
+  if (stmtInfo?.stmtName && (zone === "global" || zone === "data" || zone === "macro")) {
+    const stmtOpts = getGlobalStatementOptions(stmtInfo.stmtName, data);
+    if (stmtInfo.afterEquals && stmtInfo.currentOption) {
+      const hit = stmtOpts.find(
+        o => o.name.replace(/=+$/, "").toUpperCase() === stmtInfo.currentOption,
+      );
+      if (hit?.serverEntry?.values.length) {
+        for (const val of hit.serverEntry.values) {
+          addItem({
+            label: val.name,
+            kind: CompletionItemKind.Value,
+            detail: val.help ? cleanDocText(val.help) : undefined,
+            data: { type: "value", name: val.name },
+          });
+        }
+      }
+      if (hit?.pubArg?.arguments) {
+        for (const sub of hit.pubArg.arguments) {
+          if (sub.name && !sub.placeholder) {
+            addItem({
+              label: sub.name,
+              kind: CompletionItemKind.Value,
+              detail: sub.description ? cleanDocText(sub.description) : undefined,
+              data: { type: "value", name: sub.name },
+            });
+          }
+        }
+      }
+    }
+    for (const opt of stmtOpts) {
+      addItem({
+        label: opt.name,
+        kind: CompletionItemKind.Property,
+        detail: opt.description ? cleanDocText(opt.description) : undefined,
+        data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName },
+      });
     }
   }
 }

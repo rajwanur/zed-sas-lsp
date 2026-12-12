@@ -139,6 +139,8 @@ export interface CursorSymbol {
   range: Range;
   /** Enclosing PROC name when inside a `proc_generic_step` (for per-PROC docs). */
   contextProc?: string;
+  /** Enclosing statement name when inside a statement (e.g. "OPTIONS", "TABLES"). */
+  contextStmt?: string;
   /** True when the cursor is on an explicit `&var` macro variable reference. */
   isExplicitMacroRef?: boolean;
 }
@@ -419,12 +421,39 @@ export function identifyCursorSymbol(
       }
 
       if (isOptionKeyContext(node)) {
+        const stmtAnc = nearestStatementAncestor(node);
+        let contextStmt: string | undefined;
+        if (stmtAnc) {
+          const kwNode = stmtAnc.childForFieldName("keyword") ?? stmtAnc.children[0];
+          if (kwNode) contextStmt = kwNode.text;
+        }
         return {
           name: node.text,
           kind: SYMBOL_KINDS.OPTION,
           range: nodeToRange(node, docText),
           contextProc: procCtx,
+          contextStmt,
         };
+      }
+
+      if (
+        parent?.type === NODE_TYPES.options_statement ||
+        ((parent?.type === NODE_TYPES.libname_statement ||
+          parent?.type === NODE_TYPES.filename_statement) &&
+          parent.childForFieldName("name")?.startIndex !== node.startIndex)
+      ) {
+        const kwNode = parent.children[0];
+        // Only treat as option key when it's at statement level or LHS of '=' (not RHS value of '=')
+        const prev = node.previousSibling;
+        if (!prev || prev.type !== "=") {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.OPTION,
+            range: nodeToRange(node, docText),
+            contextProc: procCtx,
+            contextStmt: kwNode?.text,
+          };
+        }
       }
 
       const stmtAncestor = nearestStatementAncestor(node);
@@ -582,4 +611,92 @@ export function classifyZone(ancestors: SyntaxNode[]): Zone {
     if (zone) return zone;
   }
   return "global";
+}
+
+export interface EnclosingStatementInfo {
+  stmtName?: string;
+  afterSlash: boolean;
+  currentOption?: string;
+  afterEquals: boolean;
+  insideParensOfOption?: string;
+}
+
+/**
+ * Inspect the enclosing statement around `position` to extract the statement
+ * keyword, whether the cursor is past `/`, and any active `opt=` or `opt=(...)`.
+ */
+export function enclosingStatementInfo(
+  ancestors: SyntaxNode[],
+  docText: string,
+  position: { line: number; character: number },
+): EnclosingStatementInfo {
+  let stmtNode: SyntaxNode | undefined;
+  for (const a of ancestors) {
+    if (a.isNamed && a.type.endsWith("_statement")) {
+      stmtNode = a;
+      break;
+    }
+  }
+  if (!stmtNode) {
+    return { afterSlash: false, afterEquals: false };
+  }
+
+  let stmtName: string | undefined;
+  const kwNode = stmtNode.childForFieldName("keyword");
+  if (kwNode) {
+    stmtName = kwNode.text.toUpperCase();
+  } else {
+    const first = stmtNode.children[0];
+    if (first && /^[a-zA-Z_%][a-zA-Z0-9_]*$/.test(first.text)) {
+      stmtName = first.text.toUpperCase();
+    }
+  }
+
+  const lines = docText.split(/\r?\n/);
+  const startRow = stmtNode.startPosition.row;
+  const startCol = stmtNode.startPosition.column;
+  const curRow = position.line;
+  const curCol = position.character;
+
+  let slice = "";
+  for (let r = startRow; r <= curRow && r < lines.length; r++) {
+    const line = lines[r] ?? "";
+    const from = r === startRow ? startCol : 0;
+    const to = r === curRow ? curCol : line.length;
+    slice += line.slice(from, to) + (r < curRow ? "\n" : "");
+  }
+
+  // Strip quoted strings so '/' or '=' inside literals don't confuse detection.
+  const cleaned = slice.replace(/'([^']|'')*'/g, "''").replace(/"([^"]|"")*"/g, '""');
+  const afterSlash = cleaned.includes("/");
+
+  // Check if cursor is inside `option=(...)`
+  let insideParensOfOption: string | undefined;
+  let depth = 0;
+  for (let i = cleaned.length - 1; i >= 0; i--) {
+    const ch = cleaned[i];
+    if (ch === ")") depth++;
+    else if (ch === "(") {
+      if (depth === 0) {
+        const before = cleaned.slice(0, i);
+        const m = before.match(/([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*$/);
+        if (m) insideParensOfOption = m[1].toUpperCase();
+        break;
+      }
+      depth--;
+    }
+  }
+
+  // Check if cursor is right after `option=` (outside parens)
+  const eqMatch = cleaned.match(/([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*([a-zA-Z0-9_]*)$/);
+  const afterEquals = Boolean(eqMatch);
+  const currentOption = eqMatch ? eqMatch[1].toUpperCase() : insideParensOfOption;
+
+  return {
+    stmtName,
+    afterSlash,
+    currentOption,
+    afterEquals,
+    insideParensOfOption,
+  };
 }

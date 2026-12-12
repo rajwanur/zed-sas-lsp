@@ -795,5 +795,12 @@ run;
 `;
       expect(getLinterDiagnostics(code)).toEqual([]);
     });
+
+    it("suggests quit; for interactive PROCs (e.g. GLM) without RUN;/QUIT;", () => {
+      const diags = getLinterDiagnostics("proc glm data=sashelp.class;\n  class sex;\n  model weight = sex;\n");
+      const unbalanced = diags.find(d => d.code === "sas.semantic.unbalanced-proc-run");
+      expect(unbalanced).toBeDefined();
+      expect((unbalanced!.data as { terminator?: string })?.terminator).toBe("quit;");
+    });
   });
 });
