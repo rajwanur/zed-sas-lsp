@@ -249,8 +249,13 @@ export function handleHover(
           }
         }
       }
-      if (cursor.contextProc === "DEFINE_TAGSET" || cursor.contextProc === "DEFINE_EVENT") {
-        const sdStmt = data.serverDataProcedures.get(cursor.contextProc)?.get(upper);
+      if (
+        cursor.contextProc === "STATGRAPH" ||
+        cursor.contextProc === "DEFINE_TAGSET" ||
+        cursor.contextProc === "DEFINE_EVENT"
+      ) {
+        const sdMap = data.serverDataProcedures.get(cursor.contextProc);
+        const sdStmt = sdMap?.get(upper);
         if (sdStmt) {
           return buildHover(
             cursor.range,
@@ -259,14 +264,27 @@ export function handleHover(
         }
       }
       if (cursor.contextProc) {
-        const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
+        const procUpper = cursor.contextProc.toUpperCase();
+        const pubProc = data.pubsdataProcedures.get(procUpper);
         if (pubProc) {
           const perProc = findPerProcOption(pubProc, cursor.name, cursor.contextStmt);
           if (perProc) {
             return buildHover(
               cursor.range,
-              renderOptionHover(perProc.name, perProc.help, `PROC ${cursor.contextProc.toUpperCase()} option`),
+              renderOptionHover(perProc.name, perProc.help, `PROC ${procUpper} option`),
             );
+          }
+        }
+        const sdProc = data.serverDataProcedures.get(procUpper);
+        if (sdProc) {
+          for (const st of sdProc.values()) {
+            const hit = st.options.get(upper);
+            if (hit?.help) {
+              return buildHover(
+                cursor.range,
+                renderOptionHover(hit.name, hit.help, `${procUpper} option`),
+              );
+            }
           }
         }
       }
@@ -410,8 +428,13 @@ export function handleHover(
           }
         }
       }
-      if (cursor.contextProc === "DEFINE_TAGSET" || cursor.contextProc === "DEFINE_EVENT") {
-        const sdStmt = data.serverDataProcedures.get(cursor.contextProc)?.get(upper);
+      if (
+        cursor.contextProc === "STATGRAPH" ||
+        cursor.contextProc === "DEFINE_TAGSET" ||
+        cursor.contextProc === "DEFINE_EVENT"
+      ) {
+        const sdMap = data.serverDataProcedures.get(cursor.contextProc);
+        const sdStmt = sdMap?.get(upper);
         if (sdStmt) {
           return buildHover(
             cursor.range,

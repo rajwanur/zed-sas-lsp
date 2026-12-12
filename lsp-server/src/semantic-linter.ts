@@ -450,6 +450,10 @@ const unmatchedBlocksRule: LintRule = {
       ...findNodesByType(tree, NODE_TYPES.macro_do_block),
       ...findNodesByType(tree, NODE_TYPES.select_statement),
       ...findNodesByType(tree, NODE_TYPES.gtl_define_block),
+      ...findNodesByType(tree, NODE_TYPES.gtl_begingraph_block),
+      ...findNodesByType(tree, NODE_TYPES.gtl_layout_block),
+      ...findNodesByType(tree, NODE_TYPES.gtl_attrmap_block),
+      ...findNodesByType(tree, NODE_TYPES.gtl_container_block),
     ];
     const matchedRanges: { startRow: number; endRow: number }[] = blockNodes.map(b => ({
       startRow: b.startPosition.row,
@@ -464,7 +468,19 @@ const unmatchedBlocksRule: LintRule = {
           const insideMatched = matchedRanges.some(
             r => stmt.startPosition.row >= r.startRow && stmt.endPosition.row <= r.endRow,
           );
-          if (!insideMatched) {
+          let cur: SyntaxNode | null = stmt.parent;
+          let insideOdsOrTemplateProc = false;
+          while (cur) {
+            if (cur.type === NODE_TYPES.proc_generic_step) {
+              const pName = cur.childForFieldName("name")?.text ?? "";
+              if (/^(odslist|odstable|odstext|template)$/i.test(pName)) {
+                insideOdsOrTemplateProc = true;
+              }
+              break;
+            }
+            cur = cur.parent;
+          }
+          if (!insideMatched && !insideOdsOrTemplateProc) {
             diagnostics.push({
               severity: WARNING,
               range: nodeToRange(stmt, text),

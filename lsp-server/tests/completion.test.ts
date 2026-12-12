@@ -640,4 +640,24 @@ describe("Completion Handler", () => {
       expect(res!.some(i => i.label.toUpperCase().replace(/=$/, "") === "DEVICE" && i.kind === CompletionItemKind.Property)).toBe(true);
     });
   });
+
+  describe("Stage 5 completions (STATGRAPH / GTL inside DEFINE STATGRAPH)", () => {
+    it("offers STATGRAPH GTL statements inside DEFINE STATGRAPH", () => {
+      const code = "proc template;\n  define statgraph mygraph;\n    begingraph;\n      \n    endgraph;\n  end;\nrun;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const res = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 3, character: 6 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(res).not.toBeNull();
+      expect(res!.some(i => i.label.toUpperCase() === "LAYOUT OVERLAY")).toBe(true);
+      expect(res!.some(i => i.label.toUpperCase() === "SERIESPLOT")).toBe(true);
+    });
+  });
 });

@@ -24,6 +24,10 @@ const INDENT_NODE_TYPES: Set<string> = new Set([
   NODE_TYPES.fcmp_function_block,
   NODE_TYPES.fcmp_subroutine_block,
   NODE_TYPES.gtl_define_block,
+  NODE_TYPES.gtl_begingraph_block,
+  NODE_TYPES.gtl_layout_block,
+  NODE_TYPES.gtl_attrmap_block,
+  NODE_TYPES.gtl_container_block,
   NODE_TYPES.template_define_block,
   NODE_TYPES.report_compute_statement,
 ]);
@@ -37,6 +41,16 @@ const CLOSING_TOKENS: Set<string> = new Set([
   "%mend",
   "endsub",
   "endcomp",
+  "endgraph",
+  "endlayout",
+  "enddiscreteattrmap",
+  "endrangeattrmap",
+  "endcell",
+  "endcellheader",
+  "endsidebar",
+  "endcolumnaxes",
+  "endrowaxes",
+  "endinnermargin",
   ";",
 ]);
 

@@ -127,13 +127,17 @@ function computeZoneAndProc(
   const zone = classifyZone(ancestors);
   let procName: string | undefined;
   if (zone === "proc") {
-    const templateBlock = ancestors.find(n => n.type === NODE_TYPES.template_define_block);
-    const templateKind = templateBlock?.childForFieldName("kind")?.text?.toUpperCase();
-    if (templateKind === "TAGSET") procName = "DEFINE_TAGSET";
-    else if (templateKind === "EVENT") procName = "DEFINE_EVENT";
-    else {
-      const procStep = ancestors.find(n => n.type === NODE_TYPES.proc_generic_step);
-      procName = procStep?.childForFieldName("name")?.text;
+    if (ancestors.some(n => n.type === NODE_TYPES.gtl_define_block)) {
+      procName = "STATGRAPH";
+    } else {
+      const templateBlock = ancestors.find(n => n.type === NODE_TYPES.template_define_block);
+      const templateKind = templateBlock?.childForFieldName("kind")?.text?.toUpperCase();
+      if (templateKind === "TAGSET") procName = "DEFINE_TAGSET";
+      else if (templateKind === "EVENT") procName = "DEFINE_EVENT";
+      else {
+        const procStep = ancestors.find(n => n.type === NODE_TYPES.proc_generic_step);
+        procName = procStep?.childForFieldName("name")?.text;
+      }
     }
   }
   const stmtInfo = enclosingStatementInfo(ancestors, text, params.position);
@@ -247,6 +251,17 @@ export function handleResolve(item: CompletionItem): CompletionItem {
         findPubsdataArg(pubStmt?.arguments, key) ??
         pubProc?.statements?.map(s => findPubsdataArg(s.arguments, key)).find(Boolean);
       help = arg?.description ?? arg?.help ?? "";
+      if (!help) {
+        const sdProc = catalogData.serverDataProcedures.get(data.procName.toUpperCase());
+        const sdStmt = data.stmtName ? sdProc?.get(data.stmtName.toUpperCase()) : undefined;
+        help = sdStmt?.options.get(key)?.help ?? "";
+        if (!help && sdProc) {
+          for (const st of sdProc.values()) {
+            const hit = st.options.get(key);
+            if (hit?.help) { help = hit.help; break; }
+          }
+        }
+      }
     }
     if (!help && data.stmtName) {
       const sdOpt = catalogData.statementOptions.get(data.stmtName.toUpperCase())?.get(key);
@@ -840,7 +855,7 @@ function appendZoneStatements(
         });
       }
     }
-    if (procUpper === "DEFINE_TAGSET" || procUpper === "DEFINE_EVENT") {
+    if (procUpper === "STATGRAPH" || procUpper === "DEFINE_TAGSET" || procUpper === "DEFINE_EVENT") {
       const sdMap = data.serverDataProcedures.get(procUpper);
       if (sdMap) {
         for (const [name, stmt] of sdMap.entries()) {
@@ -850,6 +865,19 @@ function appendZoneStatements(
             detail: stmt.help ? cleanDocText(stmt.help).split(/\r?\n/)[0] : undefined,
             data: { type: "statement", name },
           });
+        }
+        if (stmtInfo?.stmtName) {
+          const sdStmt = sdMap.get(stmtInfo.stmtName.toUpperCase());
+          if (sdStmt) {
+            for (const opt of sdStmt.options.values()) {
+              addItem({
+                label: opt.name,
+                kind: CompletionItemKind.Property,
+                detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : undefined,
+                data: { type: "option", name: opt.name, procName: procUpper, stmtName: sdStmt.name },
+              });
+            }
+          }
         }
       }
     }

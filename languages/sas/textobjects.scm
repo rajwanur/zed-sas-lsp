@@ -52,6 +52,9 @@
   (_)+ @class.inside
   "end")
 
+(gtl_begingraph_block) @class.around
+(gtl_layout_block) @class.around
+
 (template_define_block) @class.around
 (template_define_block
   ";"

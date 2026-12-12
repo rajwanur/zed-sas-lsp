@@ -15,7 +15,7 @@ Configured under [`languages/sas/`](languages/sas/config.toml):
 
 ### Hover Documentation
 Hover works across both catalog symbols and local program definitions:
-- **Built-in reference:** 423 procedures, 197 keywords, 869 SAS functions and `%macro` functions, CALL routines, context-specific PROC statements and options, formats/informats (`BESTw.`, `$w.`, `YYMMDDw.`, `DOLLARw.d`), and 71 automatic macro variables.
+- **Built-in reference:** 484 procedures, 197+ keywords, 869+ SAS functions and `%macro` functions, 106 CALL routines, 19 hash package methods, 133 DS2 functions, context-specific PROC/global/ODS/SAS/GRAPH statements and options, formats/informats (`BESTw.`, `$w.`, `YYMMDDw.`, `DOLLARw.d`), 408 named SAS colors, 102 style attributes, 172 style elements, 34 ODS tagsets, 79 GTL (`STATGRAPH`) statements, and 71+ automatic macro variables.
 - **Workspace and local symbols:** global `%LET`/`%GLOBAL` declarations, macro parameters and macro-local variables (`%LOCAL`, nested `%LET`, `%DO` loop indices, `PROC SQL INTO :var`, `CALL SYMPUT`/`SYMPUTX`, `&var` inside double-quoted strings), user `%MACRO` signatures, user `PROC FCMP` functions/subroutines, and `DATA` step / FCMP variables (`LENGTH`, `FORMAT`, `INFORMAT`, `LABEL`, `ATTRIB`, `RETAIN`, `ARRAY`, `DO`, assignments).
 
 ### Diagnostics and Quick Fixes

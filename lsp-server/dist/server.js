@@ -9268,6 +9268,10 @@ var NODE_TYPES = {
   fcmp_function_block: "fcmp_function_block",
   fcmp_subroutine_block: "fcmp_subroutine_block",
   gtl_define_block: "gtl_define_block",
+  gtl_begingraph_block: "gtl_begingraph_block",
+  gtl_layout_block: "gtl_layout_block",
+  gtl_attrmap_block: "gtl_attrmap_block",
+  gtl_container_block: "gtl_container_block",
   template_define_block: "template_define_block",
   report_compute_statement: "report_compute_statement",
   sql_into_clause: "sql_into_clause",
@@ -20613,6 +20617,7 @@ function loadCatalogData(dataRootOverride) {
   serverDataProcedures.set("DATA", loadServerDataProc("DATA.json"));
   serverDataProcedures.set("MACRO", loadServerDataProc("MACRO.json"));
   serverDataProcedures.set("ODS", loadServerDataProc("ODS.json"));
+  serverDataProcedures.set("STATGRAPH", loadServerDataProc("STATGRAPH.json"));
   serverDataProcedures.set("DEFINE_TAGSET", loadServerDataProc("DEFINE_TAGSET.json"));
   serverDataProcedures.set("DEFINE_EVENT", loadServerDataProc("DEFINE_EVENT.json"));
   const indexServerDataSplit = (rel) => {
@@ -22299,7 +22304,11 @@ var unmatchedBlocksRule = {
       ...findNodesByType(tree, NODE_TYPES.do_block),
       ...findNodesByType(tree, NODE_TYPES.macro_do_block),
       ...findNodesByType(tree, NODE_TYPES.select_statement),
-      ...findNodesByType(tree, NODE_TYPES.gtl_define_block)
+      ...findNodesByType(tree, NODE_TYPES.gtl_define_block),
+      ...findNodesByType(tree, NODE_TYPES.gtl_begingraph_block),
+      ...findNodesByType(tree, NODE_TYPES.gtl_layout_block),
+      ...findNodesByType(tree, NODE_TYPES.gtl_attrmap_block),
+      ...findNodesByType(tree, NODE_TYPES.gtl_container_block)
     ];
     const matchedRanges = blockNodes.map((b) => ({
       startRow: b.startPosition.row,
@@ -22313,7 +22322,19 @@ var unmatchedBlocksRule = {
           const insideMatched = matchedRanges.some(
             (r) => stmt.startPosition.row >= r.startRow && stmt.endPosition.row <= r.endRow
           );
-          if (!insideMatched) {
+          let cur = stmt.parent;
+          let insideOdsOrTemplateProc = false;
+          while (cur) {
+            if (cur.type === NODE_TYPES.proc_generic_step) {
+              const pName = cur.childForFieldName("name")?.text ?? "";
+              if (/^(odslist|odstable|odstext|template)$/i.test(pName)) {
+                insideOdsOrTemplateProc = true;
+              }
+              break;
+            }
+            cur = cur.parent;
+          }
+          if (!insideMatched && !insideOdsOrTemplateProc) {
             diagnostics.push({
               severity: WARNING,
               range: nodeToRange(stmt, text),
@@ -23627,6 +23648,9 @@ function nearestStatementAncestor(node) {
 function enclosingProcName(node) {
   let cur = node;
   while (cur) {
+    if (cur.type === NODE_TYPES.gtl_define_block) {
+      return "STATGRAPH";
+    }
     if (cur.type === NODE_TYPES.template_define_block) {
       const kind = cur.childForFieldName("kind")?.text?.toUpperCase();
       if (kind === "TAGSET") return "DEFINE_TAGSET";
@@ -24666,13 +24690,17 @@ function computeZoneAndProc(documents2, params, parser3) {
   const zone = classifyZone(ancestors);
   let procName;
   if (zone === "proc") {
-    const templateBlock = ancestors.find((n) => n.type === NODE_TYPES.template_define_block);
-    const templateKind = templateBlock?.childForFieldName("kind")?.text?.toUpperCase();
-    if (templateKind === "TAGSET") procName = "DEFINE_TAGSET";
-    else if (templateKind === "EVENT") procName = "DEFINE_EVENT";
-    else {
-      const procStep = ancestors.find((n) => n.type === NODE_TYPES.proc_generic_step);
-      procName = procStep?.childForFieldName("name")?.text;
+    if (ancestors.some((n) => n.type === NODE_TYPES.gtl_define_block)) {
+      procName = "STATGRAPH";
+    } else {
+      const templateBlock = ancestors.find((n) => n.type === NODE_TYPES.template_define_block);
+      const templateKind = templateBlock?.childForFieldName("kind")?.text?.toUpperCase();
+      if (templateKind === "TAGSET") procName = "DEFINE_TAGSET";
+      else if (templateKind === "EVENT") procName = "DEFINE_EVENT";
+      else {
+        const procStep = ancestors.find((n) => n.type === NODE_TYPES.proc_generic_step);
+        procName = procStep?.childForFieldName("name")?.text;
+      }
     }
   }
   const stmtInfo = enclosingStatementInfo(ancestors, text, params.position);
@@ -24758,6 +24786,20 @@ function handleResolve(item) {
       const pubStmt = data.stmtName ? findPubsdataStatement(pubProc, data.stmtName) : void 0;
       const arg = findPubsdataArg(pubStmt?.arguments, key) ?? pubProc?.statements?.map((s) => findPubsdataArg(s.arguments, key)).find(Boolean);
       help = arg?.description ?? arg?.help ?? "";
+      if (!help) {
+        const sdProc = catalogData.serverDataProcedures.get(data.procName.toUpperCase());
+        const sdStmt = data.stmtName ? sdProc?.get(data.stmtName.toUpperCase()) : void 0;
+        help = sdStmt?.options.get(key)?.help ?? "";
+        if (!help && sdProc) {
+          for (const st of sdProc.values()) {
+            const hit = st.options.get(key);
+            if (hit?.help) {
+              help = hit.help;
+              break;
+            }
+          }
+        }
+      }
     }
     if (!help && data.stmtName) {
       const sdOpt = catalogData.statementOptions.get(data.stmtName.toUpperCase())?.get(key);
@@ -25275,7 +25317,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         });
       }
     }
-    if (procUpper === "DEFINE_TAGSET" || procUpper === "DEFINE_EVENT") {
+    if (procUpper === "STATGRAPH" || procUpper === "DEFINE_TAGSET" || procUpper === "DEFINE_EVENT") {
       const sdMap = data.serverDataProcedures.get(procUpper);
       if (sdMap) {
         for (const [name, stmt] of sdMap.entries()) {
@@ -25285,6 +25327,19 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
             detail: stmt.help ? cleanDocText(stmt.help).split(/\r?\n/)[0] : void 0,
             data: { type: "statement", name }
           });
+        }
+        if (stmtInfo?.stmtName) {
+          const sdStmt = sdMap.get(stmtInfo.stmtName.toUpperCase());
+          if (sdStmt) {
+            for (const opt of sdStmt.options.values()) {
+              addItem({
+                label: opt.name,
+                kind: import_node4.CompletionItemKind.Property,
+                detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
+                data: { type: "option", name: opt.name, procName: procUpper, stmtName: sdStmt.name }
+              });
+            }
+          }
         }
       }
     }
@@ -25704,6 +25759,10 @@ var INDENT_NODE_TYPES = /* @__PURE__ */ new Set([
   NODE_TYPES.fcmp_function_block,
   NODE_TYPES.fcmp_subroutine_block,
   NODE_TYPES.gtl_define_block,
+  NODE_TYPES.gtl_begingraph_block,
+  NODE_TYPES.gtl_layout_block,
+  NODE_TYPES.gtl_attrmap_block,
+  NODE_TYPES.gtl_container_block,
   NODE_TYPES.template_define_block,
   NODE_TYPES.report_compute_statement
 ]);
@@ -25715,6 +25774,16 @@ var CLOSING_TOKENS = /* @__PURE__ */ new Set([
   "%mend",
   "endsub",
   "endcomp",
+  "endgraph",
+  "endlayout",
+  "enddiscreteattrmap",
+  "endrangeattrmap",
+  "endcell",
+  "endcellheader",
+  "endsidebar",
+  "endcolumnaxes",
+  "endrowaxes",
+  "endinnermargin",
   ";"
 ]);
 var MAX_DEPTH = 50;
@@ -26696,8 +26765,9 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           }
         }
       }
-      if (cursor.contextProc === "DEFINE_TAGSET" || cursor.contextProc === "DEFINE_EVENT") {
-        const sdStmt = data.serverDataProcedures.get(cursor.contextProc)?.get(upper);
+      if (cursor.contextProc === "STATGRAPH" || cursor.contextProc === "DEFINE_TAGSET" || cursor.contextProc === "DEFINE_EVENT") {
+        const sdMap = data.serverDataProcedures.get(cursor.contextProc);
+        const sdStmt = sdMap?.get(upper);
         if (sdStmt) {
           return buildHover(
             cursor.range,
@@ -26706,14 +26776,27 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
         }
       }
       if (cursor.contextProc) {
-        const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
+        const procUpper = cursor.contextProc.toUpperCase();
+        const pubProc = data.pubsdataProcedures.get(procUpper);
         if (pubProc) {
           const perProc = findPerProcOption(pubProc, cursor.name, cursor.contextStmt);
           if (perProc) {
             return buildHover(
               cursor.range,
-              renderOptionHover(perProc.name, perProc.help, `PROC ${cursor.contextProc.toUpperCase()} option`)
+              renderOptionHover(perProc.name, perProc.help, `PROC ${procUpper} option`)
             );
+          }
+        }
+        const sdProc = data.serverDataProcedures.get(procUpper);
+        if (sdProc) {
+          for (const st of sdProc.values()) {
+            const hit = st.options.get(upper);
+            if (hit?.help) {
+              return buildHover(
+                cursor.range,
+                renderOptionHover(hit.name, hit.help, `${procUpper} option`)
+              );
+            }
           }
         }
       }
@@ -26837,8 +26920,9 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           }
         }
       }
-      if (cursor.contextProc === "DEFINE_TAGSET" || cursor.contextProc === "DEFINE_EVENT") {
-        const sdStmt = data.serverDataProcedures.get(cursor.contextProc)?.get(upper);
+      if (cursor.contextProc === "STATGRAPH" || cursor.contextProc === "DEFINE_TAGSET" || cursor.contextProc === "DEFINE_EVENT") {
+        const sdMap = data.serverDataProcedures.get(cursor.contextProc);
+        const sdStmt = sdMap?.get(upper);
         if (sdStmt) {
           return buildHover(
             cursor.range,

@@ -512,5 +512,12 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       expect(symHover).not.toBeNull();
       expect((symHover!.contents as { value: string }).value).toContain("SYMBOL statement option");
     });
+
+    it("resolves STATGRAPH GTL statements inside DEFINE STATGRAPH", () => {
+      const gtlCode = "proc template;\n  define statgraph mygraph;\n    begingraph;\n      layout overlay;\n        seriesplot x=a y=b;\n      endlayout;\n    endgraph;\n  end;\nrun;\n";
+      const seriesHover = hover(gtlCode, 4, 10);
+      expect(seriesHover).not.toBeNull();
+      expect((seriesHover!.contents as { value: string }).value.toUpperCase()).toContain("SERIESPLOT");
+    });
   });
 });

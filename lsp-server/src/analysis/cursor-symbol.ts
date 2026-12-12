@@ -128,6 +128,9 @@ function nearestStatementAncestor(node: SyntaxNode | null): SyntaxNode | null {
 export function enclosingProcName(node: SyntaxNode | null): string | undefined {
   let cur: SyntaxNode | null = node;
   while (cur) {
+    if (cur.type === NODE_TYPES.gtl_define_block) {
+      return "STATGRAPH";
+    }
     if (cur.type === NODE_TYPES.template_define_block) {
       const kind = cur.childForFieldName("kind")?.text?.toUpperCase();
       if (kind === "TAGSET") return "DEFINE_TAGSET";
