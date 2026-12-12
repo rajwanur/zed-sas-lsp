@@ -369,6 +369,13 @@ export function handleResolve(item: CompletionItem): CompletionItem {
       item.detail = cleanDocText(help);
       item.documentation = cleanDocText(help);
     }
+  } else if (data?.type === "color" && data.name) {
+    const hit = loadCatalogData().sasColors.find(
+      c => c.name.toUpperCase() === data.name!.toUpperCase(),
+    );
+    if (hit) {
+      item.detail = hit.hex ? `SAS Color (${hit.hex})` : "SAS Color";
+    }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
     if (PROC_CATALOG[upper]) {
@@ -974,6 +981,30 @@ function appendZoneStatements(
         detail: opt.description ? cleanDocText(opt.description) : undefined,
         data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName },
       });
+    }
+  }
+
+  // Color-typed option values (SAS/GRAPH, ODS Styles, SG*, GTL)
+  const COLOR_OPTION_RE =
+    /^(?:c|color|bcolor|cback|ctext|cframe|coutline|cfill|cbypass|caxis|cby|cfreq|chigh|clow|cpattern|csymbol|foreground|background|backgroundcolor|bordercolor|linecolor|fillcolor|textcolor|markercolor|datacolors|datacontrastcolors|colormodel)$/i;
+  if ((stmtInfo?.afterEquals || stmtInfo?.insideParensOfOption) && stmtInfo.currentOption) {
+    const stmtOpts = stmtInfo.stmtName
+      ? getGlobalStatementOptions(stmtInfo.stmtName, data)
+      : [];
+    const hitOpt = stmtOpts.find(
+      o => o.name.replace(/=+$/, "").toUpperCase() === stmtInfo.currentOption,
+    );
+    const isColorOpt =
+      hitOpt?.serverEntry?.type === "C" || COLOR_OPTION_RE.test(stmtInfo.currentOption);
+    if (isColorOpt) {
+      for (const c of data.sasColors) {
+        addItem({
+          label: c.name,
+          kind: CompletionItemKind.Color,
+          detail: c.hex || "SAS Color",
+          data: { type: "color", name: c.name },
+        });
+      }
     }
   }
 }

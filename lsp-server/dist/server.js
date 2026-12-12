@@ -9287,6 +9287,13 @@ var NODE_TYPES = {
   options_statement: "options_statement",
   title_statement: "title_statement",
   footnote_statement: "footnote_statement",
+  goptions_statement: "goptions_statement",
+  axis_statement: "axis_statement",
+  legend_statement: "legend_statement",
+  pattern_statement: "pattern_statement",
+  symbol_statement: "symbol_statement",
+  note_statement: "note_statement",
+  graph_option_key: "graph_option_key",
   ods_statement: "ods_statement",
   ods_destination: "ods_destination",
   ods_option: "ods_option",
@@ -20624,6 +20631,21 @@ function loadCatalogData(dataRootOverride) {
   const styleAttributes = indexStatementOptionsFile(
     path.join(serverData, "StyleAttributes.json")
   );
+  const sasColors = [];
+  const colorFile = readJSON(
+    path.join(serverData, "SASColorValues.json")
+  );
+  if (colorFile?.Color?.Values) {
+    for (const [k, raw] of Object.entries(colorFile.Color.Values)) {
+      if (!k.startsWith("@Value") || typeof raw !== "string") continue;
+      const eq = raw.indexOf("=");
+      if (eq > 0) {
+        sasColors.push({ name: raw.slice(0, eq).trim(), hex: raw.slice(eq + 1).trim() });
+      } else {
+        sasColors.push({ name: raw.trim(), hex: "" });
+      }
+    }
+  }
   const macroDefOptions = indexStatementOptionsFile(
     path.join(serverData, "MacroDefinitionOptions.json")
   );
@@ -20659,6 +20681,7 @@ function loadCatalogData(dataRootOverride) {
     styleAttributes,
     styleElements: indexServerData("StyleElements.json"),
     styleLocations: indexServerDataSplit("StyleLocations.json"),
+    sasColors,
     statementOptions,
     serverDataProcedures,
     interactiveProcs,
@@ -20801,6 +20824,21 @@ function buildCatalog(overlay, dataRootOverride) {
   };
   if (!dataRootOverride) mergedCache = merged;
   return merged;
+}
+function normalizeNumberedStatement(raw) {
+  const upper = raw.trim().toUpperCase();
+  const m = upper.match(/^(TITLE|FOOTNOTE|AXIS|LEGEND|PATTERN|SYMBOL)(\d+)$/);
+  if (!m) return upper;
+  const n = Number.parseInt(m[2], 10);
+  const limits = {
+    TITLE: 10,
+    FOOTNOTE: 10,
+    AXIS: 99,
+    LEGEND: 99,
+    PATTERN: 255,
+    SYMBOL: 255
+  };
+  return n >= 1 && n <= limits[m[1]] ? m[1] : upper;
 }
 function findPubsdataStatement(procDoc, stmtName) {
   if (!procDoc?.statements) return void 0;
@@ -23739,6 +23777,18 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
     }
     const node = rawNode.isNamed ? rawNode : rawNode.parent;
     if (!node) return null;
+    if (node.type === NODE_TYPES.graph_option_key || node.parent?.type === NODE_TYPES.graph_option_key) {
+      const keyNode = node.type === NODE_TYPES.graph_option_key ? node : node.parent;
+      const stmtAnc = nearestStatementAncestor(keyNode);
+      const rawStmt = stmtAnc?.children[0]?.text ?? "";
+      return {
+        name: keyNode.text,
+        kind: SYMBOL_KINDS.OPTION,
+        range: cleanNodeRange(keyNode, docText),
+        contextProc: enclosingProcName(keyNode),
+        contextStmt: rawStmt ? normalizeNumberedStatement(rawStmt) : void 0
+      };
+    }
     if (node.type === NODE_TYPES.ods_destination || node.parent?.type === NODE_TYPES.ods_destination) {
       const destNode = node.type === NODE_TYPES.ods_destination ? node : node.parent;
       return {
@@ -24003,7 +24053,7 @@ function enclosingStatementInfo(ancestors, docText, position) {
   } else {
     const first = stmtNode.children[0];
     if (first && /^[a-zA-Z_%][a-zA-Z0-9_]*$/.test(first.text)) {
-      stmtName = first.text.toUpperCase();
+      stmtName = normalizeNumberedStatement(first.text);
     }
   }
   const lines = docText.split(/\r?\n/);
@@ -24822,6 +24872,13 @@ function handleResolve(item) {
       item.detail = cleanDocText(help);
       item.documentation = cleanDocText(help);
     }
+  } else if (data?.type === "color" && data.name) {
+    const hit = loadCatalogData().sasColors.find(
+      (c) => c.name.toUpperCase() === data.name.toUpperCase()
+    );
+    if (hit) {
+      item.detail = hit.hex ? `SAS Color (${hit.hex})` : "SAS Color";
+    }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
     if (PROC_CATALOG[upper]) {
@@ -25350,6 +25407,24 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         detail: opt.description ? cleanDocText(opt.description) : void 0,
         data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName }
       });
+    }
+  }
+  const COLOR_OPTION_RE = /^(?:c|color|bcolor|cback|ctext|cframe|coutline|cfill|cbypass|caxis|cby|cfreq|chigh|clow|cpattern|csymbol|foreground|background|backgroundcolor|bordercolor|linecolor|fillcolor|textcolor|markercolor|datacolors|datacontrastcolors|colormodel)$/i;
+  if ((stmtInfo?.afterEquals || stmtInfo?.insideParensOfOption) && stmtInfo.currentOption) {
+    const stmtOpts = stmtInfo.stmtName ? getGlobalStatementOptions(stmtInfo.stmtName, data) : [];
+    const hitOpt = stmtOpts.find(
+      (o) => o.name.replace(/=+$/, "").toUpperCase() === stmtInfo.currentOption
+    );
+    const isColorOpt = hitOpt?.serverEntry?.type === "C" || COLOR_OPTION_RE.test(stmtInfo.currentOption);
+    if (isColorOpt) {
+      for (const c of data.sasColors) {
+        addItem({
+          label: c.name,
+          kind: import_node4.CompletionItemKind.Color,
+          detail: c.hex || "SAS Color",
+          data: { type: "color", name: c.name }
+        });
+      }
     }
   }
 }
@@ -26737,7 +26812,7 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
     }
     case SYMBOL_KINDS.STATEMENT:
     case SYMBOL_KINDS.KEYWORD: {
-      const upper = cursor.name.toUpperCase();
+      const upper = normalizeNumberedStatement(cursor.name);
       if (cursor.contextStmt === "ODS") {
         const odsKey = upper.startsWith("ODS ") ? upper : `ODS ${upper}`;
         const normalizedOds = odsKey.startsWith("ODS TAGSETS.") && odsKey !== "ODS TAGSETS.RTF" ? "ODS MARKUP" : odsKey;

@@ -219,6 +219,7 @@ export interface LoadedCatalogData {
   styleAttributes: Map<string, ServerOptionEntry>; // StyleAttributes.json
   styleElements: Map<string, string>; // StyleElements.json
   styleLocations: Map<string, string>; // StyleLocations.json
+  sasColors: Array<{ name: string; hex: string }>; // SASColorValues.json
   /**
    * server-data/Statements/<NAME>.json: uppercase statement name →
    * map of UPPERCASE option name (without trailing '=') → ServerOptionEntry.
@@ -454,6 +455,22 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     path.join(serverData, "StyleAttributes.json"),
   );
 
+  const sasColors: Array<{ name: string; hex: string }> = [];
+  const colorFile = readJSON<{ Color?: { Values?: Record<string, string> } }>(
+    path.join(serverData, "SASColorValues.json"),
+  );
+  if (colorFile?.Color?.Values) {
+    for (const [k, raw] of Object.entries(colorFile.Color.Values)) {
+      if (!k.startsWith("@Value") || typeof raw !== "string") continue;
+      const eq = raw.indexOf("=");
+      if (eq > 0) {
+        sasColors.push({ name: raw.slice(0, eq).trim(), hex: raw.slice(eq + 1).trim() });
+      } else {
+        sasColors.push({ name: raw.trim(), hex: "" });
+      }
+    }
+  }
+
   const macroDefOptions = indexStatementOptionsFile(
     path.join(serverData, "MacroDefinitionOptions.json"),
   );
@@ -498,6 +515,7 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     styleAttributes,
     styleElements: indexServerData("StyleElements.json"),
     styleLocations: indexServerDataSplit("StyleLocations.json"),
+    sasColors,
     statementOptions,
     serverDataProcedures,
     interactiveProcs,
@@ -748,9 +766,25 @@ export function __resetMergedCatalogCacheForTests(): void {
   __resetCatalogCacheForTests();
 }
 
-// ---------------------------------------------------------------------------
-// Statement & option lookup helpers (Stage 1).
-// ---------------------------------------------------------------------------
+/**
+ * Normalize numbered SAS/GRAPH & TITLE/FOOTNOTE statement names
+ * (e.g. `AXIS1` -> `AXIS`, `SYMBOL12` -> `SYMBOL`, `TITLE2` -> `TITLE`).
+ */
+export function normalizeNumberedStatement(raw: string): string {
+  const upper = raw.trim().toUpperCase();
+  const m = upper.match(/^(TITLE|FOOTNOTE|AXIS|LEGEND|PATTERN|SYMBOL)(\d+)$/);
+  if (!m) return upper;
+  const n = Number.parseInt(m[2], 10);
+  const limits: Record<string, number> = {
+    TITLE: 10,
+    FOOTNOTE: 10,
+    AXIS: 99,
+    LEGEND: 99,
+    PATTERN: 255,
+    SYMBOL: 255,
+  };
+  return n >= 1 && n <= limits[m[1]] ? m[1] : upper;
+}
 
 /**
  * Find a statement inside a pubsdata procedure doc by canonical name or alias

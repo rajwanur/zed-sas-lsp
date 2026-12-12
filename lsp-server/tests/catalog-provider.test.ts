@@ -251,4 +251,15 @@ describe("catalog-provider — pinned regression entries", () => {
     expect(data.serverDataProcedures.get("DEFINE_TAGSET")?.size).toBeGreaterThanOrEqual(20);
     expect(data.serverDataProcedures.get("DEFINE_EVENT")?.size).toBeGreaterThanOrEqual(25);
   });
+
+  it("loads Stage 4 SASColorValues (408 colors) and normalizes numbered statements", async () => {
+    const { normalizeNumberedStatement } = await import("../src/catalog-provider.js");
+    const data = freshLoad();
+    expect(data.sasColors.length).toBeGreaterThanOrEqual(400);
+    expect(data.statementOptions.get("GOPTIONS")?.size).toBeGreaterThanOrEqual(150);
+    expect(data.statementOptions.get("AXIS")?.size).toBeGreaterThanOrEqual(20);
+    expect(normalizeNumberedStatement("axis1")).toBe("AXIS");
+    expect(normalizeNumberedStatement("symbol255")).toBe("SYMBOL");
+    expect(normalizeNumberedStatement("title10")).toBe("TITLE");
+  });
 });

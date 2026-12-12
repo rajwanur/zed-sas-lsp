@@ -497,5 +497,20 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       expect(optHover).not.toBeNull();
       expect((optHover!.contents as { value: string }).value).toContain("ODS HTML5 option");
     });
+
+    it("resolves numbered SAS/GRAPH statements (AXIS1, SYMBOL2) and their options", () => {
+      const graphCode = "goptions device=png;\naxis1 label=(a=90 'Y');\nsymbol2 value=dot color=blue;\n";
+      const goptHover = hover(graphCode, 0, 10);
+      expect(goptHover).not.toBeNull();
+      expect((goptHover!.contents as { value: string }).value).toContain("GOPTIONS statement option");
+
+      const axisHover = hover(graphCode, 1, 7);
+      expect(axisHover).not.toBeNull();
+      expect((axisHover!.contents as { value: string }).value).toContain("AXIS statement option");
+
+      const symHover = hover(graphCode, 2, 10);
+      expect(symHover).not.toBeNull();
+      expect((symHover!.contents as { value: string }).value).toContain("SYMBOL statement option");
+    });
   });
 });
