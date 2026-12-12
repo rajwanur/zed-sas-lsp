@@ -10,6 +10,7 @@
 (fcmp_function_block) @fold
 (fcmp_subroutine_block) @fold
 (gtl_define_block) @fold
+(template_define_block) @fold
 (report_compute_statement) @fold
 
 ; Comments (multi-line folds cleanly; single-line is a no-op)

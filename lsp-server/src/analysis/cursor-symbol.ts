@@ -124,6 +124,11 @@ function nearestStatementAncestor(node: SyntaxNode | null): SyntaxNode | null {
 export function enclosingProcName(node: SyntaxNode | null): string | undefined {
   let cur: SyntaxNode | null = node;
   while (cur) {
+    if (cur.type === NODE_TYPES.template_define_block) {
+      const kind = cur.childForFieldName("kind")?.text?.toUpperCase();
+      if (kind === "TAGSET") return "DEFINE_TAGSET";
+      if (kind === "EVENT") return "DEFINE_EVENT";
+    }
     if (cur.type === NODE_TYPES.proc_generic_step) {
       const nameNode = cur.childForFieldName("name");
       if (nameNode) return nameNode.text;
@@ -323,6 +328,33 @@ export function identifyCursorSymbol(
     // Walk up from punctuation tokens ('&', '%', '(') to first named ancestor
     const node = rawNode.isNamed ? rawNode : rawNode.parent;
     if (!node) return null;
+
+    // ODS destination and ODS option keys
+    if (node.type === NODE_TYPES.ods_destination || node.parent?.type === NODE_TYPES.ods_destination) {
+      const destNode =
+        node.type === NODE_TYPES.ods_destination ? node : node.parent!;
+      return {
+        name: destNode.text,
+        kind: SYMBOL_KINDS.STATEMENT,
+        range: cleanNodeRange(destNode, docText),
+        contextStmt: "ODS",
+      };
+    }
+    if (node.type === NODE_TYPES.ods_option_key || node.parent?.type === NODE_TYPES.ods_option_key) {
+      const keyNode =
+        node.type === NODE_TYPES.ods_option_key ? node : node.parent!;
+      let odsStmt: SyntaxNode | null = keyNode;
+      while (odsStmt && odsStmt.type !== NODE_TYPES.ods_statement) {
+        odsStmt = odsStmt.parent;
+      }
+      const dest = odsStmt?.childForFieldName("destination")?.text ?? "";
+      return {
+        name: keyNode.text,
+        kind: SYMBOL_KINDS.OPTION,
+        range: cleanNodeRange(keyNode, docText),
+        contextStmt: dest ? `ODS ${dest.toUpperCase()}` : "ODS",
+      };
+    }
 
     // Case 1: macro_variable_reference (whether cursor is on `&` or on the identifier)
     const macroVarNode =
@@ -624,6 +656,7 @@ const ZONE_NODE_TYPES: Record<string, Zone> = {
   [NODE_TYPES.fcmp_subroutine_block]: "data",
   [NODE_TYPES.proc_step]: "proc",
   [NODE_TYPES.gtl_define_block]: "proc",
+  [NODE_TYPES.template_define_block]: "proc",
   [NODE_TYPES.macro_definition]: "macro",
   [NODE_TYPES.macro_do_block]: "macro",
 };

@@ -65,6 +65,10 @@ export function handleCompletion(
   if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
     const doc = documents.get(params.textDocument.uri);
     if (!doc) return null;
+    const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
+    if (/\bods\s+tagsets\.$/i.test(linePrefix)) {
+      return getOdsTagsetCompletions();
+    }
     const hashItems = getHashMethodCompletions(doc, params.position);
     if (hashItems) return hashItems;
     return getDatasetCompletions(doc, params.position, symbolIndex);
@@ -76,17 +80,26 @@ export function handleCompletion(
     if (/\b(?:call|%syscall)\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
       return getCallRoutineCompletions();
     }
+    if (/^\s*ods\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
+      return getOdsDestinationCompletions();
+    }
   }
 
-  const { zone, procName, stmtInfo, isMacroDefOptions, formatContext } = computeZoneAndProc(
-    documents,
-    params,
-    parser,
+  const { zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext } =
+    computeZoneAndProc(documents, params, parser);
+  return getDefaultCompletions(
+    zone,
+    procName,
+    stmtInfo,
+    isMacroDefOptions,
+    formatContext,
+    odsDest,
+    styleContext,
   );
-  return getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext);
 }
 
 type FormatContext = "format" | "informat" | null;
+type StyleContext = "location" | "attribute" | "element" | null;
 
 function computeZoneAndProc(
   documents: TextDocuments<TextDocument>,
@@ -98,6 +111,8 @@ function computeZoneAndProc(
   stmtInfo?: EnclosingStatementInfo;
   isMacroDefOptions?: boolean;
   formatContext?: FormatContext;
+  odsDest?: string;
+  styleContext?: StyleContext;
 } {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return { zone: "global" };
@@ -112,8 +127,14 @@ function computeZoneAndProc(
   const zone = classifyZone(ancestors);
   let procName: string | undefined;
   if (zone === "proc") {
-    const procStep = ancestors.find(n => n.type === NODE_TYPES.proc_generic_step);
-    procName = procStep?.childForFieldName("name")?.text;
+    const templateBlock = ancestors.find(n => n.type === NODE_TYPES.template_define_block);
+    const templateKind = templateBlock?.childForFieldName("kind")?.text?.toUpperCase();
+    if (templateKind === "TAGSET") procName = "DEFINE_TAGSET";
+    else if (templateKind === "EVENT") procName = "DEFINE_EVENT";
+    else {
+      const procStep = ancestors.find(n => n.type === NODE_TYPES.proc_generic_step);
+      procName = procStep?.childForFieldName("name")?.text;
+    }
   }
   const stmtInfo = enclosingStatementInfo(ancestors, text, params.position);
 
@@ -147,7 +168,25 @@ function computeZoneAndProc(
     }
   }
 
-  return { zone, procName, stmtInfo, isMacroDefOptions, formatContext };
+  // Detect ODS destination
+  const odsStmt = ancestors.find(n => n.type === NODE_TYPES.ods_statement);
+  const odsDest = odsStmt?.childForFieldName("destination")?.text?.toUpperCase();
+
+  // Detect STYLE(...) / STYLE=[...] / DEFINE STYLE context
+  let styleContext: StyleContext = null;
+  const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
+  if (/\bstyle\s*\([^)]*$/i.test(linePrefix)) {
+    styleContext = "location";
+  } else if (/\bstyle(?:\([^)]*\))?\s*=\s*[\[{][^\]}]*$/i.test(linePrefix)) {
+    styleContext = "attribute";
+  } else {
+    const tmpl = ancestors.find(n => n.type === NODE_TYPES.template_define_block);
+    if (tmpl?.childForFieldName("kind")?.text?.toUpperCase() === "STYLE") {
+      styleContext = linePrefix.includes("/") ? "attribute" : "element";
+    }
+  }
+
+  return { zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext };
 }
 
 export function handleResolve(item: CompletionItem): CompletionItem {
@@ -293,6 +332,43 @@ export function handleResolve(item: CompletionItem): CompletionItem {
       item.detail = cleanDocText(help);
       item.documentation = cleanDocText(help);
     }
+  } else if (data?.type === "ods_tagset" && data.name) {
+    const help = loadCatalogData().odsTagsets.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "ods_dest" && data.name) {
+    const d = loadCatalogData();
+    const key = data.name.toUpperCase().startsWith("ODS ")
+      ? data.name.toUpperCase()
+      : `ODS ${data.name.toUpperCase()}`;
+    const help =
+      d.pubsdataStatements.get(key)?.description ??
+      d.serverDataProcedures.get("ODS")?.get(key)?.help ??
+      d.globalProcedureStatements.get(key);
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "style_attr" && data.name) {
+    const opt = loadCatalogData().styleAttributes.get(data.name.replace(/=+$/, "").toUpperCase());
+    if (opt?.help) {
+      item.detail = cleanDocText(opt.help);
+      item.documentation = cleanDocText(opt.help);
+    }
+  } else if (data?.type === "style_elem" && data.name) {
+    const help = loadCatalogData().styleElements.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "style_loc" && data.name) {
+    const help = loadCatalogData().styleLocations.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
     if (PROC_CATALOG[upper]) {
@@ -429,6 +505,50 @@ function getHashMethodCompletions(
   return items;
 }
 
+function getOdsTagsetCompletions(): CompletionItem[] {
+  const data = loadCatalogData();
+  const items: CompletionItem[] = [];
+  for (const [name, help] of data.odsTagsets.entries()) {
+    items.push({
+      label: name,
+      kind: CompletionItemKind.Module,
+      detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "ODS Tagset",
+      data: { type: "ods_tagset", name },
+    });
+  }
+  return items;
+}
+
+function getOdsDestinationCompletions(): CompletionItem[] {
+  const data = loadCatalogData();
+  const items: CompletionItem[] = [];
+  const seen = new Set<string>();
+  const addDest = (raw: string, help?: string) => {
+    const clean = raw.replace(/^ODS\s+/i, "").trim();
+    const upper = clean.toUpperCase();
+    if (!clean || seen.has(upper)) return;
+    seen.add(upper);
+    items.push({
+      label: clean,
+      kind: CompletionItemKind.Keyword,
+      detail: help ? cleanDocText(help).split(/\r?\n/)[0] : undefined,
+      data: { type: "ods_dest", name: clean },
+    });
+  };
+
+  for (const [key, stmt] of data.pubsdataStatements.entries()) {
+    if (/^ODS\b/i.test(key)) addDest(stmt.name ?? key, stmt.description);
+  }
+  const sdOds = data.serverDataProcedures.get("ODS");
+  if (sdOds) {
+    for (const [key, stmt] of sdOds.entries()) {
+      addDest(stmt.name ?? key, stmt.help);
+    }
+  }
+  addDest("TAGSETS.", "ODS Markup Tagset destination");
+  return items;
+}
+
 function getMacroVariableCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
   const items: CompletionItem[] = [];
   const seen = new Set<string>();
@@ -512,6 +632,8 @@ function getDefaultCompletions(
   stmtInfo?: EnclosingStatementInfo,
   isMacroDefOptions?: boolean,
   formatContext?: FormatContext,
+  odsDest?: string,
+  styleContext?: StyleContext,
 ): CompletionItem[] {
   const items: CompletionItem[] = [];
 
@@ -545,7 +667,16 @@ function getDefaultCompletions(
     });
   }
 
-  appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext);
+  appendZoneStatements(
+    items,
+    zone,
+    procName,
+    stmtInfo,
+    isMacroDefOptions,
+    formatContext,
+    odsDest,
+    styleContext,
+  );
   return items;
 }
 
@@ -556,6 +687,8 @@ function appendZoneStatements(
   stmtInfo?: EnclosingStatementInfo,
   isMacroDefOptions?: boolean,
   formatContext?: FormatContext,
+  odsDest?: string,
+  styleContext?: StyleContext,
 ): void {
   const data = loadCatalogData();
   const byKey = new Map<string, CompletionItem>();
@@ -699,6 +832,79 @@ function appendZoneStatements(
           data: { type: "ds2_keyword", name },
         });
       }
+    }
+    if (procUpper === "DEFINE_TAGSET" || procUpper === "DEFINE_EVENT") {
+      const sdMap = data.serverDataProcedures.get(procUpper);
+      if (sdMap) {
+        for (const [name, stmt] of sdMap.entries()) {
+          addItem({
+            label: name,
+            kind: CompletionItemKind.Keyword,
+            detail: stmt.help ? cleanDocText(stmt.help).split(/\r?\n/)[0] : undefined,
+            data: { type: "statement", name },
+          });
+        }
+      }
+    }
+  }
+
+  if (odsDest) {
+    const normalizedDest =
+      odsDest.startsWith("TAGSETS.") && odsDest !== "TAGSETS.RTF"
+        ? "ODS MARKUP"
+        : `ODS ${odsDest}`;
+    const pubOds = data.pubsdataStatements.get(normalizedDest);
+    if (pubOds?.arguments) {
+      for (const arg of pubOds.arguments) {
+        if (arg.name && !arg.placeholder) {
+          addItem({
+            label: arg.name,
+            kind: CompletionItemKind.Property,
+            detail: arg.description ? cleanDocText(arg.description) : undefined,
+            data: { type: "option", name: arg.name, stmtName: normalizedDest },
+          });
+        }
+      }
+    }
+    const sdOdsStmt = data.serverDataProcedures.get("ODS")?.get(normalizedDest);
+    if (sdOdsStmt) {
+      for (const opt of sdOdsStmt.options.values()) {
+        addItem({
+          label: opt.name,
+          kind: CompletionItemKind.Property,
+          detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : undefined,
+          data: { type: "option", name: opt.name, stmtName: "ODS" },
+        });
+      }
+    }
+  }
+
+  if (styleContext === "location") {
+    for (const [name, help] of data.styleLocations.entries()) {
+      addItem({
+        label: name,
+        kind: CompletionItemKind.EnumMember,
+        detail: help ? cleanDocText(help).split(/\r?\n/)[0] : undefined,
+        data: { type: "style_loc", name },
+      });
+    }
+  } else if (styleContext === "attribute") {
+    for (const opt of data.styleAttributes.values()) {
+      addItem({
+        label: opt.name,
+        kind: CompletionItemKind.Property,
+        detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : undefined,
+        data: { type: "style_attr", name: opt.name },
+      });
+    }
+  } else if (styleContext === "element") {
+    for (const [name, help] of data.styleElements.entries()) {
+      addItem({
+        label: name,
+        kind: CompletionItemKind.Class,
+        detail: help ? cleanDocText(help).split(/\r?\n/)[0] : undefined,
+        data: { type: "style_elem", name },
+      });
     }
   }
 

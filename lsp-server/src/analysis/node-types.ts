@@ -89,6 +89,7 @@ export const NODE_TYPES = {
   fcmp_function_block: "fcmp_function_block",
   fcmp_subroutine_block: "fcmp_subroutine_block",
   gtl_define_block: "gtl_define_block",
+  template_define_block: "template_define_block",
   report_compute_statement: "report_compute_statement",
   sql_into_clause: "sql_into_clause",
   sql_select_statement: "sql_select_statement",
@@ -108,6 +109,10 @@ export const NODE_TYPES = {
   options_statement: "options_statement",
   title_statement: "title_statement",
   footnote_statement: "footnote_statement",
+  ods_statement: "ods_statement",
+  ods_destination: "ods_destination",
+  ods_option: "ods_option",
+  ods_option_key: "ods_option_key",
   x_statement: "x_statement",
 
   // Comments

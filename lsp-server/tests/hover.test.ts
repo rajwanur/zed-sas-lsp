@@ -486,5 +486,16 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       expect(macroOptHover).not.toBeNull();
       expect((macroOptHover!.contents as { value: string }).value).toContain("Macro definition option");
     });
+
+    it("resolves ODS destinations and ODS option keys", () => {
+      const odsCode = 'ods html5 file="out.html" style=htmlblue;\n';
+      const destHover = hover(odsCode, 0, 5);
+      expect(destHover).not.toBeNull();
+      expect((destHover!.contents as { value: string }).value.toUpperCase()).toContain("HTML5");
+
+      const optHover = hover(odsCode, 0, 11);
+      expect(optHover).not.toBeNull();
+      expect((optHover!.contents as { value: string }).value).toContain("ODS HTML5 option");
+    });
   });
 });
