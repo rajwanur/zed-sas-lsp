@@ -210,6 +210,11 @@ export interface LoadedCatalogData {
   sqlKeywords: Map<string, string>; // SQLKeywords.json
   globalProcedureStatements: Map<string, string>; // SASGlobalProcedureStatements.json
   statisticsKeywords: Map<string, string>; // StatisticsKeywords.json
+  hashPackageMethods: Map<string, string>; // HashPackageMethods.json
+  ds2Functions: Map<string, string>; // DS2Functions.json
+  ds2Keywords: Map<string, string>; // DS2Keywords.json
+  armMacros: Map<string, string>; // SASARMMacros.json
+  macroDefOptions: Map<string, ServerOptionEntry>; // MacroDefinitionOptions.json
   /**
    * server-data/Statements/<NAME>.json: uppercase statement name →
    * map of UPPERCASE option name (without trailing '=') → ServerOptionEntry.
@@ -422,6 +427,11 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
 
   const serverDataProcedures = new Map<string, Map<string, ServerProcedureStatement>>();
   serverDataProcedures.set("DATA", loadServerDataProc("DATA.json"));
+  serverDataProcedures.set("MACRO", loadServerDataProc("MACRO.json"));
+
+  const macroDefOptions = indexStatementOptionsFile(
+    path.join(serverData, "MacroDefinitionOptions.json"),
+  );
 
   // Interactive PROCs from pubsdata + SQL/GMAP.
   const interactiveProcs = new Set<string>(["SQL", "GMAP"]);
@@ -454,6 +464,11 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     sqlKeywords: indexServerData("SQLKeywords.json"),
     globalProcedureStatements: indexServerData("SASGlobalProcedureStatements.json"),
     statisticsKeywords: indexServerData("StatisticsKeywords.json"),
+    hashPackageMethods: indexServerData("HashPackageMethods.json"),
+    ds2Functions: indexServerData("DS2Functions.json"),
+    ds2Keywords: indexServerData("DS2Keywords.json"),
+    armMacros: indexServerData("SASARMMacros.json"),
+    macroDefOptions,
     statementOptions,
     serverDataProcedures,
     interactiveProcs,

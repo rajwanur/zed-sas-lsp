@@ -186,6 +186,30 @@ export function handleHover(
           ),
         );
       }
+      const hashHelp = data.hashPackageMethods.get(upper);
+      if (hashHelp) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "number", description: hashHelp },
+            undefined,
+            "hash package method",
+          ),
+        );
+      }
+      if (cursor.contextProc?.toUpperCase() === "DS2") {
+        const ds2Help = data.ds2Functions.get(upper);
+        if (ds2Help) {
+          return buildHover(
+            cursor.range,
+            renderFunctionHover(
+              { name: upper, params: [], returnType: "any", description: ds2Help },
+              undefined,
+              "DS2 function",
+            ),
+          );
+        }
+      }
       const fcmpEntry = symbolIndex
         .lookup(cursor.name)
         .find(e => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
@@ -207,6 +231,16 @@ export function handleHover(
               renderOptionHover(perProc.name, perProc.help, `PROC ${cursor.contextProc.toUpperCase()} option`),
             );
           }
+        }
+      }
+
+      if (cursor.contextStmt === "%MACRO") {
+        const macroOpt = data.macroDefOptions.get(upper);
+        if (macroOpt) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(macroOpt.name, macroOpt.help, "Macro definition option"),
+          );
         }
       }
 
@@ -294,6 +328,15 @@ export function handleHover(
       if (stmt) {
         return buildHover(cursor.range, renderStatementHover(stmt));
       }
+      if (cursor.contextProc?.toUpperCase() === "DS2") {
+        const ds2Kw = data.ds2Keywords.get(upper);
+        if (ds2Kw) {
+          return buildHover(
+            cursor.range,
+            renderStatementHover({ name: upper, description: ds2Kw }),
+          );
+        }
+      }
       const flatStmtHelp =
         data.dataStepStatements.get(upper) ??
         data.globalStatements.get(upper) ??
@@ -325,11 +368,18 @@ export function handleHover(
           ]),
         );
       }
-      const autocallHelp = data.autocallMacros.get(cursor.name.toUpperCase());
+      const macroUpper = cursor.name.toUpperCase();
+      const autocallHelp =
+        data.autocallMacros.get(macroUpper) ??
+        data.armMacros.get(macroUpper) ??
+        data.armMacros.get(`%${macroUpper}`);
       if (autocallHelp) {
+        const label = data.armMacros.has(macroUpper) || data.armMacros.has(`%${macroUpper}`)
+          ? "ARM macro"
+          : "autocall macro";
         return buildHover(
           cursor.range,
-          renderUserSymbolHover(`%${cursor.name.toUpperCase()}`, "autocall macro", [
+          renderUserSymbolHover(`%${macroUpper}`, label, [
             cleanDocText(autocallHelp),
           ]),
         );

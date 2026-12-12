@@ -466,4 +466,93 @@ describe("Completion Handler", () => {
       expect(result!.some(i => i.label.toUpperCase().replace(/=$/, "") === "OBS" && i.kind === CompletionItemKind.Property)).toBe(true);
     });
   });
+
+  describe("Stage 2 completions (CALL routines, Hash methods, DS2, %MACRO /, Formats)", () => {
+    it("offers CALL routines after CALL keyword and resolves docs", () => {
+      const code = "data _null_;\n  call \nrun;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const result = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 7 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(result).not.toBeNull();
+      const sortn = result!.find(i => i.label === "SORTN");
+      expect(sortn).toBeDefined();
+      expect(handleResolve(sortn!).detail).toBeTruthy();
+    });
+
+    it("offers HashPackageMethods on `.` trigger for a declared hash object", () => {
+      const code = "data _null_;\n  declare hash h(dataset:'sashelp.class');\n  h.\nrun;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const result = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 2, character: 4 },
+          context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "." },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(result).not.toBeNull();
+      expect(result!.some(i => i.label === "DEFINEKEY" && i.kind === CompletionItemKind.Method)).toBe(true);
+      expect(result!.some(i => i.label === "FIND" && i.kind === CompletionItemKind.Method)).toBe(true);
+    });
+
+    it("offers DS2 functions/keywords inside PROC DS2 and %MACRO options after `/`", () => {
+      const ds2Code = "proc ds2;\n  \nquit;\n";
+      const ds2Files = new Map<string, string>([["file:///test.sas", ds2Code]]);
+      const ds2Res = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 2 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(ds2Files),
+        createMockDocuments(ds2Files),
+        parser,
+      );
+      expect(ds2Res).not.toBeNull();
+      expect(ds2Res!.some(i => (i.data as any)?.type === "ds2_function")).toBe(true);
+      expect(ds2Res!.some(i => (i.data as any)?.type === "ds2_keyword")).toBe(true);
+
+      const macroCode = "%macro foo(x) / ;\n%mend;\n";
+      const macroFiles = new Map<string, string>([["file:///test.sas", macroCode]]);
+      const macroRes = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 0, character: 16 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(macroFiles),
+        createMockDocuments(macroFiles),
+        parser,
+      );
+      expect(macroRes).not.toBeNull();
+      expect(macroRes!.some(i => i.label.toUpperCase() === "PARMBUFF")).toBe(true);
+    });
+
+    it("offers SASFormats inside FORMAT statement", () => {
+      const code = "data a;\n  format x ;\nrun;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const result = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 11 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(result).not.toBeNull();
+      expect(result!.some(i => (i.data as any)?.type === "format")).toBe(true);
+    });
+  });
 });

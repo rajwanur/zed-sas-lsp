@@ -187,5 +187,25 @@ describe("Signature Help Handler", () => {
       expect(result).not.toBeNull();
       expect(result!.signatures[0].label).toContain("%SCAN(");
     });
+
+    it("returns signature help for CALL routines and hash package methods", () => {
+      const callCode = "data _null_;\n  call symputx('a', \nrun;\n";
+      const callRes = handleSignatureHelp(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 20 } },
+        createMockDocuments(new Map([["file:///test.sas", callCode]])),
+        parser,
+      );
+      expect(callRes).not.toBeNull();
+      expect(callRes!.signatures[0].label.toUpperCase()).toContain("SYMPUTX");
+
+      const hashCode = "data _null_;\n  declare hash h();\n  rc = h.add(\nrun;\n";
+      const hashRes = handleSignatureHelp(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 2, character: 13 } },
+        createMockDocuments(new Map([["file:///test.sas", hashCode]])),
+        parser,
+      );
+      expect(hashRes).not.toBeNull();
+      expect(hashRes!.signatures[0].label.toUpperCase()).toContain("ADD");
+    });
   });
 });

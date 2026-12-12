@@ -474,5 +474,17 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       expect(optHover).not.toBeNull();
       expect((optHover!.contents as { value: string }).value).toContain("OPTIONS statement option");
     });
+
+    it("resolves hash package methods and %MACRO / options", () => {
+      const hashCode = "data _null_;\n  declare hash h();\n  rc = h.definekey('id');\nrun;\n";
+      const hashHover = hover(hashCode, 2, 11);
+      expect(hashHover).not.toBeNull();
+      expect((hashHover!.contents as { value: string }).value).toContain("hash package method");
+
+      const macroOptCode = "%macro foo(x) / parmbuff;\n%mend foo;\n";
+      const macroOptHover = hover(macroOptCode, 0, 17);
+      expect(macroOptHover).not.toBeNull();
+      expect((macroOptHover!.contents as { value: string }).value).toContain("Macro definition option");
+    });
   });
 });
