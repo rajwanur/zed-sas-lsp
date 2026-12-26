@@ -11,6 +11,7 @@ import { loadCatalogData } from "./catalog-provider.js";
 import { SymbolIndex } from "./symbol-index.js";
 import { SYMBOL_KINDS } from "./analysis/node-types.js";
 import { cleanDocText, cleanSyntaxHelp, decodeHtmlEntities } from "./doc-renderer.js";
+import { customMacroRegistry } from "./custom-macros.js";
 
 /**
  * Per COMP-03: Signature help handler for built-in SAS functions,
@@ -117,6 +118,29 @@ export function handleSignatureHelp(
           activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0,
         };
       }
+    }
+
+    const customMacro = customMacroRegistry.get(name);
+    if (customMacro) {
+      const macroParams = customMacro.parameters ?? [];
+      const paramLabels = macroParams.map(p =>
+        p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name,
+      );
+      const label = `%${customMacro.name}(${paramLabels.join(", ")})`;
+      const parameters = macroParams.map((p, idx) =>
+        ParameterInformation.create(paramLabels[idx], p.description),
+      );
+      return {
+        signatures: [
+          {
+            label,
+            documentation: customMacro.description,
+            parameters,
+          },
+        ],
+        activeSignature: 0,
+        activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0,
+      };
     }
 
     const pubMacro =

@@ -9,7 +9,7 @@ completion and signature help (and, later, hover documentation).
 | Field | Value |
 |---|---|
 | **Upstream repo** | https://github.com/sassoftware/vscode-sas-extension |
-| **Tag adopted** | `v1.20.0` |
+| **Tag adopted** | `v1.20.0` (verified catalog parity with `v1.22.0` in extension `v0.2.0`) |
 | **Commit hash** | `4d1928a88e9d7cacde87545d028738fd69ef9f6c` |
 | **Upstream commit date** | 2026-06-29 |
 | **Date adopted into MIC** | 2026-07-18 |

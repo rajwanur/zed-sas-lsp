@@ -152,15 +152,24 @@ export class SymbolIndex {
       } else if (kind === SYMBOL_KINDS.DATASET || kind === SYMBOL_KINDS.LIBRARY) {
         const root = parseText(text);
         if (!root) continue;
-        const dataNameNodes = findNodesByType(root, NODE_TYPES.data_name);
-        for (const dn of dataNameNodes) {
+
+        if (kind === SYMBOL_KINDS.LIBRARY) {
+          for (const stmt of findNodesByType(root, NODE_TYPES.libname_statement)) {
+            const nameNode = stmt.childForFieldName("name");
+            if (nameNode && nameNode.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(nameNode, text) });
+            }
+          }
+        }
+
+        for (const dn of findNodesByType(root, NODE_TYPES.data_name)) {
           const libraryField = dn.childForFieldName("library");
           const datasetField = dn.childForFieldName("dataset");
-          if (datasetField && datasetField.text.toLowerCase() === lowerName) {
+          if (kind === SYMBOL_KINDS.DATASET && datasetField && datasetField.text.toLowerCase() === lowerName) {
             addLocation({ uri, range: nodeToRange(datasetField, text) });
-          } else if (libraryField && libraryField.text.toLowerCase() === lowerName) {
+          } else if (kind === SYMBOL_KINDS.LIBRARY && libraryField && libraryField.text.toLowerCase() === lowerName) {
             addLocation({ uri, range: nodeToRange(libraryField, text) });
-          } else {
+          } else if (kind === SYMBOL_KINDS.DATASET && !datasetField && !libraryField) {
             const firstChild = dn.children[0];
             if (
               firstChild &&
@@ -169,6 +178,71 @@ export class SymbolIndex {
             ) {
               addLocation({ uri, range: nodeToRange(firstChild, text) });
             }
+          }
+        }
+
+        for (const dr of findNodesByType(root, NODE_TYPES.data_reference)) {
+          const ch = dr.children;
+          if (ch.length >= 3 && ch[1].type === ".") {
+            if (kind === SYMBOL_KINDS.LIBRARY && ch[0].text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(ch[0], text) });
+            } else if (kind === SYMBOL_KINDS.DATASET && ch[2].text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(ch[2], text) });
+            }
+          } else if (kind === SYMBOL_KINDS.DATASET && ch[0]?.type === NODE_TYPES.identifier && ch[0].text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(ch[0], text) });
+          }
+        }
+
+        for (const po of findNodesByType(root, NODE_TYPES.proc_option)) {
+          const key = po.children[0]?.text?.toLowerCase() ?? "";
+          if (!DATA_REF_KEY_SET.has(key)) continue;
+          const dotted = po.children.find(c => c.type === "dotted_identifier");
+          if (dotted) {
+            const base = dotted.childForFieldName("base");
+            const member = dotted.childForFieldName("member");
+            if (kind === SYMBOL_KINDS.LIBRARY && base?.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(base, text) });
+            } else if (kind === SYMBOL_KINDS.DATASET && member?.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(member, text) });
+            }
+          } else if (kind === SYMBOL_KINDS.DATASET) {
+            const eqIdx = po.children.findIndex(c => c.type === "=");
+            const val = eqIdx >= 0 ? po.children[eqIdx + 1] : undefined;
+            if (val?.type === NODE_TYPES.identifier && val.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(val, text) });
+            }
+          }
+        }
+
+        for (const sqlType of ["sql_table_ref", NODE_TYPES.sql_create_table, NODE_TYPES.sql_create_view]) {
+          for (const node of findNodesByType(root, sqlType)) {
+            for (let i = 0; i < node.children.length; i++) {
+              const c = node.children[i];
+              if (c.type !== NODE_TYPES.identifier || c.text.toLowerCase() !== lowerName) continue;
+              const prev = node.children[i - 1];
+              const next = node.children[i + 1];
+              if (kind === SYMBOL_KINDS.LIBRARY && next?.type === ".") {
+                addLocation({ uri, range: nodeToRange(c, text) });
+              } else if (kind === SYMBOL_KINDS.DATASET && prev?.type === ".") {
+                addLocation({ uri, range: nodeToRange(c, text) });
+              }
+            }
+          }
+        }
+      } else if (kind === SYMBOL_KINDS.FCMP_FUNCTION) {
+        const root = parseText(text);
+        if (!root) continue;
+        for (const fc of findNodesByType(root, NODE_TYPES.function_call)) {
+          const nameNode = fc.childForFieldName("name");
+          if (nameNode && nameNode.text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(nameNode, text) });
+          }
+        }
+        for (const cs of findNodesByType(root, NODE_TYPES.call_statement)) {
+          const nameNode = cs.childForFieldName("name");
+          if (nameNode && nameNode.text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(nameNode, text) });
           }
         }
       } else {
@@ -393,6 +467,86 @@ function extractSymbols(rootNode: SyntaxNode, uri: string, sourceText?: string):
     }
   }
 
+  // 3b. PROC SQL CREATE TABLE / CREATE VIEW & OUTPUT OUT= targets (DATASET kind)
+  for (const sqlType of [NODE_TYPES.sql_create_table, NODE_TYPES.sql_create_view]) {
+    for (const stmt of findNodesByType(rootNode, sqlType)) {
+      const ch = stmt.children;
+      // Pattern: create table|view <id1> [. <id2>] ...
+      if (ch.length >= 3 && ch[2]?.type === NODE_TYPES.identifier) {
+        if (ch[3]?.type === "." && ch[4]?.type === NODE_TYPES.identifier) {
+          entries.push({
+            name: ch[4].text,
+            kind: SYMBOL_KINDS.DATASET,
+            uri,
+            range: nodeToRange(ch[4], sourceText),
+            scope: ch[2].text.toLowerCase(),
+          });
+        } else {
+          entries.push({
+            name: ch[2].text,
+            kind: SYMBOL_KINDS.DATASET,
+            uri,
+            range: nodeToRange(ch[2], sourceText),
+            scope: "work",
+          });
+        }
+      }
+    }
+  }
+  for (const outStmt of findNodesByType(rootNode, NODE_TYPES.proc_output_statement)) {
+    const ref = outStmt.children.find(c => c.type === NODE_TYPES.data_reference);
+    if (ref) {
+      const ch = ref.children;
+      if (ch.length >= 3 && ch[1].type === ".") {
+        entries.push({
+          name: ch[2].text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(ch[2], sourceText),
+          scope: ch[0].text.toLowerCase(),
+        });
+      } else if (ch[0]?.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: ch[0].text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(ch[0], sourceText),
+          scope: "work",
+        });
+      }
+    }
+  }
+  for (const po of findNodesByType(rootNode, NODE_TYPES.proc_option)) {
+    const key = po.children[0]?.text?.toLowerCase() ?? "";
+    if (key !== "out" && key !== "out2" && key !== "dupout") continue;
+    const dotted = po.children.find(c => c.type === "dotted_identifier");
+    if (dotted) {
+      const base = dotted.childForFieldName("base");
+      const member = dotted.childForFieldName("member");
+      if (base && member) {
+        entries.push({
+          name: member.text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(member, sourceText),
+          scope: base.text.toLowerCase(),
+        });
+      }
+    } else {
+      const eqIdx = po.children.findIndex(c => c.type === "=");
+      const val = eqIdx >= 0 ? po.children[eqIdx + 1] : undefined;
+      if (val?.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: val.text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(val, sourceText),
+          scope: "work",
+        });
+      }
+    }
+  }
+
   // 4. LIBNAME declarations (LIBRARY kind)
   const libnameStmts = findNodesByType(rootNode, NODE_TYPES.libname_statement);
   for (const stmt of libnameStmts) {
@@ -440,6 +594,19 @@ function extractSymbols(rootNode: SyntaxNode, uri: string, sourceText?: string):
 
   return entries;
 }
+
+const DATA_REF_KEY_SET = new Set([
+  "data",
+  "out",
+  "out2",
+  "dupout",
+  "map",
+  "anno",
+  "annotate",
+  "classdata",
+  "base",
+  "compare",
+]);
 
 const MACRO_KEYWORDS = new Set([
   "macro", "mend", "let", "do", "end", "if", "then", "else",

@@ -39,6 +39,7 @@ import {
   renderFormatHover,
   renderUserSymbolHover,
 } from "./doc-renderer.js";
+import { customMacroRegistry } from "./custom-macros.js";
 
 /** Look up option documentation inside a specific PROC's pubsdata schema. */
 function findPerProcOption(
@@ -519,7 +520,10 @@ export function handleHover(
         data.macroFunctions.get(`%${upper}`) ??
         data.macroFunctions.get(upper) ??
         data.autocallMacros.get(upper);
-      if (!pub && !flatHelp) return null;
+      if (!pub && !flatHelp) {
+        const customMacro = customMacroRegistry.get(cursor.name);
+        return customMacro ? renderCustomMacroHover(customMacro, cursor.range) : null;
+      }
       const synthEntry: FunctionEntry = {
         name: `%${upper}`,
         params:
@@ -653,6 +657,10 @@ export function handleHover(
           ]),
         );
       }
+      const customMacro = customMacroRegistry.get(cursor.name);
+      if (customMacro) {
+        return renderCustomMacroHover(customMacro, cursor.range);
+      }
       const macroUpper = cursor.name.toUpperCase();
       const autocallHelp =
         data.autocallMacros.get(macroUpper) ??
@@ -785,6 +793,26 @@ export function handleHover(
     default:
       return null;
   }
+}
+
+function renderCustomMacroHover(
+  customMacro: ReturnType<typeof customMacroRegistry.get> & object,
+  range: ReturnType<typeof nodeToRange>,
+): Hover {
+  const paramSig = (customMacro.parameters ?? [])
+    .map(p => (p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name))
+    .join(", ");
+  const details: string[] = [];
+  if (customMacro.description) details.push(cleanDocText(customMacro.description));
+  for (const p of customMacro.parameters ?? []) {
+    details.push(
+      `- \`${p.name}\`${p.defaultValue ? ` (default: \`${p.defaultValue}\`)` : ""}${p.description ? ` — ${p.description}` : ""}`,
+    );
+  }
+  return buildHover(
+    range,
+    renderUserSymbolHover(`%${customMacro.name}(${paramSig})`, "custom macro", details),
+  );
 }
 
 function renderFcmpEntryHover(

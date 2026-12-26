@@ -1,7 +1,7 @@
 id = "sas"
 name = "SAS Language Support"
 description = "Syntax highlighting, code navigation, and intelligence for SAS programs"
-version = "0.1.0"
+version = "0.2.0"
 schema_version = 1
 authors = ["Rajwanur Rahman <rajwanur@gmail.com>"]
 repository = "https://github.com/rajwanur/zed-sas-lsp"

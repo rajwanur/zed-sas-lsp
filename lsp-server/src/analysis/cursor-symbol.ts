@@ -52,6 +52,48 @@ function isOptionKeyContext(node: SyntaxNode | null): boolean {
   return false;
 }
 
+const DATA_REF_OPTION_KEYS = new Set([
+  "data",
+  "out",
+  "out2",
+  "dupout",
+  "map",
+  "anno",
+  "annotate",
+  "classdata",
+  "base",
+  "compare",
+]);
+
+function isDottedDataSetRefContext(dotted: SyntaxNode): boolean {
+  const parent = dotted.parent;
+  if (!parent) return false;
+  if (parent.type === NODE_TYPES.proc_option) {
+    const key = parent.children[0]?.text?.toLowerCase() ?? "";
+    return DATA_REF_OPTION_KEYS.has(key);
+  }
+  if (parent.type === NODE_TYPES.ods_option) {
+    const key = parent.children[0]?.text?.toLowerCase() ?? "";
+    return key === "out" || key === "data";
+  }
+  return false;
+}
+
+function isSqlTableRefNode(node: SyntaxNode | null): boolean {
+  if (!node) return false;
+  return (
+    node.type === "sql_table_ref" ||
+    node.type === NODE_TYPES.sql_create_table ||
+    node.type === NODE_TYPES.sql_create_view ||
+    node.type === "sql_drop_statement" ||
+    node.type === "sql_insert_into" ||
+    node.type === "sql_delete_statement" ||
+    node.type === "sql_update_statement" ||
+    node.type === "sql_alter_table" ||
+    node.type === "sql_describe_statement"
+  );
+}
+
 function isInDataSetRef(node: SyntaxNode | null): boolean {
   let cur: SyntaxNode | null = node;
   while (cur) {
@@ -578,6 +620,46 @@ export function identifyCursorSymbol(
         }
       }
 
+      if (parent?.type === "dotted_identifier" && isDottedDataSetRefContext(parent)) {
+        const baseField = parent.childForFieldName("base");
+        const memberField = parent.childForFieldName("member");
+        if (baseField?.startIndex === node.startIndex) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.LIBRARY,
+            range: nodeToRange(node, docText),
+          };
+        }
+        if (memberField?.startIndex === node.startIndex) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.DATASET,
+            range: nodeToRange(node, docText),
+            ...(baseField ? { contextLibrary: baseField.text } : {}),
+          };
+        }
+      }
+
+      if (isSqlTableRefNode(parent)) {
+        const prev = node.previousSibling;
+        const next = node.nextSibling;
+        if (next?.type === ".") {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.LIBRARY,
+            range: nodeToRange(node, docText),
+          };
+        }
+        if (prev?.type === ".") {
+          const libNode = prev.previousSibling;
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.DATASET,
+            range: nodeToRange(node, docText),
+            ...(libNode?.type === NODE_TYPES.identifier ? { contextLibrary: libNode.text } : {}),
+          };
+        }
+      }
       if (isColorValueAtNode(node)) {
         return {
           name: node.text,
@@ -851,6 +933,10 @@ const NAVIGABLE_KINDS: ReadonlySet<SymbolKind> = new Set<SymbolKind>([
   SYMBOL_KINDS.MACRO,
   SYMBOL_KINDS.VARIABLE,
   SYMBOL_KINDS.PARAMETER,
+  SYMBOL_KINDS.DATASET,
+  SYMBOL_KINDS.LIBRARY,
+  SYMBOL_KINDS.FCMP_FUNCTION,
+  SYMBOL_KINDS.DATA_VARIABLE,
 ]);
 
 export function identifyNavigationSymbol(
@@ -861,6 +947,12 @@ export function identifyNavigationSymbol(
 ): CursorSymbol | null {
   const symbol = identifyCursorSymbol(position, document, rootNode, symbolIndex);
   if (!symbol) return null;
+  if (
+    symbol.kind === SYMBOL_KINDS.FUNCTION &&
+    symbolIndex.lookup(symbol.name).some(e => e.kind === SYMBOL_KINDS.FCMP_FUNCTION)
+  ) {
+    return { ...symbol, kind: SYMBOL_KINDS.FCMP_FUNCTION };
+  }
   return NAVIGABLE_KINDS.has(symbol.kind) ? symbol : null;
 }
 

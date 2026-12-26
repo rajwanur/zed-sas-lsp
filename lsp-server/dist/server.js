@@ -3486,14 +3486,14 @@ var require_main2 = __commonJS({
         }
         ColorPresentation2.is = is;
       })(ColorPresentation || (exports2.ColorPresentation = ColorPresentation = {}));
-      var FoldingRangeKind;
-      (function(FoldingRangeKind2) {
-        FoldingRangeKind2.Comment = "comment";
-        FoldingRangeKind2.Imports = "imports";
-        FoldingRangeKind2.Region = "region";
-      })(FoldingRangeKind || (exports2.FoldingRangeKind = FoldingRangeKind = {}));
-      var FoldingRange;
-      (function(FoldingRange2) {
+      var FoldingRangeKind2;
+      (function(FoldingRangeKind3) {
+        FoldingRangeKind3.Comment = "comment";
+        FoldingRangeKind3.Imports = "imports";
+        FoldingRangeKind3.Region = "region";
+      })(FoldingRangeKind2 || (exports2.FoldingRangeKind = FoldingRangeKind2 = {}));
+      var FoldingRange2;
+      (function(FoldingRange3) {
         function create(startLine, endLine, startCharacter, endCharacter, kind, collapsedText) {
           var result = {
             startLine,
@@ -3513,13 +3513,13 @@ var require_main2 = __commonJS({
           }
           return result;
         }
-        FoldingRange2.create = create;
+        FoldingRange3.create = create;
         function is(value) {
           var candidate = value;
           return Is.objectLiteral(candidate) && Is.uinteger(candidate.startLine) && Is.uinteger(candidate.startLine) && (Is.undefined(candidate.startCharacter) || Is.uinteger(candidate.startCharacter)) && (Is.undefined(candidate.endCharacter) || Is.uinteger(candidate.endCharacter)) && (Is.undefined(candidate.kind) || Is.string(candidate.kind));
         }
-        FoldingRange2.is = is;
-      })(FoldingRange || (exports2.FoldingRange = FoldingRange = {}));
+        FoldingRange3.is = is;
+      })(FoldingRange2 || (exports2.FoldingRange = FoldingRange2 = {}));
       var DiagnosticRelatedInformation;
       (function(DiagnosticRelatedInformation2) {
         function create(location, message) {
@@ -4239,14 +4239,14 @@ var require_main2 = __commonJS({
         }
         SignatureInformation3.create = create;
       })(SignatureInformation2 || (exports2.SignatureInformation = SignatureInformation2 = {}));
-      var DocumentHighlightKind;
-      (function(DocumentHighlightKind2) {
-        DocumentHighlightKind2.Text = 1;
-        DocumentHighlightKind2.Read = 2;
-        DocumentHighlightKind2.Write = 3;
-      })(DocumentHighlightKind || (exports2.DocumentHighlightKind = DocumentHighlightKind = {}));
-      var DocumentHighlight;
-      (function(DocumentHighlight2) {
+      var DocumentHighlightKind2;
+      (function(DocumentHighlightKind3) {
+        DocumentHighlightKind3.Text = 1;
+        DocumentHighlightKind3.Read = 2;
+        DocumentHighlightKind3.Write = 3;
+      })(DocumentHighlightKind2 || (exports2.DocumentHighlightKind = DocumentHighlightKind2 = {}));
+      var DocumentHighlight2;
+      (function(DocumentHighlight3) {
         function create(range, kind) {
           var result = { range };
           if (Is.number(kind)) {
@@ -4254,8 +4254,8 @@ var require_main2 = __commonJS({
           }
           return result;
         }
-        DocumentHighlight2.create = create;
-      })(DocumentHighlight || (exports2.DocumentHighlight = DocumentHighlight = {}));
+        DocumentHighlight3.create = create;
+      })(DocumentHighlight2 || (exports2.DocumentHighlight = DocumentHighlight2 = {}));
       var SymbolKind;
       (function(SymbolKind2) {
         SymbolKind2.File = 1;
@@ -8883,7 +8883,7 @@ var require_node3 = __commonJS({
 });
 
 // src/server.ts
-var import_node6 = __toESM(require_node3(), 1);
+var import_node7 = __toESM(require_node3(), 1);
 import { Parser, Language } from "web-tree-sitter";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import path3 from "node:path";
@@ -23367,19 +23367,88 @@ var SymbolIndex = class {
       } else if (kind === SYMBOL_KINDS.DATASET || kind === SYMBOL_KINDS.LIBRARY) {
         const root = parseText(text);
         if (!root) continue;
-        const dataNameNodes = findNodesByType(root, NODE_TYPES.data_name);
-        for (const dn of dataNameNodes) {
+        if (kind === SYMBOL_KINDS.LIBRARY) {
+          for (const stmt of findNodesByType(root, NODE_TYPES.libname_statement)) {
+            const nameNode = stmt.childForFieldName("name");
+            if (nameNode && nameNode.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(nameNode, text) });
+            }
+          }
+        }
+        for (const dn of findNodesByType(root, NODE_TYPES.data_name)) {
           const libraryField = dn.childForFieldName("library");
           const datasetField = dn.childForFieldName("dataset");
-          if (datasetField && datasetField.text.toLowerCase() === lowerName) {
+          if (kind === SYMBOL_KINDS.DATASET && datasetField && datasetField.text.toLowerCase() === lowerName) {
             addLocation({ uri, range: nodeToRange(datasetField, text) });
-          } else if (libraryField && libraryField.text.toLowerCase() === lowerName) {
+          } else if (kind === SYMBOL_KINDS.LIBRARY && libraryField && libraryField.text.toLowerCase() === lowerName) {
             addLocation({ uri, range: nodeToRange(libraryField, text) });
-          } else {
+          } else if (kind === SYMBOL_KINDS.DATASET && !datasetField && !libraryField) {
             const firstChild = dn.children[0];
             if (firstChild && firstChild.type === NODE_TYPES.identifier && firstChild.text.toLowerCase() === lowerName) {
               addLocation({ uri, range: nodeToRange(firstChild, text) });
             }
+          }
+        }
+        for (const dr of findNodesByType(root, NODE_TYPES.data_reference)) {
+          const ch = dr.children;
+          if (ch.length >= 3 && ch[1].type === ".") {
+            if (kind === SYMBOL_KINDS.LIBRARY && ch[0].text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(ch[0], text) });
+            } else if (kind === SYMBOL_KINDS.DATASET && ch[2].text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(ch[2], text) });
+            }
+          } else if (kind === SYMBOL_KINDS.DATASET && ch[0]?.type === NODE_TYPES.identifier && ch[0].text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(ch[0], text) });
+          }
+        }
+        for (const po of findNodesByType(root, NODE_TYPES.proc_option)) {
+          const key = po.children[0]?.text?.toLowerCase() ?? "";
+          if (!DATA_REF_KEY_SET.has(key)) continue;
+          const dotted = po.children.find((c) => c.type === "dotted_identifier");
+          if (dotted) {
+            const base = dotted.childForFieldName("base");
+            const member = dotted.childForFieldName("member");
+            if (kind === SYMBOL_KINDS.LIBRARY && base?.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(base, text) });
+            } else if (kind === SYMBOL_KINDS.DATASET && member?.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(member, text) });
+            }
+          } else if (kind === SYMBOL_KINDS.DATASET) {
+            const eqIdx = po.children.findIndex((c) => c.type === "=");
+            const val = eqIdx >= 0 ? po.children[eqIdx + 1] : void 0;
+            if (val?.type === NODE_TYPES.identifier && val.text.toLowerCase() === lowerName) {
+              addLocation({ uri, range: nodeToRange(val, text) });
+            }
+          }
+        }
+        for (const sqlType of ["sql_table_ref", NODE_TYPES.sql_create_table, NODE_TYPES.sql_create_view]) {
+          for (const node of findNodesByType(root, sqlType)) {
+            for (let i = 0; i < node.children.length; i++) {
+              const c = node.children[i];
+              if (c.type !== NODE_TYPES.identifier || c.text.toLowerCase() !== lowerName) continue;
+              const prev = node.children[i - 1];
+              const next = node.children[i + 1];
+              if (kind === SYMBOL_KINDS.LIBRARY && next?.type === ".") {
+                addLocation({ uri, range: nodeToRange(c, text) });
+              } else if (kind === SYMBOL_KINDS.DATASET && prev?.type === ".") {
+                addLocation({ uri, range: nodeToRange(c, text) });
+              }
+            }
+          }
+        }
+      } else if (kind === SYMBOL_KINDS.FCMP_FUNCTION) {
+        const root = parseText(text);
+        if (!root) continue;
+        for (const fc of findNodesByType(root, NODE_TYPES.function_call)) {
+          const nameNode = fc.childForFieldName("name");
+          if (nameNode && nameNode.text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(nameNode, text) });
+          }
+        }
+        for (const cs of findNodesByType(root, NODE_TYPES.call_statement)) {
+          const nameNode = cs.childForFieldName("name");
+          if (nameNode && nameNode.text.toLowerCase() === lowerName) {
+            addLocation({ uri, range: nodeToRange(nameNode, text) });
           }
         }
       } else {
@@ -23574,6 +23643,83 @@ function extractSymbols(rootNode, uri, sourceText) {
       }
     }
   }
+  for (const sqlType of [NODE_TYPES.sql_create_table, NODE_TYPES.sql_create_view]) {
+    for (const stmt of findNodesByType(rootNode, sqlType)) {
+      const ch = stmt.children;
+      if (ch.length >= 3 && ch[2]?.type === NODE_TYPES.identifier) {
+        if (ch[3]?.type === "." && ch[4]?.type === NODE_TYPES.identifier) {
+          entries.push({
+            name: ch[4].text,
+            kind: SYMBOL_KINDS.DATASET,
+            uri,
+            range: nodeToRange(ch[4], sourceText),
+            scope: ch[2].text.toLowerCase()
+          });
+        } else {
+          entries.push({
+            name: ch[2].text,
+            kind: SYMBOL_KINDS.DATASET,
+            uri,
+            range: nodeToRange(ch[2], sourceText),
+            scope: "work"
+          });
+        }
+      }
+    }
+  }
+  for (const outStmt of findNodesByType(rootNode, NODE_TYPES.proc_output_statement)) {
+    const ref = outStmt.children.find((c) => c.type === NODE_TYPES.data_reference);
+    if (ref) {
+      const ch = ref.children;
+      if (ch.length >= 3 && ch[1].type === ".") {
+        entries.push({
+          name: ch[2].text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(ch[2], sourceText),
+          scope: ch[0].text.toLowerCase()
+        });
+      } else if (ch[0]?.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: ch[0].text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(ch[0], sourceText),
+          scope: "work"
+        });
+      }
+    }
+  }
+  for (const po of findNodesByType(rootNode, NODE_TYPES.proc_option)) {
+    const key = po.children[0]?.text?.toLowerCase() ?? "";
+    if (key !== "out" && key !== "out2" && key !== "dupout") continue;
+    const dotted = po.children.find((c) => c.type === "dotted_identifier");
+    if (dotted) {
+      const base = dotted.childForFieldName("base");
+      const member = dotted.childForFieldName("member");
+      if (base && member) {
+        entries.push({
+          name: member.text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(member, sourceText),
+          scope: base.text.toLowerCase()
+        });
+      }
+    } else {
+      const eqIdx = po.children.findIndex((c) => c.type === "=");
+      const val = eqIdx >= 0 ? po.children[eqIdx + 1] : void 0;
+      if (val?.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: val.text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(val, sourceText),
+          scope: "work"
+        });
+      }
+    }
+  }
   const libnameStmts = findNodesByType(rootNode, NODE_TYPES.libname_statement);
   for (const stmt of libnameStmts) {
     const nameNode = stmt.childForFieldName("name");
@@ -23617,6 +23763,18 @@ function extractSymbols(rootNode, uri, sourceText) {
   }
   return entries;
 }
+var DATA_REF_KEY_SET = /* @__PURE__ */ new Set([
+  "data",
+  "out",
+  "out2",
+  "dupout",
+  "map",
+  "anno",
+  "annotate",
+  "classdata",
+  "base",
+  "compare"
+]);
 var MACRO_KEYWORDS = /* @__PURE__ */ new Set([
   "macro",
   "mend",
@@ -23711,6 +23869,35 @@ function isOptionKeyContext(node) {
     cur = cur.parent;
   }
   return false;
+}
+var DATA_REF_OPTION_KEYS = /* @__PURE__ */ new Set([
+  "data",
+  "out",
+  "out2",
+  "dupout",
+  "map",
+  "anno",
+  "annotate",
+  "classdata",
+  "base",
+  "compare"
+]);
+function isDottedDataSetRefContext(dotted) {
+  const parent = dotted.parent;
+  if (!parent) return false;
+  if (parent.type === NODE_TYPES.proc_option) {
+    const key = parent.children[0]?.text?.toLowerCase() ?? "";
+    return DATA_REF_OPTION_KEYS.has(key);
+  }
+  if (parent.type === NODE_TYPES.ods_option) {
+    const key = parent.children[0]?.text?.toLowerCase() ?? "";
+    return key === "out" || key === "data";
+  }
+  return false;
+}
+function isSqlTableRefNode(node) {
+  if (!node) return false;
+  return node.type === "sql_table_ref" || node.type === NODE_TYPES.sql_create_table || node.type === NODE_TYPES.sql_create_view || node.type === "sql_drop_statement" || node.type === "sql_insert_into" || node.type === "sql_delete_statement" || node.type === "sql_update_statement" || node.type === "sql_alter_table" || node.type === "sql_describe_statement";
 }
 function isInDataSetRef(node) {
   let cur = node;
@@ -24103,6 +24290,45 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
           };
         }
       }
+      if (parent?.type === "dotted_identifier" && isDottedDataSetRefContext(parent)) {
+        const baseField = parent.childForFieldName("base");
+        const memberField = parent.childForFieldName("member");
+        if (baseField?.startIndex === node.startIndex) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.LIBRARY,
+            range: nodeToRange(node, docText)
+          };
+        }
+        if (memberField?.startIndex === node.startIndex) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.DATASET,
+            range: nodeToRange(node, docText),
+            ...baseField ? { contextLibrary: baseField.text } : {}
+          };
+        }
+      }
+      if (isSqlTableRefNode(parent)) {
+        const prev = node.previousSibling;
+        const next = node.nextSibling;
+        if (next?.type === ".") {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.LIBRARY,
+            range: nodeToRange(node, docText)
+          };
+        }
+        if (prev?.type === ".") {
+          const libNode = prev.previousSibling;
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.DATASET,
+            range: nodeToRange(node, docText),
+            ...libNode?.type === NODE_TYPES.identifier ? { contextLibrary: libNode.text } : {}
+          };
+        }
+      }
       if (isColorValueAtNode(node)) {
         return {
           name: node.text,
@@ -24313,11 +24539,18 @@ function loadCatalogDataStmt(upperName) {
 var NAVIGABLE_KINDS = /* @__PURE__ */ new Set([
   SYMBOL_KINDS.MACRO,
   SYMBOL_KINDS.VARIABLE,
-  SYMBOL_KINDS.PARAMETER
+  SYMBOL_KINDS.PARAMETER,
+  SYMBOL_KINDS.DATASET,
+  SYMBOL_KINDS.LIBRARY,
+  SYMBOL_KINDS.FCMP_FUNCTION,
+  SYMBOL_KINDS.DATA_VARIABLE
 ]);
 function identifyNavigationSymbol(position, document, rootNode, symbolIndex3) {
   const symbol = identifyCursorSymbol(position, document, rootNode, symbolIndex3);
   if (!symbol) return null;
+  if (symbol.kind === SYMBOL_KINDS.FUNCTION && symbolIndex3.lookup(symbol.name).some((e) => e.kind === SYMBOL_KINDS.FCMP_FUNCTION)) {
+    return { ...symbol, kind: SYMBOL_KINDS.FCMP_FUNCTION };
+  }
   return NAVIGABLE_KINDS.has(symbol.kind) ? symbol : null;
 }
 var ZONE_NODE_TYPES = {
@@ -24445,13 +24678,91 @@ function stripSigilsFromRange(range, text) {
     end: { line: range.end.line, character: range.end.character - endTrim }
   };
 }
+var BUILTIN_LIBRARIES = /* @__PURE__ */ new Set([
+  "WORK",
+  "SASHELP",
+  "SASUSER",
+  "MAPS",
+  "MAPSSAS",
+  "MAPSGFK"
+]);
+function findEnclosingDataOrFcmpStep(node) {
+  let cur = node;
+  while (cur) {
+    if (cur.type === NODE_TYPES.data_step || cur.type === NODE_TYPES.fcmp_function_block || cur.type === NODE_TYPES.fcmp_subroutine_block) {
+      return cur;
+    }
+    cur = cur.parent;
+  }
+  return null;
+}
+function sameRange(a, b) {
+  return a.start.line === b.start.line && a.start.character === b.start.character && a.end.line === b.end.line && a.end.character === b.end.character;
+}
+function findDataVariableOccurrencesInStep(stepNode, varName, sourceText) {
+  const targetLower = varName.toLowerCase();
+  const out = [];
+  function walk(node) {
+    if (node !== stepNode) {
+      if (node.type === NODE_TYPES.macro_definition || node.type === NODE_TYPES.proc_step || node.type === NODE_TYPES.data_step || node.type === NODE_TYPES.data_name || node.type === NODE_TYPES.data_reference || node.type === NODE_TYPES.proc_option_key || node.type === NODE_TYPES.data_set_option_key || node.type === NODE_TYPES.macro_variable_reference) {
+        return;
+      }
+    }
+    if (node.type === NODE_TYPES.identifier && node.text.toLowerCase() === targetLower) {
+      const parent = node.parent;
+      if ((parent?.type === NODE_TYPES.function_call || parent?.type === NODE_TYPES.call_statement) && parent.childForFieldName("name")?.startIndex === node.startIndex) {
+        return;
+      }
+      if (parent?.type === "method_call" && parent.childForFieldName("method")?.startIndex === node.startIndex) {
+        return;
+      }
+      if (parent?.type === NODE_TYPES.attrib_statement && node.previousSibling?.type === "=") {
+        return;
+      }
+      let isWrite = false;
+      if ((parent?.type === NODE_TYPES.assignment_statement || parent?.type === "sum_statement") && (parent.childForFieldName("target")?.startIndex === node.startIndex || parent.children[0]?.startIndex === node.startIndex)) {
+        isWrite = true;
+      } else if (parent?.type === NODE_TYPES.do_block && parent.children[1]?.startIndex === node.startIndex && parent.children[2]?.type === "=") {
+        isWrite = true;
+      } else if (parent?.type === NODE_TYPES.length_statement || parent?.type === NODE_TYPES.format_statement || parent?.type === NODE_TYPES.informat_statement || parent?.type === NODE_TYPES.retain_statement || parent?.type === "input_statement") {
+        isWrite = true;
+      } else if (parent?.type === NODE_TYPES.label_statement && node.nextSibling?.type === "=") {
+        isWrite = true;
+      } else if (parent?.type === NODE_TYPES.attrib_statement && node.previousSibling?.type !== "=") {
+        isWrite = true;
+      } else if (parent?.type === NODE_TYPES.array_statement && parent.children.find((c) => c.type === NODE_TYPES.identifier)?.startIndex === node.startIndex) {
+        isWrite = true;
+      } else if (parent?.type === NODE_TYPES.fcmp_function_block || parent?.type === NODE_TYPES.fcmp_subroutine_block) {
+        isWrite = true;
+      }
+      out.push({ range: nodeToRange(node, sourceText), isWrite });
+      return;
+    }
+    for (const child of node.children) {
+      walk(child);
+    }
+  }
+  walk(stepNode);
+  return out;
+}
 function handleDefinition(params, symbolIndex3, documents2, parser3) {
   const doc = documents2.get(params.textDocument.uri);
   if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
+  const text = doc.getText();
+  const tree = parser3.parse(text);
   if (!tree) return null;
   const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
   if (!cursor) return null;
+  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+    const pt = lspPosToTsPoint(params.position, text);
+    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+    const step = findEnclosingDataOrFcmpStep(node);
+    if (!step) return null;
+    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+    const defOcc = occs.find((o) => o.isWrite) ?? occs[0];
+    if (!defOcc || sameRange(defOcc.range, cursor.range)) return null;
+    return [{ uri: params.textDocument.uri, range: defOcc.range }];
+  }
   const definitions = symbolIndex3.lookup(cursor.name).filter(
     (e) => e.kind === cursor.kind
   );
@@ -24461,18 +24772,30 @@ function handleDefinition(params, symbolIndex3, documents2, parser3) {
 function handleReferences(params, symbolIndex3, documents2, parser3) {
   const doc = documents2.get(params.textDocument.uri);
   if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
+  const text = doc.getText();
+  const tree = parser3.parse(text);
   if (!tree) return null;
   const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
   if (!cursor) return null;
+  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+    const pt = lspPosToTsPoint(params.position, text);
+    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+    const step = findEnclosingDataOrFcmpStep(node);
+    if (!step) return null;
+    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+    const filtered = params.context.includeDeclaration ? occs : occs.filter((o) => !o.isWrite);
+    return filtered.length > 0 ? filtered.map((o) => ({ uri: params.textDocument.uri, range: o.range })) : null;
+  }
   const getText = (uri) => readDocumentText(uri, documents2);
-  const parseText = (text) => parser3.parse(text)?.rootNode ?? null;
-  return symbolIndex3.findReferences(cursor.name, cursor.kind, getText, parseText);
+  const parseText = (t) => parser3.parse(t)?.rootNode ?? null;
+  const refs = symbolIndex3.findReferences(cursor.name, cursor.kind, getText, parseText);
+  return refs.length > 0 ? refs : null;
 }
 function handleRename(params, symbolIndex3, documents2, parser3) {
   const doc = documents2.get(params.textDocument.uri);
   if (!doc) return null;
-  const tree = parser3.parse(doc.getText());
+  const text = doc.getText();
+  const tree = parser3.parse(text);
   if (!tree) return null;
   const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
   if (!cursor) return null;
@@ -24486,8 +24809,18 @@ function handleRename(params, symbolIndex3, documents2, parser3) {
     if (!changesByUri[uri]) changesByUri[uri] = [];
     changesByUri[uri].push(edit);
   };
+  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+    const pt = lspPosToTsPoint(params.position, text);
+    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+    const step = findEnclosingDataOrFcmpStep(node);
+    if (!step) return null;
+    for (const occ of findDataVariableOccurrencesInStep(step, cursor.name, text)) {
+      pushEdit(params.textDocument.uri, { range: occ.range, newText: newName });
+    }
+    return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
+  }
   const getText = (uri) => readDocumentText(uri, documents2);
-  const parseText = (text) => parser3.parse(text)?.rootNode ?? null;
+  const parseText = (t) => parser3.parse(t)?.rootNode ?? null;
   const locations = symbolIndex3.findReferences(cursor.name, cursor.kind, getText, parseText);
   for (const loc of locations) {
     const targetText = getText(loc.uri);
@@ -24528,7 +24861,7 @@ function handleRename(params, symbolIndex3, documents2, parser3) {
       }
     }
   }
-  return { changes: changesByUri };
+  return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
 }
 function handlePrepareRename(params, symbolIndex3, documents2, parser3) {
   const doc = documents2.get(params.textDocument.uri);
@@ -24543,10 +24876,50 @@ function handlePrepareRename(params, symbolIndex3, documents2, parser3) {
     const isAuto = entries.length === 0 || entries.every((e) => e.scope === "builtin");
     if (isAuto) return null;
   }
+  if (cursor.kind === SYMBOL_KINDS.LIBRARY && BUILTIN_LIBRARIES.has(cursor.name.toUpperCase())) {
+    return null;
+  }
   return {
     range: stripSigilsFromRange(cursor.range, text),
     placeholder: cursor.name
   };
+}
+function handleDocumentHighlight(params, symbolIndex3, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const text = doc.getText();
+  const tree = parser3.parse(text);
+  if (!tree) return null;
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex3);
+  if (!cursor) return null;
+  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+    const pt = lspPosToTsPoint(params.position, text);
+    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+    const step = findEnclosingDataOrFcmpStep(node);
+    if (!step) return null;
+    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+    return occs.length > 0 ? occs.map((o) => ({
+      range: o.range,
+      kind: o.isWrite ? import_node3.DocumentHighlightKind.Write : import_node3.DocumentHighlightKind.Read
+    })) : null;
+  }
+  const uri = params.textDocument.uri;
+  const defs = symbolIndex3.lookup(cursor.name).filter((e) => e.kind === cursor.kind && e.uri === uri);
+  const refs = symbolIndex3.findReferences(
+    cursor.name,
+    cursor.kind,
+    (u) => u === uri ? text : void 0,
+    (t) => parser3.parse(t)?.rootNode ?? null
+  );
+  const inFile = refs.filter((r) => r.uri === uri);
+  if (inFile.length === 0) return null;
+  return inFile.map((loc) => {
+    const isDef = defs.some((d) => sameRange(d.range, loc.range));
+    return {
+      range: loc.range,
+      kind: isDef ? import_node3.DocumentHighlightKind.Write : import_node3.DocumentHighlightKind.Read
+    };
+  });
 }
 function collectDocumentSymbols(container, sourceText, insideMacro) {
   const symbols = [];
@@ -24627,6 +25000,48 @@ function collectDocumentSymbols(container, sourceText, insideMacro) {
       }
       continue;
     }
+    if (child.type === NODE_TYPES.template_define_block) {
+      const kindNode = child.childForFieldName("kind");
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        const kindStr = kindNode ? kindNode.text.toUpperCase() : "TEMPLATE";
+        const children = collectDocumentSymbols(child, sourceText, insideMacro);
+        symbols.push({
+          name: `DEFINE ${kindStr} ${nameNode.text}`,
+          kind: import_node3.SymbolKind.Struct,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText),
+          ...children.length > 0 ? { children } : {}
+        });
+      }
+      continue;
+    }
+    if (child.type === NODE_TYPES.ds2_block) {
+      const kwTok = child.children[0]?.text?.toUpperCase() ?? "DS2";
+      const nameNode = child.childForFieldName("name") ?? child.children.find((c) => c.type === NODE_TYPES.data_name);
+      const children = collectDocumentSymbols(child, sourceText, insideMacro);
+      if (nameNode) {
+        symbols.push({
+          name: `${kwTok} ${nameNode.text}`,
+          kind: kwTok === "METHOD" ? import_node3.SymbolKind.Method : import_node3.SymbolKind.Struct,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText),
+          ...children.length > 0 ? { children } : {}
+        });
+      }
+      continue;
+    }
+    if (child.type === NODE_TYPES.rsubmit_block) {
+      const children = collectDocumentSymbols(child, sourceText, insideMacro);
+      symbols.push({
+        name: "RSUBMIT",
+        kind: import_node3.SymbolKind.Module,
+        range: nodeToRange(child, sourceText),
+        selectionRange: nodeToRange(child.children[0] ?? child, sourceText),
+        ...children.length > 0 ? { children } : {}
+      });
+      continue;
+    }
     if (child.type === NODE_TYPES.libname_statement) {
       const nameNode = child.childForFieldName("name");
       if (nameNode) {
@@ -24697,8 +25112,129 @@ function handleWorkspaceSymbols(params, symbolIndex3) {
   return results;
 }
 
-// src/completion.ts
+// src/folding.ts
 var import_node4 = __toESM(require_node3(), 1);
+var FOLDABLE_BLOCK_TYPES = /* @__PURE__ */ new Set([
+  NODE_TYPES.data_step,
+  NODE_TYPES.proc_step,
+  NODE_TYPES.macro_definition,
+  NODE_TYPES.do_block,
+  NODE_TYPES.macro_do_block,
+  NODE_TYPES.select_statement,
+  NODE_TYPES.fcmp_function_block,
+  NODE_TYPES.fcmp_subroutine_block,
+  NODE_TYPES.gtl_define_block,
+  NODE_TYPES.gtl_begingraph_block,
+  NODE_TYPES.gtl_layout_block,
+  NODE_TYPES.gtl_attrmap_block,
+  NODE_TYPES.gtl_container_block,
+  NODE_TYPES.template_define_block,
+  NODE_TYPES.report_compute_statement,
+  NODE_TYPES.ds2_block,
+  NODE_TYPES.submit_block,
+  NODE_TYPES.rsubmit_block,
+  NODE_TYPES.iml_module_block
+]);
+var FOLDABLE_COMMENT_TYPES = /* @__PURE__ */ new Set([
+  NODE_TYPES.block_comment,
+  NODE_TYPES.macro_comment
+]);
+var REGION_START_RE = /^\s*(?:\/\*|%\*|\*)\s*#?region\b/i;
+var REGION_END_RE = /^\s*(?:\/\*|%\*|\*)\s*#?endregion\b/i;
+function computeFoldingRanges(rootNode, text) {
+  const ranges = [];
+  const seen = /* @__PURE__ */ new Set();
+  const pushRange = (startLine, endLine, kind) => {
+    if (endLine <= startLine) return;
+    const key = `${startLine}:${endLine}:${kind ?? ""}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    ranges.push(kind ? { startLine, endLine, kind } : { startLine, endLine });
+  };
+  function walk(node) {
+    if (FOLDABLE_BLOCK_TYPES.has(node.type)) {
+      pushRange(node.startPosition.row, node.endPosition.row);
+    } else if (FOLDABLE_COMMENT_TYPES.has(node.type)) {
+      pushRange(node.startPosition.row, node.endPosition.row, import_node4.FoldingRangeKind.Comment);
+    }
+    for (const child of node.children) {
+      walk(child);
+    }
+  }
+  walk(rootNode);
+  const lines = text.split(/\r?\n/);
+  const regionStack = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (REGION_START_RE.test(line)) {
+      regionStack.push(i);
+    } else if (REGION_END_RE.test(line) && regionStack.length > 0) {
+      const start = regionStack.pop();
+      pushRange(start, i, import_node4.FoldingRangeKind.Region);
+    }
+  }
+  ranges.sort((a, b) => a.startLine - b.startLine || a.endLine - b.endLine);
+  return ranges;
+}
+function handleFoldingRanges(params, documents2, parser3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const text = doc.getText();
+  const tree = parser3.parse(text);
+  if (!tree) return null;
+  return computeFoldingRanges(tree.rootNode, text);
+}
+
+// src/custom-macros.ts
+var CustomMacroRegistry = class {
+  macros = /* @__PURE__ */ new Map();
+  set(payload) {
+    this.macros.clear();
+    const rawList = Array.isArray(payload) ? payload : payload && typeof payload === "object" && Array.isArray(payload.macros) ? payload.macros : [];
+    for (const item of rawList) {
+      if (!item || typeof item !== "object") continue;
+      const obj = item;
+      const rawName = typeof obj.name === "string" ? obj.name.trim().replace(/^%+/, "") : "";
+      if (!rawName) continue;
+      const description = typeof obj.description === "string" ? obj.description : void 0;
+      const rawParams = Array.isArray(obj.parameters) ? obj.parameters : Array.isArray(obj.params) ? obj.params : [];
+      const parameters = [];
+      for (const p of rawParams) {
+        if (typeof p === "string") {
+          const clean = p.trim();
+          if (clean) parameters.push({ name: clean });
+        } else if (p && typeof p === "object") {
+          const pObj = p;
+          const pName = typeof pObj.name === "string" ? pObj.name.trim() : "";
+          if (!pName) continue;
+          parameters.push({
+            name: pName,
+            ...typeof pObj.defaultValue === "string" ? { defaultValue: pObj.defaultValue } : {},
+            ...typeof pObj.description === "string" ? { description: pObj.description } : {}
+          });
+        }
+      }
+      this.macros.set(rawName.toUpperCase(), {
+        name: rawName,
+        ...description ? { description } : {},
+        ...parameters.length > 0 ? { parameters } : {}
+      });
+    }
+  }
+  get(name) {
+    return this.macros.get(name.replace(/^%+/, "").toUpperCase());
+  }
+  list() {
+    return Array.from(this.macros.values());
+  }
+  clear() {
+    this.macros.clear();
+  }
+};
+var customMacroRegistry = new CustomMacroRegistry();
+
+// src/completion.ts
+var import_node5 = __toESM(require_node3(), 1);
 
 // src/doc-renderer.ts
 function buildSupportSiteUrl(info, targetFile, targetFragment) {
@@ -24917,6 +25453,12 @@ ${indent}  `) : "";
 }
 
 // src/completion.ts
+function withTier(item, tier) {
+  if (!item.sortText) {
+    item.sortText = `${tier}_${item.label.toUpperCase()}`;
+  }
+  return item;
+}
 var MACRO_DIRECTIVE_COMPLETIONS = [
   "macro",
   "mend",
@@ -24942,16 +25484,16 @@ var MACRO_DIRECTIVE_COMPLETIONS = [
 function handleCompletion(params, symbolIndex3, documents2, parser3) {
   const triggerKind = params.context?.triggerKind;
   const triggerChar = params.context?.triggerCharacter;
-  if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === "(") {
+  if (triggerKind === import_node5.CompletionTriggerKind.TriggerCharacter && triggerChar === "(") {
     return null;
   }
-  if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === "&") {
+  if (triggerKind === import_node5.CompletionTriggerKind.TriggerCharacter && triggerChar === "&") {
     return getMacroVariableCompletions(symbolIndex3);
   }
-  if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === "%") {
+  if (triggerKind === import_node5.CompletionTriggerKind.TriggerCharacter && triggerChar === "%") {
     return getMacroCompletions(symbolIndex3);
   }
-  if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
+  if (triggerKind === import_node5.CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
     const doc2 = documents2.get(params.textDocument.uri);
     if (!doc2) return null;
     const linePrefix = getLineText(doc2, params.position).slice(0, params.position.character);
@@ -25273,6 +25815,22 @@ function handleResolve(item) {
     if (hit) {
       item.detail = hit.hex ? `SAS Color (${hit.hex})` : "SAS Color";
     }
+  } else if (data?.type === "custom_macro" && data.name) {
+    const entry = customMacroRegistry.get(data.name);
+    if (entry) {
+      const paramLines = (entry.parameters ?? []).map(
+        (p) => `- \`${p.name}\`${p.defaultValue ? ` (default: \`${p.defaultValue}\`)` : ""}${p.description ? ` \u2014 ${p.description}` : ""}`
+      );
+      item.detail = entry.description ?? `Custom macro %${entry.name}`;
+      if (paramLines.length > 0) {
+        item.documentation = `${item.detail}
+
+Parameters:
+${paramLines.join("\n")}`;
+      } else {
+        item.documentation = item.detail;
+      }
+    }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
     if (PROC_CATALOG[upper]) {
@@ -25296,58 +25854,70 @@ function getMacroCompletions(symbolIndex3) {
     if (seen.has(lower)) continue;
     seen.add(lower);
     const sig = (entry.params ?? []).map((p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name).join(", ");
-    items.push({
+    items.push(withTier({
       label: entry.name,
-      kind: import_node4.CompletionItemKind.Function,
+      kind: import_node5.CompletionItemKind.Function,
       detail: `%${entry.name}(${sig}) \u2014 ${entry.uri}:${entry.range.start.line + 1}`,
       data: { type: "macro", name: entry.name }
-    });
+    }, 1));
+  }
+  for (const cm of customMacroRegistry.list()) {
+    const lower = cm.name.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    const sig = (cm.parameters ?? []).map((p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name).join(", ");
+    items.push(withTier({
+      label: cm.name,
+      kind: import_node5.CompletionItemKind.Function,
+      detail: `%${cm.name}(${sig})${cm.description ? ` \u2014 ${cm.description}` : ""}`,
+      data: { type: "custom_macro", name: cm.name }
+    }, 1));
   }
   for (const dir of MACRO_DIRECTIVE_COMPLETIONS) {
     if (seen.has(dir)) continue;
     seen.add(dir);
-    items.push({
+    items.push(withTier({
       label: dir,
-      kind: import_node4.CompletionItemKind.Keyword,
+      kind: import_node5.CompletionItemKind.Keyword,
       detail: data.macroStatements.get(`%${dir.toUpperCase()}`) ?? "Macro directive",
       data: { type: "statement", name: `%${dir.toUpperCase()}` }
-    });
+    }, 2));
   }
   for (const [key, help] of data.macroFunctions.entries()) {
     const clean = key.replace(/^%+/, "");
     const lower = clean.toLowerCase();
     if (!clean || seen.has(lower)) continue;
     seen.add(lower);
-    items.push({
+    items.push(withTier({
       label: clean,
-      kind: import_node4.CompletionItemKind.Function,
+      kind: import_node5.CompletionItemKind.Function,
       detail: help,
       data: { type: "macro_function", name: key }
-    });
+    }, 2));
   }
   for (const [key, help] of data.armMacros.entries()) {
     const clean = key.replace(/^%+/, "");
     const lower = clean.toLowerCase();
     if (!clean || seen.has(lower)) continue;
     seen.add(lower);
-    items.push({
+    items.push(withTier({
       label: clean,
-      kind: import_node4.CompletionItemKind.Function,
+      kind: import_node5.CompletionItemKind.Function,
       detail: help,
       data: { type: "arm_macro", name: key }
-    });
+    }, 3));
   }
   for (const [key, help] of data.autocallMacros.entries()) {
     const clean = key.replace(/^%+/, "");
     const lower = clean.toLowerCase();
     if (!clean || seen.has(lower)) continue;
     seen.add(lower);
-    items.push({
+    items.push(withTier({
       label: clean,
-      kind: import_node4.CompletionItemKind.Function,
+      kind: import_node5.CompletionItemKind.Function,
       detail: help,
       data: { type: "autocall_macro", name: key }
-    });
+    }, 3));
   }
   return items;
 }
@@ -25357,7 +25927,7 @@ function getCallRoutineCompletions() {
   for (const [name, help] of data.callRoutines.entries()) {
     items.push({
       label: name,
-      kind: import_node4.CompletionItemKind.Function,
+      kind: import_node5.CompletionItemKind.Function,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "SAS CALL routine",
       data: { type: "call_routine", name }
     });
@@ -25378,7 +25948,7 @@ function getHashMethodCompletions(doc, position) {
   for (const [name, help] of data.hashPackageMethods.entries()) {
     items.push({
       label: name,
-      kind: import_node4.CompletionItemKind.Method,
+      kind: import_node5.CompletionItemKind.Method,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "Hash package method",
       data: { type: "hash_method", name }
     });
@@ -25391,7 +25961,7 @@ function getOdsTagsetCompletions() {
   for (const [name, help] of data.odsTagsets.entries()) {
     items.push({
       label: name,
-      kind: import_node4.CompletionItemKind.Module,
+      kind: import_node5.CompletionItemKind.Module,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "ODS Tagset",
       data: { type: "ods_tagset", name }
     });
@@ -25409,7 +25979,7 @@ function getOdsDestinationCompletions() {
     seen.add(upper);
     items.push({
       label: clean,
-      kind: import_node4.CompletionItemKind.Keyword,
+      kind: import_node5.CompletionItemKind.Keyword,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
       data: { type: "ods_dest", name: clean }
     });
@@ -25439,7 +26009,7 @@ function getMacroVariableCompletions(symbolIndex3) {
     const detail = `${varEntry.uri}:${varEntry.range.start.line + 1}`;
     items.push({
       label: varEntry.name,
-      kind: import_node4.CompletionItemKind.Variable,
+      kind: import_node5.CompletionItemKind.Variable,
       detail,
       data: { type: "variable", name: varEntry.name }
     });
@@ -25449,7 +26019,7 @@ function getMacroVariableCompletions(symbolIndex3) {
     seen.add(autoVar.name.toLowerCase());
     items.push({
       label: autoVar.name,
-      kind: import_node4.CompletionItemKind.Variable,
+      kind: import_node5.CompletionItemKind.Variable,
       detail: "(automatic)",
       data: { type: "variable", name: autoVar.name }
     });
@@ -25469,7 +26039,7 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
         seen.add(ds.name.toLowerCase());
         items.push({
           label: ds.name,
-          kind: import_node4.CompletionItemKind.Reference,
+          kind: import_node5.CompletionItemKind.Reference,
           detail: `Library: ${ds.scope}`,
           data: { type: "dataset", name: ds.name }
         });
@@ -25482,7 +26052,7 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
       seen.add(ds.name.toLowerCase());
       items.push({
         label: ds.name,
-        kind: import_node4.CompletionItemKind.Reference,
+        kind: import_node5.CompletionItemKind.Reference,
         detail: `Library: ${ds.scope}`,
         data: { type: "dataset", name: ds.name }
       });
@@ -25494,30 +26064,30 @@ function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, form
   const items = [];
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
-      items.push({
+      items.push(withTier({
         label: kw,
-        kind: import_node4.CompletionItemKind.Keyword,
+        kind: import_node5.CompletionItemKind.Keyword,
         data: { type: "keyword", name: kw }
-      });
+      }, 3));
     }
   }
   if (zone === "global" || zone === "macro") {
     for (const [name] of Object.entries(PROC_CATALOG)) {
-      items.push({
+      items.push(withTier({
         label: name,
-        kind: import_node4.CompletionItemKind.Class,
+        kind: import_node5.CompletionItemKind.Class,
         data: { type: "proc", name }
-      });
+      }, 3));
     }
   }
   for (const [name, entry] of Object.entries(FUNCTION_CATALOG)) {
     const paramPreview = entry.params.map((p) => p.name).join(", ");
-    items.push({
+    items.push(withTier({
       label: name,
-      kind: import_node4.CompletionItemKind.Function,
+      kind: import_node5.CompletionItemKind.Function,
       detail: `${name}(${paramPreview})`,
       data: { type: "function", name }
-    });
+    }, 3));
   }
   appendZoneStatements(
     items,
@@ -25538,12 +26108,16 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
   for (const item of items) {
     byKey.set(`${item.kind}:${item.label.toUpperCase()}`, item);
   }
-  const addItem = (item) => {
+  const addItem = (item, tier = 1) => {
+    withTier(item, tier);
     const key = `${item.kind}:${item.label.toUpperCase()}`;
     const existing = byKey.get(key);
     if (existing) {
       existing.data = item.data;
       if (item.detail && !existing.detail) existing.detail = item.detail;
+      if (item.sortText && (!existing.sortText || item.sortText < existing.sortText)) {
+        existing.sortText = item.sortText;
+      }
       return;
     }
     byKey.set(key, item);
@@ -25553,32 +26127,32 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const name of data.dataStepStatements.keys()) {
       addItem({
         label: name,
-        kind: import_node4.CompletionItemKind.Keyword,
+        kind: import_node5.CompletionItemKind.Keyword,
         data: { type: "statement", name }
-      });
+      }, 2);
     }
   } else if (zone === "macro") {
     for (const name of data.macroStatements.keys()) {
       addItem({
         label: name,
-        kind: import_node4.CompletionItemKind.Keyword,
+        kind: import_node5.CompletionItemKind.Keyword,
         data: { type: "statement", name }
-      });
+      }, 2);
     }
     for (const name of data.macroFunctions.keys()) {
       addItem({
         label: name,
-        kind: import_node4.CompletionItemKind.Keyword,
+        kind: import_node5.CompletionItemKind.Keyword,
         data: { type: "macro_function", name }
-      });
+      }, 2);
     }
   } else if (zone === "proc") {
     for (const name of data.globalProcedureStatements.keys()) {
       addItem({
         label: name,
-        kind: import_node4.CompletionItemKind.Keyword,
+        kind: import_node5.CompletionItemKind.Keyword,
         data: { type: "statement", name }
-      });
+      }, 2);
     }
     const procUpper = procName?.toUpperCase();
     if (procUpper) {
@@ -25588,20 +26162,20 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
           if (stmt.name && !/^PROC\b/i.test(stmt.name)) {
             addItem({
               label: stmt.name,
-              kind: import_node4.CompletionItemKind.Keyword,
+              kind: import_node5.CompletionItemKind.Keyword,
               detail: stmt.description ? cleanDocText(stmt.description) : void 0,
               data: { type: "statement", name: stmt.name }
-            });
+            }, 1);
           }
           if (stmt.name && /^PROC\b/i.test(stmt.name) && stmt.arguments) {
             for (const arg of stmt.arguments) {
               if (arg.name && !arg.placeholder) {
                 addItem({
                   label: arg.name,
-                  kind: import_node4.CompletionItemKind.Property,
+                  kind: import_node5.CompletionItemKind.Property,
                   detail: arg.description ? cleanDocText(arg.description) : void 0,
                   data: { type: "option", name: arg.name, procName: procUpper, stmtName: stmt.name }
-                });
+                }, 1);
               }
             }
           }
@@ -25616,10 +26190,10 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
               if (sub.name && !sub.placeholder) {
                 addItem({
                   label: sub.name,
-                  kind: sub.type === "value" ? import_node4.CompletionItemKind.Value : import_node4.CompletionItemKind.Property,
+                  kind: sub.type === "value" ? import_node5.CompletionItemKind.Value : import_node5.CompletionItemKind.Property,
                   detail: sub.description ? cleanDocText(sub.description) : void 0,
                   data: { type: "option", name: sub.name, procName: procUpper, stmtName: stmtInfo.stmtName }
-                });
+                }, 0);
               }
             }
           }
@@ -25627,18 +26201,18 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         for (const opt of getProcStatementOptions(procUpper, stmtInfo.stmtName, data)) {
           addItem({
             label: opt.name,
-            kind: import_node4.CompletionItemKind.Property,
+            kind: import_node5.CompletionItemKind.Property,
             detail: opt.description ? cleanDocText(opt.description) : void 0,
             data: { type: "option", name: opt.name, procName: procUpper, stmtName: stmtInfo.stmtName }
-          });
+          }, 1);
         }
         if (/^(OUTPUT|TABLES|VAR|CLASS)$/i.test(stmtInfo.stmtName) || /^(MEANS|SUMMARY|TABULATE|FREQ)$/i.test(procUpper)) {
           for (const stat of data.statisticsKeywords.keys()) {
             addItem({
               label: stat,
-              kind: import_node4.CompletionItemKind.Keyword,
+              kind: import_node5.CompletionItemKind.Keyword,
               data: { type: "stat_keyword", name: stat }
-            });
+            }, 1);
           }
         }
       }
@@ -25647,16 +26221,16 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const name of data.sqlKeywords.keys()) {
         addItem({
           label: name,
-          kind: import_node4.CompletionItemKind.Keyword,
+          kind: import_node5.CompletionItemKind.Keyword,
           data: { type: "statement", name }
-        });
+        }, 2);
       }
     }
     if (procUpper === "DS2") {
       for (const [name, help] of data.ds2Functions.entries()) {
         addItem({
           label: name,
-          kind: import_node4.CompletionItemKind.Function,
+          kind: import_node5.CompletionItemKind.Function,
           detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
           data: { type: "ds2_function", name }
         });
@@ -25664,7 +26238,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const [name, help] of data.ds2Keywords.entries()) {
         addItem({
           label: name,
-          kind: import_node4.CompletionItemKind.Keyword,
+          kind: import_node5.CompletionItemKind.Keyword,
           detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
           data: { type: "ds2_keyword", name }
         });
@@ -25676,7 +26250,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         for (const [name, stmt] of sdMap.entries()) {
           addItem({
             label: name,
-            kind: import_node4.CompletionItemKind.Keyword,
+            kind: import_node5.CompletionItemKind.Keyword,
             detail: stmt.help ? cleanDocText(stmt.help).split(/\r?\n/)[0] : void 0,
             data: { type: "statement", name }
           });
@@ -25687,7 +26261,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
             for (const opt of sdStmt.options.values()) {
               addItem({
                 label: opt.name,
-                kind: import_node4.CompletionItemKind.Property,
+                kind: import_node5.CompletionItemKind.Property,
                 detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
                 data: { type: "option", name: opt.name, procName: procUpper, stmtName: sdStmt.name }
               });
@@ -25705,7 +26279,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         if (arg.name && !arg.placeholder) {
           addItem({
             label: arg.name,
-            kind: import_node4.CompletionItemKind.Property,
+            kind: import_node5.CompletionItemKind.Property,
             detail: arg.description ? cleanDocText(arg.description) : void 0,
             data: { type: "option", name: arg.name, stmtName: normalizedDest }
           });
@@ -25717,7 +26291,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const opt of sdOdsStmt.options.values()) {
         addItem({
           label: opt.name,
-          kind: import_node4.CompletionItemKind.Property,
+          kind: import_node5.CompletionItemKind.Property,
           detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
           data: { type: "option", name: opt.name, stmtName: "ODS" }
         });
@@ -25728,65 +26302,65 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const [name, help] of data.styleLocations.entries()) {
       addItem({
         label: name,
-        kind: import_node4.CompletionItemKind.EnumMember,
+        kind: import_node5.CompletionItemKind.EnumMember,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
         data: { type: "style_loc", name }
-      });
+      }, 0);
     }
   } else if (styleContext === "attribute") {
     for (const opt of data.styleAttributes.values()) {
       addItem({
         label: opt.name,
-        kind: import_node4.CompletionItemKind.Property,
+        kind: import_node5.CompletionItemKind.Property,
         detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
         data: { type: "style_attr", name: opt.name }
-      });
+      }, 0);
     }
   } else if (styleContext === "element") {
     for (const [name, help] of data.styleElements.entries()) {
       addItem({
         label: name,
-        kind: import_node4.CompletionItemKind.Class,
+        kind: import_node5.CompletionItemKind.Class,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
         data: { type: "style_elem", name }
-      });
+      }, 0);
     }
   }
   if (isMacroDefOptions) {
     for (const opt of data.macroDefOptions.values()) {
       addItem({
         label: opt.name,
-        kind: import_node4.CompletionItemKind.Property,
+        kind: import_node5.CompletionItemKind.Property,
         detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
         data: { type: "macro_def_option", name: opt.name }
-      });
+      }, 0);
     }
   }
   if (formatContext === "format") {
     for (const name of data.formats.keys()) {
       addItem({
         label: name,
-        kind: import_node4.CompletionItemKind.TypeParameter,
+        kind: import_node5.CompletionItemKind.TypeParameter,
         data: { type: "format", name }
-      });
+      }, 0);
     }
   } else if (formatContext === "informat") {
     for (const name of data.informats.keys()) {
       addItem({
         label: name,
-        kind: import_node4.CompletionItemKind.TypeParameter,
+        kind: import_node5.CompletionItemKind.TypeParameter,
         data: { type: "informat", name }
-      });
+      }, 0);
     }
   }
   if (isDataSetOptionContext) {
     for (const [optName, help] of data.dataSetOptions.entries()) {
       addItem({
         label: optName,
-        kind: import_node4.CompletionItemKind.Property,
+        kind: import_node5.CompletionItemKind.Property,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "SAS data set option",
         data: { type: "dataset_option", name: optName }
-      });
+      }, 0);
     }
   }
   if (stmtInfo?.stmtName && (zone === "global" || zone === "data" || zone === "macro")) {
@@ -25799,10 +26373,10 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         for (const val of hit.serverEntry.values) {
           addItem({
             label: val.name,
-            kind: import_node4.CompletionItemKind.Value,
+            kind: import_node5.CompletionItemKind.Value,
             detail: val.help ? cleanDocText(val.help) : void 0,
             data: { type: "value", name: val.name }
-          });
+          }, 0);
         }
       }
       if (hit?.pubArg?.arguments) {
@@ -25810,10 +26384,10 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
           if (sub.name && !sub.placeholder) {
             addItem({
               label: sub.name,
-              kind: import_node4.CompletionItemKind.Value,
+              kind: import_node5.CompletionItemKind.Value,
               detail: sub.description ? cleanDocText(sub.description) : void 0,
               data: { type: "value", name: sub.name }
-            });
+            }, 0);
           }
         }
       }
@@ -25821,10 +26395,10 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const opt of stmtOpts) {
       addItem({
         label: opt.name,
-        kind: import_node4.CompletionItemKind.Property,
+        kind: import_node5.CompletionItemKind.Property,
         detail: opt.description ? cleanDocText(opt.description) : void 0,
         data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName }
-      });
+      }, 1);
     }
     const sdCtx = zone === "macro" ? "MACRO" : "DATA";
     const sdStmt = data.serverDataProcedures.get(sdCtx)?.get(stmtInfo.stmtName.toUpperCase());
@@ -25832,10 +26406,10 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const opt of sdStmt.options.values()) {
         addItem({
           label: opt.name,
-          kind: import_node4.CompletionItemKind.Property,
+          kind: import_node5.CompletionItemKind.Property,
           detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
           data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName }
-        });
+        }, 1);
       }
     }
   }
@@ -25850,10 +26424,10 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const c of data.sasColors) {
         addItem({
           label: c.name,
-          kind: import_node4.CompletionItemKind.Color,
+          kind: import_node5.CompletionItemKind.Color,
           detail: c.hex || "SAS Color",
           data: { type: "color", name: c.name }
-        });
+        }, 0);
       }
     }
   }
@@ -25875,7 +26449,7 @@ function extractLibraryRefBeforeDot(lineText, dotChar) {
 }
 
 // src/signature-help.ts
-var import_node5 = __toESM(require_node3(), 1);
+var import_node6 = __toESM(require_node3(), 1);
 function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
   const doc = documents2.get(params.textDocument.uri);
   if (!doc) return null;
@@ -25945,7 +26519,7 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
           (p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name
         );
         const label = `%${macroEntry.name}(${paramLabels.join(", ")})`;
-        const parameters = paramLabels.map((pl) => import_node5.ParameterInformation.create(pl));
+        const parameters = paramLabels.map((pl) => import_node6.ParameterInformation.create(pl));
         return {
           signatures: [
             {
@@ -25958,6 +26532,28 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
           activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
         };
       }
+    }
+    const customMacro = customMacroRegistry.get(name);
+    if (customMacro) {
+      const macroParams = customMacro.parameters ?? [];
+      const paramLabels = macroParams.map(
+        (p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name
+      );
+      const label = `%${customMacro.name}(${paramLabels.join(", ")})`;
+      const parameters = macroParams.map(
+        (p, idx) => import_node6.ParameterInformation.create(paramLabels[idx], p.description)
+      );
+      return {
+        signatures: [
+          {
+            label,
+            documentation: customMacro.description,
+            parameters
+          }
+        ],
+        activeSignature: 0,
+        activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
+      };
     }
     const pubMacro = data.pubsdataFunctions.get(`%${upper}`) ?? data.pubsdataFunctions.get(upper);
     if (pubMacro) {
@@ -25993,7 +26589,7 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
     const parameters = entry.params.map((p, idx) => {
       const pubMatch = pubArgs.find((a) => (a.name ?? "").toLowerCase() === p.name.toLowerCase()) ?? pubArgs[idx];
       const doc2 = pubMatch?.description ? cleanDocText(pubMatch.description) : void 0;
-      return import_node5.ParameterInformation.create(`${decodeHtmlEntities(p.name)}: ${p.type}`, doc2);
+      return import_node6.ParameterInformation.create(`${decodeHtmlEntities(p.name)}: ${p.type}`, doc2);
     });
     const sig = {
       label,
@@ -26030,7 +26626,7 @@ function buildPubsdataSignatureHelp(displayName, pubFn, activeParam) {
         const argDoc = args.find(
           (a) => (a.name ?? "").toLowerCase() === cleanRp.toLowerCase()
         );
-        return import_node5.ParameterInformation.create(
+        return import_node6.ParameterInformation.create(
           cleanRp,
           argDoc?.description ? cleanDocText(argDoc.description) : void 0
         );
@@ -26057,7 +26653,7 @@ function buildPubsdataSignatureHelp(displayName, pubFn, activeParam) {
     (a) => `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}${a.optional === false ? "" : "?"}`
   );
   const parameters = args.map(
-    (a) => import_node5.ParameterInformation.create(
+    (a) => import_node6.ParameterInformation.create(
       `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
       a.description ? cleanDocText(a.description) : void 0
     )
@@ -26079,7 +26675,7 @@ function buildInlineSyntaxSignatureHelp(displayName, helpText, activeParam) {
   const synMatch = cleaned.match(/Syntax:\s*([^\r\n]+)/i);
   const label = synMatch ? synMatch[1].trim() : `${displayName}(...)`;
   const innerMatch = label.match(/\(([^)]*)\)/);
-  const params = innerMatch ? innerMatch[1].split(",").map((s) => s.trim()).filter(Boolean).map((p) => import_node5.ParameterInformation.create(p)) : [];
+  const params = innerMatch ? innerMatch[1].split(",").map((s) => s.trim()).filter(Boolean).map((p) => import_node6.ParameterInformation.create(p)) : [];
   return {
     signatures: [{ label, documentation: cleaned, parameters: params }],
     activeSignature: 0,
@@ -26258,7 +26854,7 @@ var CALL_ROUTINE_SIGNATURES = {
   }
 };
 function buildCallOverlaySignatureHelp(overlay, helpText, activeParam) {
-  const parameters = overlay.params.map((p) => import_node5.ParameterInformation.create(p));
+  const parameters = overlay.params.map((p) => import_node6.ParameterInformation.create(p));
   return {
     signatures: [
       {
@@ -27545,7 +28141,10 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
       const upper = cursor.name.toUpperCase();
       const pub = data.pubsdataFunctions.get(`%${upper}`) ?? data.pubsdataFunctions.get(upper);
       const flatHelp = data.macroFunctions.get(`%${upper}`) ?? data.macroFunctions.get(upper) ?? data.autocallMacros.get(upper);
-      if (!pub && !flatHelp) return null;
+      if (!pub && !flatHelp) {
+        const customMacro = customMacroRegistry.get(cursor.name);
+        return customMacro ? renderCustomMacroHover(customMacro, cursor.range) : null;
+      }
       const synthEntry = {
         name: `%${upper}`,
         params: pub?.syntax?.arguments?.map((a) => ({
@@ -27653,6 +28252,10 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
             `Defined in \`${fileName}\` at line ${macroEntry.range.start.line + 1}`
           ])
         );
+      }
+      const customMacro = customMacroRegistry.get(cursor.name);
+      if (customMacro) {
+        return renderCustomMacroHover(customMacro, cursor.range);
       }
       const macroUpper = cursor.name.toUpperCase();
       const autocallHelp = data.autocallMacros.get(macroUpper) ?? data.armMacros.get(macroUpper) ?? data.armMacros.get(`%${macroUpper}`);
@@ -27764,6 +28367,20 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
       return null;
   }
 }
+function renderCustomMacroHover(customMacro, range) {
+  const paramSig = (customMacro.parameters ?? []).map((p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name).join(", ");
+  const details = [];
+  if (customMacro.description) details.push(cleanDocText(customMacro.description));
+  for (const p of customMacro.parameters ?? []) {
+    details.push(
+      `- \`${p.name}\`${p.defaultValue ? ` (default: \`${p.defaultValue}\`)` : ""}${p.description ? ` \u2014 ${p.description}` : ""}`
+    );
+  }
+  return buildHover(
+    range,
+    renderUserSymbolHover(`%${customMacro.name}(${paramSig})`, "custom macro", details)
+  );
+}
 function renderFcmpEntryHover(entry, range) {
   const paramsStr = (entry.params ?? []).map((p) => p.name).join(", ");
   const fileName = path2.basename(entry.uri) || entry.uri;
@@ -27809,7 +28426,7 @@ var SKIP_DIRS = /* @__PURE__ */ new Set([
   ".venv",
   "__pycache__"
 ]);
-var connection = (0, import_node6.createConnection)(import_node6.ProposedFeatures.all);
+var connection = (0, import_node7.createConnection)(import_node7.ProposedFeatures.all);
 var parser2 = null;
 var symbolIndex2 = new SymbolIndex();
 var rootUri = "";
@@ -27826,12 +28443,18 @@ connection.onInitialize(async (params) => {
     `SAS LSP server initialized (encoding: ${encoding}, grammar loaded)`
   );
   rootUri = params.rootUri ?? "";
+  const initOpts = params.initializationOptions;
+  if (initOpts?.customMacros) {
+    customMacroRegistry.set(initOpts.customMacros);
+  }
   const result = {
     capabilities: {
-      textDocumentSync: import_node6.TextDocumentSyncKind.Incremental,
+      textDocumentSync: import_node7.TextDocumentSyncKind.Incremental,
       codeActionProvider: true,
       definitionProvider: true,
       referencesProvider: true,
+      documentHighlightProvider: true,
+      foldingRangeProvider: true,
       renameProvider: {
         prepareProvider: true
       },
@@ -27887,6 +28510,19 @@ connection.onDocumentSymbol(
 connection.onWorkspaceSymbol(
   (params) => handleWorkspaceSymbols(params, symbolIndex2)
 );
+connection.onDocumentHighlight(
+  (params) => handleDocumentHighlight(params, symbolIndex2, documents, parser2)
+);
+connection.onFoldingRanges(
+  (params) => handleFoldingRanges(params, documents, parser2)
+);
+connection.onNotification("sas/setCustomMacros", (payload) => {
+  try {
+    customMacroRegistry.set(payload);
+  } catch {
+    customMacroRegistry.clear();
+  }
+});
 connection.onCompletion(
   (params) => handleCompletion(params, symbolIndex2, documents, parser2)
 );
@@ -27911,7 +28547,7 @@ connection.onHover(
 connection.onDidChangeWatchedFiles(async (params) => {
   for (const change of params.changes) {
     if (!change.uri.toLowerCase().endsWith(".sas")) continue;
-    if (change.type === import_node6.FileChangeType.Deleted) {
+    if (change.type === import_node7.FileChangeType.Deleted) {
       symbolIndex2.removeFile(change.uri);
       continue;
     }

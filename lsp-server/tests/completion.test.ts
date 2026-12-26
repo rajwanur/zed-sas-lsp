@@ -5,6 +5,9 @@ import path from "node:path";
 
 import { SymbolIndex } from "../src/symbol-index.js";
 import { handleCompletion, handleResolve } from "../src/completion.js";
+import { customMacroRegistry } from "../src/custom-macros.js";
+import { handleHover } from "../src/hover.js";
+import { handleSignatureHelp } from "../src/signature-help.js";
 import { SAS_KEYWORDS, PROC_CATALOG, FUNCTION_CATALOG, AUTO_MACRO_VARS } from "../src/catalogs.js";
 import { CompletionItemKind, CompletionTriggerKind } from "vscode-languageserver/node.js";
 
@@ -700,6 +703,85 @@ describe("Completion Handler", () => {
       expect(res!.some(i => i.label === "DROP=")).toBe(true);
       const resolved = handleResolve(whereOpt!);
       expect(resolved.detail).toBeTruthy();
+    });
+  });
+
+  describe("Stage 8 completions (sortText ranking & custom macros)", () => {
+    it("ranks context-specific options/values (tier 0/1) ahead of global keywords/functions (tier 3)", () => {
+      const code = "proc gplot data=sashelp.class;\n  plot y*x / ";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const res = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 13 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      )!;
+      const overlayItem = res.find(i => i.label.toUpperCase() === "OVERLAY");
+      const substrItem = res.find(i => i.label.toUpperCase() === "SUBSTR");
+      expect(overlayItem?.sortText).toMatch(/^1_/);
+      expect(substrItem?.sortText).toMatch(/^3_/);
+      expect(overlayItem!.sortText! < substrItem!.sortText!).toBe(true);
+    });
+
+    it("supports custom macros in completion, hover, and signature help via customMacroRegistry", () => {
+      customMacroRegistry.set([
+        {
+          name: "my_custom_mac",
+          description: "Custom enterprise reporting macro",
+          parameters: [
+            { name: "indata", description: "Input dataset" },
+            { name: "outdata", defaultValue: "work.out", description: "Output dataset" },
+          ],
+        },
+      ]);
+      try {
+        const compCode = "%\n";
+        const compFiles = new Map<string, string>([["file:///cm.sas", compCode]]);
+        const compRes = handleCompletion(
+          {
+            textDocument: { uri: "file:///cm.sas" },
+            position: { line: 0, character: 1 },
+            context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "%" },
+          },
+          buildIndex(compFiles),
+          createMockDocuments(compFiles),
+          parser,
+        )!;
+        const item = compRes.find(i => i.label === "my_custom_mac");
+        expect(item).toBeDefined();
+        const resolved = handleResolve(item!);
+        expect(resolved.detail).toContain("Custom enterprise reporting macro");
+
+        const callCode = "%my_custom_mac(sashelp.class, );\n";
+        const callFiles = new Map<string, string>([["file:///cm.sas", callCode]]);
+        const docs = createMockDocuments(callFiles);
+        const idx = buildIndex(callFiles);
+
+        const hov = handleHover(
+          { textDocument: { uri: "file:///cm.sas" }, position: { line: 0, character: 3 } },
+          idx,
+          docs,
+          parser,
+        );
+        expect(hov).not.toBeNull();
+        expect((hov!.contents as { value: string }).value).toContain("custom macro");
+
+        const sig = handleSignatureHelp(
+          { textDocument: { uri: "file:///cm.sas" }, position: { line: 0, character: 30 } },
+          docs,
+          parser,
+          idx,
+        );
+        expect(sig).not.toBeNull();
+        expect(sig!.signatures[0].label).toContain("%my_custom_mac(indata, outdata=work.out)");
+        expect(sig!.activeParameter).toBe(1);
+      } finally {
+        customMacroRegistry.clear();
+      }
     });
   });
 });

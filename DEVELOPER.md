@@ -28,7 +28,7 @@ Zed executes extensions inside a WASI sandbox (`wasm32-wasip2`) whose working di
 ├── Cargo.toml / src/lib.rs         # Rust WASI wrapper
 ├── LICENSE / NOTICE                # MIT license + Apache-2.0 data attribution
 ├── snippets/sas.json               # SAS snippets
-├── languages/sas/                  # config.toml + .scm queries
+├── languages/sas/                  # config.toml + .scm queries (incl. injections.scm)
 ├── .github/workflows/              # CI and tagged Release automation
 ├── scripts/
 │   ├── package-lsp.mjs             # Builds self-contained sas-lsp-server.tar.gz
@@ -45,13 +45,15 @@ Zed executes extensions inside a WASI sandbox (`wasm32-wasip2`) whose working di
 │   │   ├── semantic-linter.ts      # 9 semantic lint rules
 │   │   ├── code-actions.ts         # 9 QuickFix providers
 │   │   ├── hover.ts                # Context-aware hover handler
-│   │   ├── doc-renderer.ts         # Entity/HTML sanitization + Markdown renderers
-│   │   ├── completion.ts           # Zone/trigger completion + resolve
-│   │   ├── signature-help.ts       # Function, %macro func, and user %macro hints
-│   │   ├── navigation.ts           # Definition, references, rename, doc/workspace symbols
+│   │   ├── doc-renderer.ts         # Entity/HTML sanitization + Markdown renderers + Help URLs
+│   │   ├── completion.ts           # Zone/trigger completion + tiered ranking + resolve
+│   │   ├── signature-help.ts       # Function, CALL routine, %macro func, and user/custom %macro hints
+│   │   ├── navigation.ts           # Definition, references, rename, highlight, doc/workspace symbols
+│   │   ├── folding.ts              # AST block, multi-line comment, and #region/#endregion folding
+│   │   ├── custom-macros.ts        # Custom macro registry (sas/setCustomMacros / initializationOptions)
 │   │   ├── formatting.ts           # Document & range formatting + '=' alignment
 │   │   ├── formatting-ontype.ts    # On-type indentation (\n, ;)
-│   │   ├── symbol-index.ts         # Case-insensitive workspace index (incl. FCMP)
+│   │   ├── symbol-index.ts         # Case-insensitive workspace index (incl. FCMP, datasets, libs)
 │   │   ├── catalog-provider.ts     # Runtime loader for server-data/ + pubsdata/ JSON
 │   │   ├── catalogs.ts             # Curated overlay + catalog exports
 │   │   ├── analysis/
@@ -65,11 +67,11 @@ Zed executes extensions inside a WASI sandbox (`wasm32-wasip2`) whose working di
 │   │   │   ├── debounce.ts
 │   │   │   └── position.ts         # UTF-16 <-> UTF-8 LSP position/range conversion
 │   │   └── data/                   # SAS docs JSON (server-data, pubsdata, proc-options)
-│   └── tests/                      # 19 Vitest suites (372 tests) + fixtures/clinical-program.sas
+│   └── tests/                      # 20 Vitest suites (416 tests) + fixtures/clinical-program.sas
 ├── grammars/
 │   ├── sas/                        # Separate git clone of github.com/rajwanur/tree-sitter-sas (gitignored)
 │   └── sas.wasm                    # Zed native grammar cache (gitignored)
-└── s-test/                         # Real-world and stress SAS conformance programs (01–13)
+└── s-test/                         # Real-world and stress SAS conformance programs (01–16)
 ```
 
 ## LSP Capabilities and Data
@@ -82,10 +84,11 @@ Registered in [`lsp-server/src/server.ts`](lsp-server/src/server.ts):
 - `textDocument/completion` (`&`, `%`, `(`, `.`) + `completionItem/resolve`
 - `textDocument/signatureHelp` (`(`, `,`)
 - `textDocument/definition`, `textDocument/references`, `textDocument/rename` (`prepareProvider: true`)
+- `textDocument/documentHighlight`, `textDocument/foldingRange` (`#region`/`#endregion`, AST blocks, multi-line comments)
 - `textDocument/documentSymbol`, `workspace/symbol`
 - `textDocument/codeAction` (9 quick fixes)
 - `textDocument/formatting`, `textDocument/rangeFormatting`, `textDocument/onTypeFormatting` (`\n`, `;`)
-- `workspace/didChangeWatchedFiles`
+- `workspace/didChangeWatchedFiles`, `sas/setCustomMacros` notification (and `initializationOptions.customMacros`)
 
 Catalog size loaded by [`catalogs.ts`](lsp-server/src/catalogs.ts): 197 keywords, 423 procedures, 869 functions, and 71 automatic macro variables.
 
@@ -96,7 +99,7 @@ Catalog size loaded by [`catalogs.ts`](lsp-server/src/catalogs.ts): 197 keywords
 cd lsp-server
 bun install --frozen-lockfile
 bun run check
-bun run test           # 19 suites, 372 tests
+bun run test           # 20 suites, 416 tests
 bun run build
 bun run package        # creates ../sas-lsp-server.tar.gz
 
@@ -108,7 +111,7 @@ cargo build --target wasm32-wasip2 --release
 # Grammar generation and corpus suite (when changing grammar rules)
 cd grammars/sas
 npx tree-sitter generate
-CC=gcc npx tree-sitter test     # 267/267 passing
+CC=gcc npx tree-sitter test     # 273/273 passing
 npx tree-sitter build --wasm
 ```
 
@@ -117,7 +120,7 @@ npx tree-sitter build --wasm
 Follow these steps whenever modifying [`grammars/sas/`](https://github.com/rajwanur/tree-sitter-sas) or [`languages/sas/*.scm`](languages/sas/highlights.scm):
 
 1. Make grammar changes in `grammars/sas/` (`grammar.js` or `src/scanner.c`) and add corpus cases under `grammars/sas/test/corpus/`.
-2. Run `npx tree-sitter generate`, `CC=gcc npx tree-sitter test` (verify 267/267+ pass), and `npx tree-sitter build --wasm`.
+2. Run `npx tree-sitter generate`, `CC=gcc npx tree-sitter test` (verify 273/273+ pass), and `npx tree-sitter build --wasm`.
 3. Copy `grammars/sas/tree-sitter-sas.wasm` to `lsp-server/grammars/tree-sitter-sas.wasm`.
 4. Commit in `grammars/sas/` (excluding temporary `.ts-cache/` or `log.html`) and push to `origin main`, then set `[grammars.sas].commit` in [`extension.toml`](extension.toml) to that commit hash.
 5. Delete any cached `grammars/sas.wasm` so Zed compiles the new commit instead of reusing the old native parser.
