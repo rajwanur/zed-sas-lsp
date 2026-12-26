@@ -19,10 +19,11 @@ import {
 } from "./catalogs.js";
 import {
   loadCatalogData,
+  findPubsdataArg,
+  findPubsdataStatement,
   type FunctionEntry,
   type LoadedCatalogData,
   type ProcEntry,
-  type PubsdataArg,
   type PubsdataProcedureFile,
 } from "./catalog-provider.js";
 import {
@@ -36,33 +37,33 @@ import {
   renderUserSymbolHover,
 } from "./doc-renderer.js";
 
-/** Recursively search pubsdata option/argument trees for an option key match. */
-function findProcArg(args: PubsdataArg[] | undefined, optionUpper: string): PubsdataArg | undefined {
-  if (!args) return undefined;
-  for (const arg of args) {
-    const clean = (arg.name ?? "").replace(/=+$/, "").toUpperCase();
-    if (clean === optionUpper && !arg.placeholder) {
-      return arg;
-    }
-    const nested = findProcArg(arg.arguments, optionUpper);
-    if (nested) return nested;
-  }
-  return undefined;
-}
-
 /** Look up option documentation inside a specific PROC's pubsdata schema. */
 function findPerProcOption(
   pubProc: PubsdataProcedureFile,
   optionName: string,
+  contextStmt?: string,
 ): { name: string; help: string } | undefined {
   const upper = optionName.replace(/=+$/, "").toUpperCase();
   const stmts = pubProc.statements ?? [];
-  const sorted = [
-    ...stmts.filter(s => /^PROC\b/i.test(s.name ?? "")),
-    ...stmts.filter(s => !/^PROC\b/i.test(s.name ?? "")),
-  ];
-  for (const stmt of sorted) {
-    const hit = findProcArg(stmt.arguments, upper);
+  const prioritized = contextStmt
+    ? [
+        ...stmts.filter(
+          s =>
+            (s.name ?? "").toUpperCase() === contextStmt.toUpperCase() ||
+            (s.aliases ?? []).some(a => a.toUpperCase() === contextStmt.toUpperCase()),
+        ),
+        ...stmts.filter(s => /^PROC\b/i.test(s.name ?? "")),
+        ...stmts,
+      ]
+    : [
+        ...stmts.filter(s => /^PROC\b/i.test(s.name ?? "")),
+        ...stmts.filter(s => !/^PROC\b/i.test(s.name ?? "")),
+      ];
+  const seen = new Set<object>();
+  for (const stmt of prioritized) {
+    if (seen.has(stmt)) continue;
+    seen.add(stmt);
+    const hit = findPubsdataArg(stmt.arguments, upper);
     if (hit) {
       const help = hit.description ?? hit.help ?? "";
       if (help || hit.name) {
@@ -199,13 +200,36 @@ export function handleHover(
       if (cursor.contextProc) {
         const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
         if (pubProc) {
-          const perProc = findPerProcOption(pubProc, cursor.name);
+          const perProc = findPerProcOption(pubProc, cursor.name, cursor.contextStmt);
           if (perProc) {
             return buildHover(
               cursor.range,
               renderOptionHover(perProc.name, perProc.help, `PROC ${cursor.contextProc.toUpperCase()} option`),
             );
           }
+        }
+      }
+
+      if (cursor.contextStmt) {
+        const stmtUpper = cursor.contextStmt.toUpperCase();
+        const sdOpt = data.statementOptions.get(stmtUpper)?.get(upper);
+        if (sdOpt && sdOpt.help) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(sdOpt.name, sdOpt.help, `${stmtUpper} statement option`),
+          );
+        }
+        const pubStmt = data.pubsdataStatements.get(stmtUpper);
+        const pubArg = findPubsdataArg(pubStmt?.arguments, upper);
+        if (pubArg && (pubArg.description || pubArg.help)) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(
+              pubArg.name ?? upper,
+              pubArg.description ?? pubArg.help ?? "",
+              `${stmtUpper} statement option`,
+            ),
+          );
         }
       }
 
@@ -261,7 +285,7 @@ export function handleHover(
       const upper = cursor.name.toUpperCase();
       if (cursor.contextProc) {
         const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
-        const procStmt = pubProc?.statements?.find(s => (s.name ?? "").toUpperCase() === upper);
+        const procStmt = findPubsdataStatement(pubProc, upper);
         if (procStmt) {
           return buildHover(cursor.range, renderStatementHover(procStmt));
         }
@@ -273,7 +297,9 @@ export function handleHover(
       const flatStmtHelp =
         data.dataStepStatements.get(upper) ??
         data.globalStatements.get(upper) ??
-        data.macroStatements.get(upper);
+        data.globalProcedureStatements.get(upper) ??
+        data.macroStatements.get(upper) ??
+        data.statisticsKeywords.get(upper);
       if (flatStmtHelp) {
         return buildHover(
           cursor.range,

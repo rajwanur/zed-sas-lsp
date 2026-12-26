@@ -464,5 +464,15 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       expect(titleMd).not.toMatch(/&(?:lt|gt|amp|quot|apos);/i);
       expect(titleMd).toContain("TITLE <1-10><ods-format-options><text-options><'text-string'>;");
     });
+
+    it("resolves SASProcedures-only PROCs (e.g. OLAP, NLP) and global OPTIONS/LIBNAME options", () => {
+      const olapHover = hover("proc olap data=work.a;\nrun;\n", 0, 6);
+      expect(olapHover).not.toBeNull();
+      expect((olapHover!.contents as { value: string }).value).toContain("PROC OLAP");
+
+      const optHover = hover("options obs=100;\n", 0, 9);
+      expect(optHover).not.toBeNull();
+      expect((optHover!.contents as { value: string }).value).toContain("OPTIONS statement option");
+    });
   });
 });

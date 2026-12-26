@@ -12,6 +12,7 @@ import {
 import { getValidOptionsForProc, UNION_OPTIONS } from "./analysis/proc-options.js";
 import { ScopeTracker } from "./analysis/scope-tracker.js";
 import { AUTO_MACRO_VARS } from "./catalogs.js";
+import { loadCatalogData } from "./catalog-provider.js";
 import type { SymbolIndex } from "./symbol-index.js";
 
 const WARNING = 2 as DiagnosticSeverity; // Per D-12: always Warning
@@ -526,7 +527,9 @@ const unbalancedProcRunRule: LintRule = {
         const procName = nameNode?.text ?? inferProcNameFromStep(innerStep);
         const procRange = nodeToRange(proc, text);
         const range = nameNode ? nodeToRange(nameNode, text) : procRange;
-        const terminator = /^(sql|datasets)$/i.test(procName) ? "quit;" : "run;";
+        const terminator = loadCatalogData().interactiveProcs.has(procName.toUpperCase())
+          ? "quit;"
+          : "run;";
         diagnostics.push({
           severity: WARNING,
           range,

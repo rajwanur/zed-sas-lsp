@@ -419,5 +419,51 @@ describe("Completion Handler", () => {
       expect(result!.some(i => i.label.toUpperCase() === "CLASS" && i.kind === CompletionItemKind.Keyword)).toBe(true);
       expect(result!.some(i => i.kind === CompletionItemKind.Property)).toBe(true);
     });
+
+    it("inside PROC FREQ TABLES / offers statement-level options and resolves option docs", () => {
+      const code = "proc freq data=sashelp.class;\n  tables sex / ;\nrun;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 15 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        index,
+        documents,
+        parser,
+      );
+
+      expect(result).not.toBeNull();
+      const chisq = result!.find(i => i.label.toUpperCase().replace(/=$/, "") === "CHISQ");
+      expect(chisq).toBeDefined();
+      expect(chisq!.kind).toBe(CompletionItemKind.Property);
+      const resolved = handleResolve(chisq!);
+      expect(resolved.detail).toBeTruthy();
+    });
+
+    it("inside OPTIONS statement offers global statement options", () => {
+      const code = "options mprint ;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const result = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 0, character: 15 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        index,
+        documents,
+        parser,
+      );
+
+      expect(result).not.toBeNull();
+      expect(result!.some(i => i.label.toUpperCase().replace(/=$/, "") === "OBS" && i.kind === CompletionItemKind.Property)).toBe(true);
+    });
   });
 });

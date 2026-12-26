@@ -209,4 +209,25 @@ describe("catalog-provider — pinned regression entries", () => {
     const data = freshLoad();
     expect(data.autoVariables.has("SYSDATE")).toBe(true);
   });
+
+  it("loads all 484 procedures (including SASProcedures-only entries) and Stage 1 catalogs", () => {
+    const data = freshLoad();
+    expect(data.globalProcedureStatements.size).toBeGreaterThanOrEqual(20);
+    expect(data.statisticsKeywords.size).toBeGreaterThanOrEqual(40);
+    expect(data.statementOptions.has("OPTIONS")).toBe(true);
+    expect(data.statementOptions.has("LIBNAME")).toBe(true);
+    expect(data.interactiveProcs.has("GPLOT")).toBe(true);
+    expect(data.interactiveProcs.has("GLM")).toBe(true);
+
+    const merged = freshBuild({
+      keywords: [],
+      procedures: {},
+      functions: {},
+      autoMacroVars: [],
+    });
+    expect(Object.keys(merged.procedures).length).toBeGreaterThanOrEqual(480);
+    for (const procName of ["GAREABAR", "SGDESIGN", "OLAP", "NLP", "TIMEPLOT"]) {
+      expect(merged.procedures[procName], procName).toBeDefined();
+    }
+  });
 });
