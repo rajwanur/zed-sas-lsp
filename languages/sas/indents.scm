@@ -15,6 +15,10 @@
 (gtl_container_block) @indent
 (template_define_block) @indent
 (report_compute_statement) @indent
+(rsubmit_block) @indent
+(submit_block) @indent
+(ds2_block) @indent
+(iml_module_block) @indent
 
 "end" @outdent
 "%end" @outdent
@@ -33,6 +37,12 @@
 "endcolumnaxes" @outdent
 "endrowaxes" @outdent
 "endinnermargin" @outdent
+"endrsubmit" @outdent
+"endsubmit" @outdent
+"enddata" @outdent
+"endpackage" @outdent
+"endthread" @outdent
+"finish" @outdent
 ")" @outdent
 "]" @outdent
 "}" @outdent

@@ -119,4 +119,8 @@ describe("s-test conformance", () => {
   it("15_sas_graph_and_gtl.sas parses with zero errors", () => {
     assertNoErrors("15_sas_graph_and_gtl.sas");
   });
+
+  it("16_advanced_procs_cas_connect_ds2.sas parses with zero errors", () => {
+    assertNoErrors("16_advanced_procs_cas_connect_ds2.sas");
+  });
 });

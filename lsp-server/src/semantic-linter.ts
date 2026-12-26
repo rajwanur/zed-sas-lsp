@@ -32,7 +32,7 @@ export interface LintRule {
 function findProcOptionKeyNodes(node: SyntaxNode): SyntaxNode[] {
   const out: SyntaxNode[] = [];
   const walk = (n: SyntaxNode) => {
-    if (n.type === NODE_TYPES.data_set_option) return;
+    if (n.type === NODE_TYPES.data_set_option || n.type === NODE_TYPES.style_override_block) return;
     if (n.type === NODE_TYPES.proc_option_key) {
       out.push(n);
       return;
@@ -454,6 +454,10 @@ const unmatchedBlocksRule: LintRule = {
       ...findNodesByType(tree, NODE_TYPES.gtl_layout_block),
       ...findNodesByType(tree, NODE_TYPES.gtl_attrmap_block),
       ...findNodesByType(tree, NODE_TYPES.gtl_container_block),
+      ...findNodesByType(tree, NODE_TYPES.ds2_block),
+      ...findNodesByType(tree, NODE_TYPES.rsubmit_block),
+      ...findNodesByType(tree, NODE_TYPES.submit_block),
+      ...findNodesByType(tree, NODE_TYPES.iml_module_block),
     ];
     const matchedRanges: { startRow: number; endRow: number }[] = blockNodes.map(b => ({
       startRow: b.startPosition.row,

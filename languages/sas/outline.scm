@@ -31,6 +31,21 @@
   "define" @context
   name: (_) @name) @item
 
+(ds2_block
+  "method" @context .
+  name: (_) @name) @item
+
+(ds2_block
+  "data" @context
+  (data_name) @name) @item
+
+(iml_module_block
+  "start" @context .
+  (identifier) @name) @item
+
+(rsubmit_block
+  "rsubmit" @context) @item
+
 ; Nested control blocks
 (do_block) @item
 (macro_do_block) @item
@@ -86,3 +101,9 @@
 
 (global_statement
   (x_statement) @context) @item
+
+(global_statement
+  (cas_statement) @context) @item
+
+(global_statement
+  (caslib_statement) @context) @item
