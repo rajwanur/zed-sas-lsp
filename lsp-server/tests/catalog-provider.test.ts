@@ -262,4 +262,13 @@ describe("catalog-provider — pinned regression entries", () => {
     expect(normalizeNumberedStatement("symbol255")).toBe("SYMBOL");
     expect(normalizeNumberedStatement("title10")).toBe("TITLE");
   });
+
+  it("loads Stage 5 STATGRAPH (GTL) catalog (79 statements)", () => {
+    const data = freshLoad();
+    const sg = data.serverDataProcedures.get("STATGRAPH");
+    expect(sg).toBeDefined();
+    expect(sg!.size).toBeGreaterThanOrEqual(75);
+    expect(sg!.has("LAYOUT OVERLAY")).toBe(true);
+    expect(sg!.has("SERIESPLOT")).toBe(true);
+  });
 });

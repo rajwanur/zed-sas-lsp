@@ -9,6 +9,10 @@
 (fcmp_function_block) @indent
 (fcmp_subroutine_block) @indent
 (gtl_define_block) @indent
+(gtl_begingraph_block) @indent
+(gtl_layout_block) @indent
+(gtl_attrmap_block) @indent
+(gtl_container_block) @indent
 (template_define_block) @indent
 (report_compute_statement) @indent
 
@@ -19,6 +23,16 @@
 "quit" @outdent
 "endsub" @outdent
 "endcomp" @outdent
+"endgraph" @outdent
+"endlayout" @outdent
+"enddiscreteattrmap" @outdent
+"endrangeattrmap" @outdent
+"endcell" @outdent
+"endcellheader" @outdent
+"endsidebar" @outdent
+"endcolumnaxes" @outdent
+"endrowaxes" @outdent
+"endinnermargin" @outdent
 ")" @outdent
 "]" @outdent
 "}" @outdent

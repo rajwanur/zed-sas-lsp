@@ -10,6 +10,10 @@
 (fcmp_function_block) @fold
 (fcmp_subroutine_block) @fold
 (gtl_define_block) @fold
+(gtl_begingraph_block) @fold
+(gtl_layout_block) @fold
+(gtl_attrmap_block) @fold
+(gtl_container_block) @fold
 (template_define_block) @fold
 (report_compute_statement) @fold
 

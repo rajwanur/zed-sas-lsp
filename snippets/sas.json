@@ -79,5 +79,100 @@
     "prefix": "libname",
     "body": ["libname ${1:work} \"${2:/path/to/folder}\";"],
     "description": "LIBNAME statement — assigns a library reference to a folder."
+  },
+  "ods html5": {
+    "prefix": "odshtml5",
+    "body": [
+      "ods html5 file=\"${1:report.html}\" style=${2:htmlblue};",
+      "${3:/* reporting steps */}",
+      "ods html5 close;"
+    ],
+    "description": "ODS HTML5 destination block."
+  },
+  "ods pdf": {
+    "prefix": "odspdf",
+    "body": [
+      "ods pdf file=\"${1:report.pdf}\" style=${2:journal} startpage=${3:no};",
+      "${4:/* reporting steps */}",
+      "ods pdf close;"
+    ],
+    "description": "ODS PDF destination block."
+  },
+  "ods excel": {
+    "prefix": "odsexcel",
+    "body": [
+      "ods excel file=\"${1:report.xlsx}\" options(sheet_name=\"${2:Summary}\");",
+      "${3:/* reporting steps */}",
+      "ods excel close;"
+    ],
+    "description": "ODS EXCEL destination block."
+  },
+  "ods graphics": {
+    "prefix": "odsgraphics",
+    "body": [
+      "ods graphics on / reset imagefmt=${1:png} width=${2:6in} height=${3:4in};",
+      "${4:/* graphics steps */}",
+      "ods graphics off;"
+    ],
+    "description": "ODS GRAPHICS configuration block."
+  },
+  "proc sgplot": {
+    "prefix": "procsgplot",
+    "body": [
+      "proc sgplot data=${1:sashelp.class};",
+      "\t${2:scatter x=height y=weight / group=sex;}",
+      "run;"
+    ],
+    "description": "PROC SGPLOT template — statistical graphics plot."
+  },
+  "proc sgpanel": {
+    "prefix": "procsgpanel",
+    "body": [
+      "proc sgpanel data=${1:sashelp.class};",
+      "\tpanelby ${2:sex};",
+      "\t${3:scatter x=height y=weight;}",
+      "run;"
+    ],
+    "description": "PROC SGPANEL template — paneled statistical graphics."
+  },
+  "proc gplot": {
+    "prefix": "procgplot",
+    "body": [
+      "proc gplot data=${1:sashelp.class};",
+      "\tplot ${2:weight}*${3:height};",
+      "run;",
+      "quit;"
+    ],
+    "description": "PROC GPLOT template — SAS/GRAPH scatter/line plot."
+  },
+  "proc gchart": {
+    "prefix": "procgchart",
+    "body": [
+      "proc gchart data=${1:sashelp.cars};",
+      "\tvbar ${2:type} / sumvar=${3:msrp};",
+      "run;",
+      "quit;"
+    ],
+    "description": "PROC GCHART template — SAS/GRAPH bar/pie chart."
+  },
+  "proc template": {
+    "prefix": "proctemplate",
+    "body": [
+      "proc template;",
+      "\tdefine statgraph ${1:work.mygraph};",
+      "\t\tbegingraph;",
+      "\t\t\tlayout overlay;",
+      "\t\t\t\t${2:scatterplot x=x y=y;}",
+      "\t\t\tendlayout;",
+      "\t\tendgraph;",
+      "\tend;",
+      "run;"
+    ],
+    "description": "PROC TEMPLATE STATGRAPH template — Graph Template Language."
+  },
+  "goptions": {
+    "prefix": "goptions",
+    "body": ["goptions reset=all device=${1:png} hsize=${2:6in} vsize=${3:4in};"],
+    "description": "GOPTIONS global SAS/GRAPH statement."
   }
 }

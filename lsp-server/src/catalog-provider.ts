@@ -434,6 +434,7 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
   serverDataProcedures.set("DATA", loadServerDataProc("DATA.json"));
   serverDataProcedures.set("MACRO", loadServerDataProc("MACRO.json"));
   serverDataProcedures.set("ODS", loadServerDataProc("ODS.json"));
+  serverDataProcedures.set("STATGRAPH", loadServerDataProc("STATGRAPH.json"));
   serverDataProcedures.set("DEFINE_TAGSET", loadServerDataProc("DEFINE_TAGSET.json"));
   serverDataProcedures.set("DEFINE_EVENT", loadServerDataProc("DEFINE_EVENT.json"));
 

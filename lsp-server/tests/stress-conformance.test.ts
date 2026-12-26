@@ -111,4 +111,12 @@ describe("s-test conformance", () => {
   it("13_dominolab_macro1.sas parses with zero errors", () => {
     assertNoErrors("13_dominolab_macro1.sas");
   });
+
+  it("14_ods_styles_templates.sas parses with zero errors", () => {
+    assertNoErrors("14_ods_styles_templates.sas");
+  });
+
+  it("15_sas_graph_and_gtl.sas parses with zero errors", () => {
+    assertNoErrors("15_sas_graph_and_gtl.sas");
+  });
 });
