@@ -230,4 +230,14 @@ describe("catalog-provider — pinned regression entries", () => {
       expect(merged.procedures[procName], procName).toBeDefined();
     }
   });
+
+  it("loads Stage 2 catalogs (CALL routines, Hash methods, DS2, ARM macros, MacroDefinitionOptions)", () => {
+    const data = freshLoad();
+    expect(data.callRoutines.size).toBeGreaterThanOrEqual(100);
+    expect(data.hashPackageMethods.size).toBe(19);
+    expect(data.ds2Functions.size).toBeGreaterThanOrEqual(130);
+    expect(data.ds2Keywords.size).toBeGreaterThanOrEqual(20);
+    expect(data.armMacros.size).toBeGreaterThanOrEqual(13);
+    expect(data.macroDefOptions.size).toBeGreaterThanOrEqual(10);
+  });
 });

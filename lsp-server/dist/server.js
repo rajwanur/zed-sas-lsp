@@ -20599,6 +20599,10 @@ function loadCatalogData(dataRootOverride) {
   };
   const serverDataProcedures = /* @__PURE__ */ new Map();
   serverDataProcedures.set("DATA", loadServerDataProc("DATA.json"));
+  serverDataProcedures.set("MACRO", loadServerDataProc("MACRO.json"));
+  const macroDefOptions = indexStatementOptionsFile(
+    path.join(serverData, "MacroDefinitionOptions.json")
+  );
   const interactiveProcs = /* @__PURE__ */ new Set(["SQL", "GMAP"]);
   for (const [name, doc] of pubsdataProcedures) {
     if (doc.interactive) interactiveProcs.add(name);
@@ -20622,6 +20626,11 @@ function loadCatalogData(dataRootOverride) {
     sqlKeywords: indexServerData("SQLKeywords.json"),
     globalProcedureStatements: indexServerData("SASGlobalProcedureStatements.json"),
     statisticsKeywords: indexServerData("StatisticsKeywords.json"),
+    hashPackageMethods: indexServerData("HashPackageMethods.json"),
+    ds2Functions: indexServerData("DS2Functions.json"),
+    ds2Keywords: indexServerData("DS2Keywords.json"),
+    armMacros: indexServerData("SASARMMacros.json"),
+    macroDefOptions,
     statementOptions,
     serverDataProcedures,
     interactiveProcs,
@@ -23718,7 +23727,19 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
       const parent = node.parent;
       const procCtx = enclosingProcName(node);
       if (parent?.type === NODE_TYPES.macro_definition) {
-        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
+        const macroNameNode = parent.childForFieldName("name");
+        const prev = node.previousSibling;
+        if (macroNameNode?.startIndex === node.startIndex || prev?.type === "%macro" || prev?.type === "%mend") {
+          return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
+        }
+        if (!prev || prev.type !== "=") {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.OPTION,
+            range: nodeToRange(node, docText),
+            contextStmt: "%MACRO"
+          };
+        }
       }
       if (parent?.type === NODE_TYPES.macro_parameter) {
         return { name: node.text, kind: SYMBOL_KINDS.PARAMETER, range: nodeToRange(node, docText) };
@@ -23761,6 +23782,9 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
         return { name: node.text, kind: SYMBOL_KINDS.PROC, range: nodeToRange(node, docText) };
       }
       if (parent?.type === NODE_TYPES.function_call && parent.childForFieldName("name")?.startIndex === node.startIndex) {
+        return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+      }
+      if (parent?.type === "method_call" && parent.childForFieldName("method")?.startIndex === node.startIndex) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
       if (isOptionKeyContext(node)) {
@@ -24490,12 +24514,25 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
     return getMacroCompletions(symbolIndex3);
   }
   if (triggerKind === import_node4.CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
-    const doc = documents2.get(params.textDocument.uri);
-    if (!doc) return null;
-    return getDatasetCompletions(doc, params.position, symbolIndex3);
+    const doc2 = documents2.get(params.textDocument.uri);
+    if (!doc2) return null;
+    const hashItems = getHashMethodCompletions(doc2, params.position);
+    if (hashItems) return hashItems;
+    return getDatasetCompletions(doc2, params.position, symbolIndex3);
   }
-  const { zone, procName, stmtInfo } = computeZoneAndProc(documents2, params, parser3);
-  return getDefaultCompletions(zone, procName, stmtInfo);
+  const doc = documents2.get(params.textDocument.uri);
+  if (doc) {
+    const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
+    if (/\b(?:call|%syscall)\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
+      return getCallRoutineCompletions();
+    }
+  }
+  const { zone, procName, stmtInfo, isMacroDefOptions, formatContext } = computeZoneAndProc(
+    documents2,
+    params,
+    parser3
+  );
+  return getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext);
 }
 function computeZoneAndProc(documents2, params, parser3) {
   const doc = documents2.get(params.textDocument.uri);
@@ -24515,7 +24552,33 @@ function computeZoneAndProc(documents2, params, parser3) {
     procName = procStep?.childForFieldName("name")?.text;
   }
   const stmtInfo = enclosingStatementInfo(ancestors, text, params.position);
-  return { zone, procName, stmtInfo };
+  let isMacroDefOptions = false;
+  const macroDef = ancestors.find((n) => n.type === NODE_TYPES.macro_definition);
+  if (macroDef) {
+    const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
+    const openRow = macroDef.startPosition.row;
+    if (params.position.line === openRow && linePrefix.includes("/")) {
+      isMacroDefOptions = true;
+    }
+  }
+  let formatContext = null;
+  if (ancestors.some((n) => n.type === NODE_TYPES.format_statement)) {
+    formatContext = "format";
+  } else if (ancestors.some((n) => n.type === NODE_TYPES.informat_statement)) {
+    formatContext = "informat";
+  } else if (stmtInfo.stmtName === "ATTRIB" && stmtInfo.afterEquals) {
+    if (stmtInfo.currentOption === "FORMAT") formatContext = "format";
+    else if (stmtInfo.currentOption === "INFORMAT") formatContext = "informat";
+  } else {
+    const fnCall = ancestors.find((n) => n.type === NODE_TYPES.function_call);
+    const fnName = fnCall?.childForFieldName("name")?.text?.toUpperCase();
+    if (fnName === "PUT" || fnName === "PUTN" || fnName === "PUTC") {
+      formatContext = "format";
+    } else if (fnName === "INPUT" || fnName === "INPUTN" || fnName === "INPUTC") {
+      formatContext = "informat";
+    }
+  }
+  return { zone, procName, stmtInfo, isMacroDefOptions, formatContext };
 }
 function handleResolve(item) {
   const data = item.data;
@@ -24581,6 +24644,64 @@ function handleResolve(item) {
       item.detail = cleanDocText(help);
       item.documentation = cleanDocText(help);
     }
+  } else if (data?.type === "call_routine" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.toUpperCase();
+    const help = catalogData.callRoutines.get(key) ?? catalogData.pubsdataFunctions.get(key)?.description;
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "hash_method" && data.name) {
+    const help = loadCatalogData().hashPackageMethods.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "ds2_function" && data.name) {
+    const help = loadCatalogData().ds2Functions.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "ds2_keyword" && data.name) {
+    const help = loadCatalogData().ds2Keywords.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "arm_macro" && data.name) {
+    const data2 = loadCatalogData();
+    const key = data.name.toUpperCase();
+    const help = data2.armMacros.get(key) ?? data2.armMacros.get(`%${key}`);
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "autocall_macro" && data.name) {
+    const help = loadCatalogData().autocallMacros.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "macro_def_option" && data.name) {
+    const opt = loadCatalogData().macroDefOptions.get(data.name.replace(/=+$/, "").toUpperCase());
+    if (opt?.help) {
+      item.detail = cleanDocText(opt.help);
+      item.documentation = cleanDocText(opt.help);
+    }
+  } else if (data?.type === "format" && data.name) {
+    const help = loadCatalogData().formats.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "informat" && data.name) {
+    const help = loadCatalogData().informats.get(data.name.toUpperCase());
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
     if (PROC_CATALOG[upper]) {
@@ -24631,6 +24752,64 @@ function getMacroCompletions(symbolIndex3) {
       kind: import_node4.CompletionItemKind.Function,
       detail: help,
       data: { type: "macro_function", name: key }
+    });
+  }
+  for (const [key, help] of data.armMacros.entries()) {
+    const clean = key.replace(/^%+/, "");
+    const lower = clean.toLowerCase();
+    if (!clean || seen.has(lower)) continue;
+    seen.add(lower);
+    items.push({
+      label: clean,
+      kind: import_node4.CompletionItemKind.Function,
+      detail: help,
+      data: { type: "arm_macro", name: key }
+    });
+  }
+  for (const [key, help] of data.autocallMacros.entries()) {
+    const clean = key.replace(/^%+/, "");
+    const lower = clean.toLowerCase();
+    if (!clean || seen.has(lower)) continue;
+    seen.add(lower);
+    items.push({
+      label: clean,
+      kind: import_node4.CompletionItemKind.Function,
+      detail: help,
+      data: { type: "autocall_macro", name: key }
+    });
+  }
+  return items;
+}
+function getCallRoutineCompletions() {
+  const data = loadCatalogData();
+  const items = [];
+  for (const [name, help] of data.callRoutines.entries()) {
+    items.push({
+      label: name,
+      kind: import_node4.CompletionItemKind.Function,
+      detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "SAS CALL routine",
+      data: { type: "call_routine", name }
+    });
+  }
+  return items;
+}
+function getHashMethodCompletions(doc, position) {
+  const lineText = getLineText(doc, position);
+  const dotIdx = position.character > 0 && lineText[position.character - 1] === "." ? position.character - 1 : position.character;
+  const objRef = extractLibraryRefBeforeDot(lineText, dotIdx);
+  if (!objRef) return null;
+  const fullText = doc.getText();
+  const escaped = objRef.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const declRe = new RegExp(`\\bdeclare\\s+(?:hash|hiter)\\s+${escaped}\\b`, "i");
+  if (!declRe.test(fullText)) return null;
+  const data = loadCatalogData();
+  const items = [];
+  for (const [name, help] of data.hashPackageMethods.entries()) {
+    items.push({
+      label: name,
+      kind: import_node4.CompletionItemKind.Method,
+      detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "Hash package method",
+      data: { type: "hash_method", name }
     });
   }
   return items;
@@ -24699,7 +24878,7 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
   }
   return items;
 }
-function getDefaultCompletions(zone, procName, stmtInfo) {
+function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext) {
   const items = [];
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
@@ -24728,10 +24907,10 @@ function getDefaultCompletions(zone, procName, stmtInfo) {
       data: { type: "function", name }
     });
   }
-  appendZoneStatements(items, zone, procName, stmtInfo);
+  appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext);
   return items;
 }
-function appendZoneStatements(items, zone, procName, stmtInfo) {
+function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext) {
   const data = loadCatalogData();
   const byKey = /* @__PURE__ */ new Map();
   for (const item of items) {
@@ -24851,6 +25030,51 @@ function appendZoneStatements(items, zone, procName, stmtInfo) {
         });
       }
     }
+    if (procUpper === "DS2") {
+      for (const [name, help] of data.ds2Functions.entries()) {
+        addItem({
+          label: name,
+          kind: import_node4.CompletionItemKind.Function,
+          detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
+          data: { type: "ds2_function", name }
+        });
+      }
+      for (const [name, help] of data.ds2Keywords.entries()) {
+        addItem({
+          label: name,
+          kind: import_node4.CompletionItemKind.Keyword,
+          detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
+          data: { type: "ds2_keyword", name }
+        });
+      }
+    }
+  }
+  if (isMacroDefOptions) {
+    for (const opt of data.macroDefOptions.values()) {
+      addItem({
+        label: opt.name,
+        kind: import_node4.CompletionItemKind.Property,
+        detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
+        data: { type: "macro_def_option", name: opt.name }
+      });
+    }
+  }
+  if (formatContext === "format") {
+    for (const name of data.formats.keys()) {
+      addItem({
+        label: name,
+        kind: import_node4.CompletionItemKind.TypeParameter,
+        data: { type: "format", name }
+      });
+    }
+  } else if (formatContext === "informat") {
+    for (const name of data.informats.keys()) {
+      addItem({
+        label: name,
+        kind: import_node4.CompletionItemKind.TypeParameter,
+        data: { type: "informat", name }
+      });
+    }
   }
   if (stmtInfo?.stmtName && (zone === "global" || zone === "data" || zone === "macro")) {
     const stmtOpts = getGlobalStatementOptions(stmtInfo.stmtName, data);
@@ -24943,8 +25167,27 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
   const extracted = extractFunctionNameBeforeParen(parenLineText, parenCol);
   if (!extracted) return null;
   const activeParam = computeActiveParameter(lines, parenLine, parenCol, position);
-  const { name, isMacro } = extracted;
+  const { name, isMacro, isCall, isMethod } = extracted;
   const upper = name.toUpperCase();
+  const data = loadCatalogData();
+  if (isCall) {
+    const pubFn2 = data.pubsdataFunctions.get(upper);
+    const routineHelp = data.callRoutines.get(upper);
+    if (pubFn2) {
+      return buildPubsdataSignatureHelp(upper, pubFn2, activeParam);
+    }
+    if (routineHelp) {
+      return buildInlineSyntaxSignatureHelp(`CALL ${upper}`, routineHelp, activeParam);
+    }
+    return null;
+  }
+  if (isMethod) {
+    const hashHelp = data.hashPackageMethods.get(upper);
+    if (hashHelp) {
+      return buildInlineSyntaxSignatureHelp(upper, hashHelp, activeParam);
+    }
+    return null;
+  }
   if (isMacro) {
     if (symbolIndex3) {
       const macroEntry = symbolIndex3.lookup(name).find((e) => e.kind === SYMBOL_KINDS.MACRO);
@@ -24968,33 +25211,11 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
         };
       }
     }
-    const data2 = loadCatalogData();
-    const pubMacro = data2.pubsdataFunctions.get(`%${upper}`) ?? data2.pubsdataFunctions.get(upper);
+    const pubMacro = data.pubsdataFunctions.get(`%${upper}`) ?? data.pubsdataFunctions.get(upper);
     if (pubMacro) {
-      const args = pubMacro.syntax?.arguments ?? [];
-      const paramLabels = args.map((a) => {
-        const type = a.type ?? a.dataTypes?.[0] ?? "any";
-        return `${decodeHtmlEntities(a.name ?? "arg")}: ${type}${a.optional === false ? "" : "?"}`;
-      });
-      const parameters = args.map(
-        (a) => import_node5.ParameterInformation.create(
-          `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
-          a.description ? cleanDocText(a.description) : void 0
-        )
-      );
-      return {
-        signatures: [
-          {
-            label: `%${upper}(${paramLabels.join(", ")})`,
-            documentation: pubMacro.description ? cleanDocText(pubMacro.description) : pubMacro.syntax?.help ? cleanSyntaxHelp(pubMacro.syntax.help) : void 0,
-            parameters
-          }
-        ],
-        activeSignature: 0,
-        activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
-      };
+      return buildPubsdataSignatureHelp(`%${upper}`, pubMacro, activeParam);
     }
-    const flatMacroHelp = data2.macroFunctions.get(`%${upper}`) ?? data2.macroFunctions.get(upper);
+    const flatMacroHelp = data.macroFunctions.get(`%${upper}`) ?? data.macroFunctions.get(upper);
     if (flatMacroHelp) {
       return {
         signatures: [
@@ -25011,14 +25232,21 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
     return null;
   }
   const entry = FUNCTION_CATALOG[upper];
+  const pubFn = data.pubsdataFunctions.get(upper);
   if (entry) {
+    if (pubFn && pubFn.syntax?.help && /Form\s+2\s*:/i.test(pubFn.syntax.help)) {
+      return buildPubsdataSignatureHelp(upper, pubFn, activeParam);
+    }
+    const pubArgs = pubFn?.syntax?.arguments ?? [];
     const paramLabels = entry.params.map(
       (p) => `${decodeHtmlEntities(p.name)}: ${p.type}${p.required ? "" : "?"}`
     );
     const label = `${entry.name}(${paramLabels.join(", ")})`;
-    const parameters = entry.params.map(
-      (p) => import_node5.ParameterInformation.create(`${decodeHtmlEntities(p.name)}: ${p.type}`)
-    );
+    const parameters = entry.params.map((p, idx) => {
+      const pubMatch = pubArgs.find((a) => (a.name ?? "").toLowerCase() === p.name.toLowerCase()) ?? pubArgs[idx];
+      const doc2 = pubMatch?.description ? cleanDocText(pubMatch.description) : void 0;
+      return import_node5.ParameterInformation.create(`${decodeHtmlEntities(p.name)}: ${p.type}`, doc2);
+    });
     const sig = {
       label,
       documentation: cleanDocText(entry.description),
@@ -25030,35 +25258,89 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
       activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
     };
   }
-  const data = loadCatalogData();
-  const pubFn = data.pubsdataFunctions.get(upper);
   if (pubFn) {
-    const args = pubFn.syntax?.arguments ?? [];
-    const paramLabels = args.map(
-      (a) => `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}${a.optional === false ? "" : "?"}`
-    );
-    const parameters = args.map(
-      (a) => import_node5.ParameterInformation.create(
-        `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
-        a.description ? cleanDocText(a.description) : void 0
-      )
-    );
-    return {
-      signatures: [
-        {
-          label: `${upper}(${paramLabels.join(", ")})`,
-          documentation: pubFn.description ? cleanDocText(pubFn.description) : pubFn.syntax?.help ? cleanSyntaxHelp(pubFn.syntax.help) : void 0,
-          parameters
-        }
-      ],
-      activeSignature: 0,
-      activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
-    };
+    return buildPubsdataSignatureHelp(upper, pubFn, activeParam);
+  }
+  const ds2Help = data.ds2Functions.get(upper);
+  if (ds2Help) {
+    return buildInlineSyntaxSignatureHelp(upper, ds2Help, activeParam);
   }
   return null;
 }
+function buildPubsdataSignatureHelp(displayName, pubFn, activeParam) {
+  const args = pubFn.syntax?.arguments ?? [];
+  const docText = pubFn.description ? cleanDocText(pubFn.description) : pubFn.syntax?.help ? cleanSyntaxHelp(pubFn.syntax.help) : void 0;
+  const rawHelp = pubFn.syntax?.help ? cleanSyntaxHelp(pubFn.syntax.help) : "";
+  const formLines = rawHelp.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^Form\s+\d+\s*:/i.test(l));
+  if (formLines.length > 1) {
+    const signatures = formLines.map((fl) => {
+      const cleaned = fl.replace(/^Form\s+\d+\s*:\s*/i, "").replace(/;$/, "").trim();
+      const innerMatch = cleaned.match(/\(([^)]*)\)/);
+      const rawParams = innerMatch ? innerMatch[1].split(",").map((s) => s.trim()).filter(Boolean) : [];
+      const parameters2 = rawParams.map((rp) => {
+        const cleanRp = rp.replace(/[<>]/g, "").trim();
+        const argDoc = args.find(
+          (a) => (a.name ?? "").toLowerCase() === cleanRp.toLowerCase()
+        );
+        return import_node5.ParameterInformation.create(
+          cleanRp,
+          argDoc?.description ? cleanDocText(argDoc.description) : void 0
+        );
+      });
+      return {
+        label: cleaned,
+        documentation: docText,
+        parameters: parameters2
+      };
+    });
+    let activeSignature = 0;
+    const matchIdx = signatures.findIndex(
+      (s) => (s.parameters?.length ?? 0) > activeParam
+    );
+    if (matchIdx >= 0) activeSignature = matchIdx;
+    const activeParamsLen = signatures[activeSignature]?.parameters?.length ?? 0;
+    return {
+      signatures,
+      activeSignature,
+      activeParameter: activeParamsLen > 0 ? Math.min(activeParam, activeParamsLen - 1) : 0
+    };
+  }
+  const paramLabels = args.map(
+    (a) => `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}${a.optional === false ? "" : "?"}`
+  );
+  const parameters = args.map(
+    (a) => import_node5.ParameterInformation.create(
+      `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
+      a.description ? cleanDocText(a.description) : void 0
+    )
+  );
+  return {
+    signatures: [
+      {
+        label: `${displayName}(${paramLabels.join(", ")})`,
+        documentation: docText,
+        parameters
+      }
+    ],
+    activeSignature: 0,
+    activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
+  };
+}
+function buildInlineSyntaxSignatureHelp(displayName, helpText, activeParam) {
+  const cleaned = cleanDocText(helpText);
+  const synMatch = cleaned.match(/Syntax:\s*([^\r\n]+)/i);
+  const label = synMatch ? synMatch[1].trim() : `${displayName}(...)`;
+  const innerMatch = label.match(/\(([^)]*)\)/);
+  const params = innerMatch ? innerMatch[1].split(",").map((s) => s.trim()).filter(Boolean).map((p) => import_node5.ParameterInformation.create(p)) : [];
+  return {
+    signatures: [{ label, documentation: cleaned, parameters: params }],
+    activeSignature: 0,
+    activeParameter: params.length > 0 ? Math.min(activeParam, params.length - 1) : 0
+  };
+}
 function extractFunctionNameBeforeParen(lineText, parenCol) {
   let i = parenCol - 1;
+  while (i >= 0 && /\s/.test(lineText[i])) i--;
   let name = "";
   while (i >= 0 && /[a-zA-Z0-9_]/.test(lineText[i])) {
     name = lineText[i] + name;
@@ -25066,7 +25348,10 @@ function extractFunctionNameBeforeParen(lineText, parenCol) {
   }
   if (!name) return null;
   const isMacro = i >= 0 && lineText[i] === "%";
-  return { name, isMacro };
+  const isMethod = i >= 0 && lineText[i] === ".";
+  const before = lineText.slice(0, i + 1);
+  const isCall = !isMacro && !isMethod && /\bcall\s+$/i.test(before);
+  return { name, isMacro, isCall, isMethod };
 }
 function computeActiveParameter(lines, parenLine, parenCol, cursor) {
   let commas = 0;
@@ -26041,6 +26326,30 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           )
         );
       }
+      const hashHelp = data.hashPackageMethods.get(upper);
+      if (hashHelp) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "number", description: hashHelp },
+            void 0,
+            "hash package method"
+          )
+        );
+      }
+      if (cursor.contextProc?.toUpperCase() === "DS2") {
+        const ds2Help = data.ds2Functions.get(upper);
+        if (ds2Help) {
+          return buildHover(
+            cursor.range,
+            renderFunctionHover(
+              { name: upper, params: [], returnType: "any", description: ds2Help },
+              void 0,
+              "DS2 function"
+            )
+          );
+        }
+      }
       const fcmpEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
       if (fcmpEntry) {
         return renderFcmpEntryHover(fcmpEntry, cursor.range);
@@ -26059,6 +26368,15 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
               renderOptionHover(perProc.name, perProc.help, `PROC ${cursor.contextProc.toUpperCase()} option`)
             );
           }
+        }
+      }
+      if (cursor.contextStmt === "%MACRO") {
+        const macroOpt = data.macroDefOptions.get(upper);
+        if (macroOpt) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(macroOpt.name, macroOpt.help, "Macro definition option")
+          );
         }
       }
       if (cursor.contextStmt) {
@@ -26136,6 +26454,15 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
       if (stmt) {
         return buildHover(cursor.range, renderStatementHover(stmt));
       }
+      if (cursor.contextProc?.toUpperCase() === "DS2") {
+        const ds2Kw = data.ds2Keywords.get(upper);
+        if (ds2Kw) {
+          return buildHover(
+            cursor.range,
+            renderStatementHover({ name: upper, description: ds2Kw })
+          );
+        }
+      }
       const flatStmtHelp = data.dataStepStatements.get(upper) ?? data.globalStatements.get(upper) ?? data.globalProcedureStatements.get(upper) ?? data.macroStatements.get(upper) ?? data.statisticsKeywords.get(upper);
       if (flatStmtHelp) {
         return buildHover(
@@ -26157,11 +26484,13 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           ])
         );
       }
-      const autocallHelp = data.autocallMacros.get(cursor.name.toUpperCase());
+      const macroUpper = cursor.name.toUpperCase();
+      const autocallHelp = data.autocallMacros.get(macroUpper) ?? data.armMacros.get(macroUpper) ?? data.armMacros.get(`%${macroUpper}`);
       if (autocallHelp) {
+        const label = data.armMacros.has(macroUpper) || data.armMacros.has(`%${macroUpper}`) ? "ARM macro" : "autocall macro";
         return buildHover(
           cursor.range,
-          renderUserSymbolHover(`%${cursor.name.toUpperCase()}`, "autocall macro", [
+          renderUserSymbolHover(`%${macroUpper}`, label, [
             cleanDocText(autocallHelp)
           ])
         );

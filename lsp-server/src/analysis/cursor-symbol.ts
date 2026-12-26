@@ -354,7 +354,24 @@ export function identifyCursorSymbol(
       const procCtx = enclosingProcName(node);
 
       if (parent?.type === NODE_TYPES.macro_definition) {
-        return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
+        const macroNameNode = parent.childForFieldName("name");
+        const prev = node.previousSibling;
+        // Check if this identifier is the macro name (or %mend label) vs a `/ option`
+        if (
+          macroNameNode?.startIndex === node.startIndex ||
+          prev?.type === "%macro" ||
+          prev?.type === "%mend"
+        ) {
+          return { name: node.text, kind: SYMBOL_KINDS.MACRO, range: nodeToRange(node, docText) };
+        }
+        if (!prev || prev.type !== "=") {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.OPTION,
+            range: nodeToRange(node, docText),
+            contextStmt: "%MACRO",
+          };
+        }
       }
       if (parent?.type === NODE_TYPES.macro_parameter) {
         return { name: node.text, kind: SYMBOL_KINDS.PARAMETER, range: nodeToRange(node, docText) };
@@ -416,6 +433,12 @@ export function identifyCursorSymbol(
       if (
         parent?.type === NODE_TYPES.function_call &&
         parent.childForFieldName("name")?.startIndex === node.startIndex
+      ) {
+        return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
+      }
+      if (
+        parent?.type === "method_call" &&
+        parent.childForFieldName("method")?.startIndex === node.startIndex
       ) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
