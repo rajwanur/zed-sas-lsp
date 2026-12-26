@@ -70,4 +70,19 @@
   (footnote_statement) @context) @item
 
 (global_statement
+  (goptions_statement) @context) @item
+
+(global_statement
+  (axis_statement) @context) @item
+
+(global_statement
+  (legend_statement) @context) @item
+
+(global_statement
+  (pattern_statement) @context) @item
+
+(global_statement
+  (symbol_statement) @context) @item
+
+(global_statement
   (x_statement) @context) @item

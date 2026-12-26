@@ -18,7 +18,11 @@ import {
   PROC_CATALOG,
   FUNCTION_CATALOG,
 } from "../catalogs.js";
-import { loadCatalogData, type PubsdataStatement } from "../catalog-provider.js";
+import {
+  loadCatalogData,
+  normalizeNumberedStatement,
+  type PubsdataStatement,
+} from "../catalog-provider.js";
 
 /**
  * True only when `node` sits inside a PROC or dataset option KEY (`proc_option_key`,
@@ -329,7 +333,19 @@ export function identifyCursorSymbol(
     const node = rawNode.isNamed ? rawNode : rawNode.parent;
     if (!node) return null;
 
-    // ODS destination and ODS option keys
+    if (node.type === NODE_TYPES.graph_option_key || node.parent?.type === NODE_TYPES.graph_option_key) {
+      const keyNode =
+        node.type === NODE_TYPES.graph_option_key ? node : node.parent!;
+      const stmtAnc = nearestStatementAncestor(keyNode);
+      const rawStmt = stmtAnc?.children[0]?.text ?? "";
+      return {
+        name: keyNode.text,
+        kind: SYMBOL_KINDS.OPTION,
+        range: cleanNodeRange(keyNode, docText),
+        contextProc: enclosingProcName(keyNode),
+        contextStmt: rawStmt ? normalizeNumberedStatement(rawStmt) : undefined,
+      };
+    }
     if (node.type === NODE_TYPES.ods_destination || node.parent?.type === NODE_TYPES.ods_destination) {
       const destNode =
         node.type === NODE_TYPES.ods_destination ? node : node.parent!;
@@ -704,7 +720,7 @@ export function enclosingStatementInfo(
   } else {
     const first = stmtNode.children[0];
     if (first && /^[a-zA-Z_%][a-zA-Z0-9_]*$/.test(first.text)) {
-      stmtName = first.text.toUpperCase();
+      stmtName = normalizeNumberedStatement(first.text);
     }
   }
 

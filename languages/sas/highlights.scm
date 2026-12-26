@@ -140,6 +140,12 @@
 "option" @keyword
 "title" @keyword
 "footnote" @keyword
+"goptions" @keyword
+"axis" @keyword
+"legend" @keyword
+"pattern" @keyword
+"symbol" @keyword
+"note" @keyword
 "ods" @keyword
 "dm" @keyword
 
@@ -225,6 +231,7 @@
 
 (ods_destination) @type.builtin
 (ods_option_key) @property
+(graph_option_key) @property
 
 (gtl_define_block
   name: (_) @type)

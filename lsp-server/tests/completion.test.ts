@@ -620,4 +620,24 @@ describe("Completion Handler", () => {
       expect(locRes!.some(i => (i.data as any)?.type === "style_loc")).toBe(true);
     });
   });
+
+  describe("Stage 4 completions (SAS/GRAPH options and SASColorValues)", () => {
+    it("offers GOPTIONS options and CompletionItemKind.Color for color-typed options", () => {
+      const code = "goptions cback= ;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const res = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 0, character: 15 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(res).not.toBeNull();
+      expect(res!.some(i => i.kind === CompletionItemKind.Color && i.label.toUpperCase() === "NAVY")).toBe(true);
+      expect(res!.some(i => i.label.toUpperCase().replace(/=$/, "") === "DEVICE" && i.kind === CompletionItemKind.Property)).toBe(true);
+    });
+  });
 });

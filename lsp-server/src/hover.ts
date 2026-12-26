@@ -21,6 +21,7 @@ import {
   loadCatalogData,
   findPubsdataArg,
   findPubsdataStatement,
+  normalizeNumberedStatement,
   type FunctionEntry,
   type LoadedCatalogData,
   type ProcEntry,
@@ -381,7 +382,7 @@ export function handleHover(
 
     case SYMBOL_KINDS.STATEMENT:
     case SYMBOL_KINDS.KEYWORD: {
-      const upper = cursor.name.toUpperCase();
+      const upper = normalizeNumberedStatement(cursor.name);
       if (cursor.contextStmt === "ODS") {
         const odsKey = upper.startsWith("ODS ") ? upper : `ODS ${upper}`;
         const normalizedOds =
