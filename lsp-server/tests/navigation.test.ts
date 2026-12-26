@@ -14,7 +14,9 @@ import {
   handlePrepareRename,
   handleDocumentSymbols,
   handleWorkspaceSymbols,
+  handleDocumentHighlight,
 } from "../src/navigation.js";
+import { DocumentHighlightKind } from "vscode-languageserver/node.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -169,9 +171,9 @@ describe("Navigation Handlers", () => {
       const documents = createMockDocuments(files);
       const index = buildIndex(files);
 
-      // Position on "x" in assignment, not a symbol
+      // Position on numeric literal "1", not a navigable symbol
       const result = handleDefinition(
-        { textDocument: { uri: "file:///test.sas" }, position: { line: 2, character: 2 } },
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 2, character: 6 } },
         index,
         documents,
         parser
@@ -267,10 +269,11 @@ describe("Navigation Handlers", () => {
       const documents = createMockDocuments(files);
       const index = buildIndex(files);
 
+      // Position on numeric literal "2", not a symbol
       const result = handleReferences(
         {
           textDocument: { uri: "file:///test.sas" },
-          position: { line: 2, character: 2 },
+          position: { line: 2, character: 6 },
           context: { includeDeclaration: true },
         },
         index,
@@ -371,10 +374,11 @@ describe("Navigation Handlers", () => {
       const documents = createMockDocuments(files);
       const index = buildIndex(files);
 
+      // Position on numeric literal "2", not a symbol
       const result = handleRename(
         {
           textDocument: { uri: "file:///test.sas" },
-          position: { line: 2, character: 2 },
+          position: { line: 2, character: 6 },
           newName: "newname",
         },
         index,
@@ -414,8 +418,9 @@ describe("Navigation Handlers", () => {
       const documents = createMockDocuments(files);
       const index = buildIndex(files);
 
+      // Position on numeric literal "1", not a symbol
       const result = handlePrepareRename(
-        { textDocument: { uri: "file:///test.sas" }, position: { line: 2, character: 2 } },
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 2, character: 6 } },
         index,
         documents,
         parser
@@ -592,6 +597,171 @@ run;
 
       const wsSymbols = handleWorkspaceSymbols({ query: "cut" }, index);
       expect(wsSymbols.some(s => s.name === "cutoff")).toBe(true);
+    });
+  });
+
+  describe("Stage 8 expanded navigation (DATASET, LIBRARY, FCMP, DATA_VARIABLE, documentHighlight, outlines)", () => {
+    it("supports definition, references, rename, and documentHighlight for DATASET and LIBRARY (protecting WORK/SASHELP)", () => {
+      const code = [
+        'libname mylib "/tmp";',
+        "data mylib.sales;",
+        "  x = 1;",
+        "run;",
+        "proc print data=mylib.sales;",
+        "run;",
+        "proc sql;",
+        "  select * from mylib.sales;",
+        "quit;",
+      ].join("\n");
+      const files = new Map<string, string>([["file:///ds.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      // Definition from PROC PRINT `sales` -> DATA mylib.sales (line 1)
+      const dsDef = handleDefinition(
+        { textDocument: { uri: "file:///ds.sas" }, position: { line: 4, character: 23 } },
+        index,
+        documents,
+        parser,
+      );
+      expect(dsDef).not.toBeNull();
+      expect(dsDef![0].range.start.line).toBe(1);
+
+      // References for `sales` across DATA step, PROC PRINT, and PROC SQL
+      const dsRefs = handleReferences(
+        { textDocument: { uri: "file:///ds.sas" }, position: { line: 4, character: 23 }, context: { includeDeclaration: true } },
+        index,
+        documents,
+        parser,
+      );
+      expect(dsRefs).not.toBeNull();
+      expect(dsRefs!.length).toBeGreaterThanOrEqual(3);
+
+      // Rename `mylib` library across LIBNAME, DATA, PROC PRINT, and PROC SQL
+      const libRename = handleRename(
+        { textDocument: { uri: "file:///ds.sas" }, position: { line: 0, character: 9 }, newName: "prodlib" },
+        index,
+        documents,
+        parser,
+      );
+      expect(libRename?.changes?.["file:///ds.sas"]?.length).toBeGreaterThanOrEqual(4);
+
+      // Built-in WORK library is protected from rename
+      const workCode = "data work.tmp; x=1; run;\n";
+      const workFiles = new Map<string, string>([["file:///w.sas", workCode]]);
+      expect(
+        handlePrepareRename(
+          { textDocument: { uri: "file:///w.sas" }, position: { line: 0, character: 6 } },
+          buildIndex(workFiles),
+          createMockDocuments(workFiles),
+          parser,
+        ),
+      ).toBeNull();
+
+      // DocumentHighlight marks declaration as Write and usages as Read
+      const hl = handleDocumentHighlight(
+        { textDocument: { uri: "file:///ds.sas" }, position: { line: 4, character: 23 } },
+        index,
+        documents,
+        parser,
+      );
+      expect(hl).not.toBeNull();
+      expect(hl!.some(h => h.kind === DocumentHighlightKind.Write && h.range.start.line === 1)).toBe(true);
+      expect(hl!.some(h => h.kind === DocumentHighlightKind.Read && h.range.start.line === 4)).toBe(true);
+    });
+
+    it("supports step-scoped DATA_VARIABLE definition, references, rename, and highlight without cross-step leakage", () => {
+      const code = [
+        "data step1;",
+        "  length amt 8;",
+        "  amt = 10;",
+        "  total = amt * 2;",
+        "run;",
+        "data step2;",
+        "  amt = 99;",
+        "run;",
+      ].join("\n");
+      const files = new Map<string, string>([["file:///dv.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      // Definition from `amt * 2` on line 3 -> `length amt 8;` on line 1
+      const def = handleDefinition(
+        { textDocument: { uri: "file:///dv.sas" }, position: { line: 3, character: 11 } },
+        index,
+        documents,
+        parser,
+      );
+      expect(def).not.toBeNull();
+      expect(def![0].range.start.line).toBe(1);
+
+      // Rename `amt` in step1 must NOT touch line 6 in step2
+      const ren = handleRename(
+        { textDocument: { uri: "file:///dv.sas" }, position: { line: 3, character: 11 }, newName: "amount" },
+        index,
+        documents,
+        parser,
+      );
+      const edits = ren?.changes?.["file:///dv.sas"] ?? [];
+      expect(edits.length).toBe(3);
+      expect(edits.some(e => e.range.start.line === 6)).toBe(false);
+
+      // DocumentHighlight marks writes vs reads within step1
+      const hl = handleDocumentHighlight(
+        { textDocument: { uri: "file:///dv.sas" }, position: { line: 3, character: 11 } },
+        index,
+        documents,
+        parser,
+      );
+      expect(hl?.length).toBe(3);
+      expect(hl!.some(h => h.kind === DocumentHighlightKind.Write && h.range.start.line === 1)).toBe(true);
+      expect(hl!.some(h => h.kind === DocumentHighlightKind.Read && h.range.start.line === 3)).toBe(true);
+    });
+
+    it("supports FCMP function navigation and template/DS2/RSUBMIT document symbols", () => {
+      const code = [
+        "proc fcmp outlib=work.f.p;",
+        "  function dbl(v);",
+        "    return(v * 2);",
+        "  endsub;",
+        "run;",
+        "data a;",
+        "  y = dbl(5);",
+        "run;",
+        "proc template;",
+        "  define style styles.my;",
+        "  end;",
+        "run;",
+        "proc ds2;",
+        "  data work.d;",
+        "    method run();",
+        "    end;",
+        "  enddata;",
+        "run;",
+        "quit;",
+        "rsubmit;",
+        "  data r; x=1; run;",
+        "endrsubmit;",
+      ].join("\n");
+      const files = new Map<string, string>([["file:///f.sas", code]]);
+      const documents = createMockDocuments(files);
+      const index = buildIndex(files);
+
+      const fcmpDef = handleDefinition(
+        { textDocument: { uri: "file:///f.sas" }, position: { line: 6, character: 7 } },
+        index,
+        documents,
+        parser,
+      );
+      expect(fcmpDef).not.toBeNull();
+      expect(fcmpDef![0].range.start.line).toBe(1);
+
+      const syms = handleDocumentSymbols({ textDocument: { uri: "file:///f.sas" } }, documents, parser) ?? [];
+      const tmpl = syms.find(s => s.name === "PROC TEMPLATE");
+      expect(tmpl?.children?.some(c => c.name.includes("DEFINE STYLE"))).toBe(true);
+      const ds2 = syms.find(s => s.name === "PROC DS2");
+      expect(ds2?.children?.some(c => c.name.startsWith("DATA"))).toBe(true);
+      expect(syms.some(s => s.name === "RSUBMIT")).toBe(true);
     });
   });
 });

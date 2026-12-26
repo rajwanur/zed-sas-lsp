@@ -6,8 +6,17 @@ import { handleCodeAction } from "../src/code-actions.js";
 import { handleCompletion, handleResolve } from "../src/completion.js";
 import { handleSignatureHelp } from "../src/signature-help.js";
 import { handleFormat } from "../src/formatting.js";
+import { handleDocumentHighlight } from "../src/navigation.js";
+import { handleFoldingRanges } from "../src/folding.js";
+import { customMacroRegistry } from "../src/custom-macros.js";
 import { SymbolIndex } from "../src/symbol-index.js";
-import { CodeActionKind, CompletionTriggerKind, CompletionItemKind } from "vscode-languageserver/node.js";
+import {
+  CodeActionKind,
+  CompletionTriggerKind,
+  CompletionItemKind,
+  DocumentHighlightKind,
+  FoldingRangeKind,
+} from "vscode-languageserver/node.js";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -364,5 +373,96 @@ describe("Formatting Integration", () => {
     expect(resultLines[1]).toBe("    do i=1 to 5;");
     expect(resultLines[2]).toBe("        x=i;");
     expect(resultLines[3]).toBe("    end;");
+  });
+});
+
+describe("Stage 8 Integration", () => {
+  let parser: Parser;
+
+  beforeAll(async () => {
+    await Parser.init();
+    parser = new Parser();
+    const language = await Language.load(WASM_PATH);
+    parser.setLanguage(language);
+  });
+
+  function createDocManager(uri: string, text: string) {
+    return {
+      get: (reqUri: string) =>
+        reqUri === uri
+          ? {
+              getText: () => text,
+              uri,
+              version: 1,
+            }
+          : undefined,
+    } as any;
+  }
+
+  it("coordinates customMacroRegistry, documentHighlight, foldingRanges, and sorted completions end-to-end", () => {
+    const code = [
+      "/* #region Setup */",
+      "libname stage8 '.';",
+      "data stage8.out;",
+      "  total = 10;",
+      "  scaled = total * 2;",
+      "run;",
+      "/* #endregion */",
+      "%custom_report(",
+      "",
+    ].join("\n");
+
+    const uri = "file:///stage8_int.sas";
+    const documents = createDocManager(uri, code);
+    const index = new SymbolIndex();
+    const tree = parser.parse(code);
+    index.updateFile(uri, tree!.rootNode);
+
+    customMacroRegistry.set([
+      {
+        name: "custom_report",
+        description: "Generates Stage 8 summary report",
+        parameters: [{ name: "ds", description: "Input dataset" }],
+      },
+    ]);
+
+    try {
+      const highlights = handleDocumentHighlight(
+        { textDocument: { uri }, position: { line: 4, character: 12 } },
+        index,
+        documents,
+        parser,
+      );
+      expect(highlights).not.toBeNull();
+      expect(highlights!.some(h => h.kind === DocumentHighlightKind.Write && h.range.start.line === 3)).toBe(true);
+      expect(highlights!.some(h => h.kind === DocumentHighlightKind.Read && h.range.start.line === 4)).toBe(true);
+
+      const folds = handleFoldingRanges({ textDocument: { uri } }, documents, parser);
+      expect(folds).not.toBeNull();
+      expect(folds!.some(f => f.kind === FoldingRangeKind.Region && f.startLine === 0 && f.endLine === 6)).toBe(true);
+      expect(folds!.some(f => f.startLine === 2 && f.endLine === 5)).toBe(true);
+
+      const completions = handleCompletion(
+        {
+          textDocument: { uri },
+          position: { line: 7, character: 1 },
+          context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "%" },
+        },
+        index,
+        documents,
+        parser,
+      );
+      expect(completions).not.toBeNull();
+      const customItem = completions!.find(i => i.label === "custom_report");
+      expect(customItem).toBeDefined();
+      expect(customItem!.sortText).toMatch(/^1_/);
+      const letDirective = completions!.find(i => i.label === "let");
+      expect(letDirective?.sortText).toBeDefined();
+      expect(customItem!.sortText! < letDirective!.sortText!).toBe(true);
+      const resolved = handleResolve(customItem!);
+      expect(resolved.detail).toContain("Generates Stage 8 summary report");
+    } finally {
+      customMacroRegistry.clear();
+    }
   });
 });

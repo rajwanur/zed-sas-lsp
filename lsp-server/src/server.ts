@@ -20,7 +20,10 @@ import {
   handlePrepareRename,
   handleDocumentSymbols,
   handleWorkspaceSymbols,
+  handleDocumentHighlight,
 } from "./navigation.js";
+import { handleFoldingRanges } from "./folding.js";
+import { customMacroRegistry } from "./custom-macros.js";
 import { handleCompletion, handleResolve } from "./completion.js";
 import { handleSignatureHelp } from "./signature-help.js";
 import { handleFormat, handleRangeFormat } from "./formatting.js";
@@ -66,12 +69,19 @@ connection.onInitialize(async (params: InitializeParams) => {
 
   rootUri = params.rootUri ?? "";
 
+  const initOpts = params.initializationOptions as { customMacros?: unknown } | undefined;
+  if (initOpts?.customMacros) {
+    customMacroRegistry.set(initOpts.customMacros);
+  }
+
   const result: InitializeResult = {
     capabilities: {
       textDocumentSync: TextDocumentSyncKind.Incremental,
       codeActionProvider: true,
       definitionProvider: true,
       referencesProvider: true,
+      documentHighlightProvider: true,
+      foldingRangeProvider: true,
       renameProvider: {
         prepareProvider: true,
       },
@@ -132,6 +142,20 @@ connection.onDocumentSymbol((params) =>
 connection.onWorkspaceSymbol((params) =>
   handleWorkspaceSymbols(params, symbolIndex)
 );
+connection.onDocumentHighlight((params) =>
+  handleDocumentHighlight(params, symbolIndex, documents, parser!)
+);
+connection.onFoldingRanges((params) =>
+  handleFoldingRanges(params, documents, parser!)
+);
+
+connection.onNotification("sas/setCustomMacros", (payload: unknown) => {
+  try {
+    customMacroRegistry.set(payload);
+  } catch {
+    customMacroRegistry.clear();
+  }
+});
 
 connection.onCompletion((params) =>
   handleCompletion(params, symbolIndex, documents, parser!)

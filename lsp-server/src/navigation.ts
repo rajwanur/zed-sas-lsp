@@ -8,6 +8,9 @@ import {
   DocumentSymbol,
   SymbolInformation,
   SymbolKind as LspSymbolKind,
+  DocumentHighlight,
+  DocumentHighlightKind,
+  DocumentHighlightParams,
   Location,
   WorkspaceEdit,
   Range,
@@ -19,8 +22,8 @@ import fs from "node:fs";
 import { URI } from "vscode-uri";
 import { SymbolIndex } from "./symbol-index.js";
 import { NODE_TYPES, SYMBOL_KINDS } from "./analysis/node-types.js";
-import { findNodesByType } from "./analysis/ast-helpers.js";
-import { nodeToRange } from "./utils/position.js";
+import { findNodesByType, findNodeAtPosition } from "./analysis/ast-helpers.js";
+import { nodeToRange, lspPosToTsPoint } from "./utils/position.js";
 import { identifyNavigationSymbol } from "./analysis/cursor-symbol.js";
 
 /**
@@ -86,6 +89,133 @@ function stripSigilsFromRange(range: Range, text: string | undefined): Range {
   };
 }
 
+const BUILTIN_LIBRARIES = new Set([
+  "WORK",
+  "SASHELP",
+  "SASUSER",
+  "MAPS",
+  "MAPSSAS",
+  "MAPSGFK",
+]);
+
+function findEnclosingDataOrFcmpStep(node: SyntaxNode | null): SyntaxNode | null {
+  let cur: SyntaxNode | null = node;
+  while (cur) {
+    if (
+      cur.type === NODE_TYPES.data_step ||
+      cur.type === NODE_TYPES.fcmp_function_block ||
+      cur.type === NODE_TYPES.fcmp_subroutine_block
+    ) {
+      return cur;
+    }
+    cur = cur.parent;
+  }
+  return null;
+}
+
+function sameRange(a: Range, b: Range): boolean {
+  return (
+    a.start.line === b.start.line &&
+    a.start.character === b.start.character &&
+    a.end.line === b.end.line &&
+    a.end.character === b.end.character
+  );
+}
+
+interface DataVarOccurrence {
+  range: Range;
+  isWrite: boolean;
+}
+
+function findDataVariableOccurrencesInStep(
+  stepNode: SyntaxNode,
+  varName: string,
+  sourceText: string,
+): DataVarOccurrence[] {
+  const targetLower = varName.toLowerCase();
+  const out: DataVarOccurrence[] = [];
+
+  function walk(node: SyntaxNode): void {
+    if (node !== stepNode) {
+      if (
+        node.type === NODE_TYPES.macro_definition ||
+        node.type === NODE_TYPES.proc_step ||
+        node.type === NODE_TYPES.data_step ||
+        node.type === NODE_TYPES.data_name ||
+        node.type === NODE_TYPES.data_reference ||
+        node.type === NODE_TYPES.proc_option_key ||
+        node.type === NODE_TYPES.data_set_option_key ||
+        node.type === NODE_TYPES.macro_variable_reference
+      ) {
+        return;
+      }
+    }
+
+    if (node.type === NODE_TYPES.identifier && node.text.toLowerCase() === targetLower) {
+      const parent = node.parent;
+      if (
+        (parent?.type === NODE_TYPES.function_call || parent?.type === NODE_TYPES.call_statement) &&
+        parent.childForFieldName("name")?.startIndex === node.startIndex
+      ) {
+        return;
+      }
+      if (parent?.type === "method_call" && parent.childForFieldName("method")?.startIndex === node.startIndex) {
+        return;
+      }
+      if (parent?.type === NODE_TYPES.attrib_statement && node.previousSibling?.type === "=") {
+        return;
+      }
+
+      let isWrite = false;
+      if (
+        (parent?.type === NODE_TYPES.assignment_statement || parent?.type === "sum_statement") &&
+        (parent.childForFieldName("target")?.startIndex === node.startIndex ||
+          parent.children[0]?.startIndex === node.startIndex)
+      ) {
+        isWrite = true;
+      } else if (
+        parent?.type === NODE_TYPES.do_block &&
+        parent.children[1]?.startIndex === node.startIndex &&
+        parent.children[2]?.type === "="
+      ) {
+        isWrite = true;
+      } else if (
+        parent?.type === NODE_TYPES.length_statement ||
+        parent?.type === NODE_TYPES.format_statement ||
+        parent?.type === NODE_TYPES.informat_statement ||
+        parent?.type === NODE_TYPES.retain_statement ||
+        parent?.type === "input_statement"
+      ) {
+        isWrite = true;
+      } else if (parent?.type === NODE_TYPES.label_statement && node.nextSibling?.type === "=") {
+        isWrite = true;
+      } else if (parent?.type === NODE_TYPES.attrib_statement && node.previousSibling?.type !== "=") {
+        isWrite = true;
+      } else if (
+        parent?.type === NODE_TYPES.array_statement &&
+        parent.children.find(c => c.type === NODE_TYPES.identifier)?.startIndex === node.startIndex
+      ) {
+        isWrite = true;
+      } else if (
+        parent?.type === NODE_TYPES.fcmp_function_block ||
+        parent?.type === NODE_TYPES.fcmp_subroutine_block
+      ) {
+        isWrite = true;
+      }
+
+      out.push({ range: nodeToRange(node, sourceText), isWrite });
+      return;
+    }
+
+    for (const child of node.children) {
+      walk(child);
+    }
+  }
+
+  walk(stepNode);
+  return out;
+}
+
 /**
  * Per D-08/D-09: textDocument/definition handler.
  */
@@ -98,11 +228,23 @@ export function handleDefinition(
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
-  const tree = parser.parse(doc.getText());
+  const text = doc.getText();
+  const tree = parser.parse(text);
   if (!tree) return null;
 
   const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
   if (!cursor) return null;
+
+  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+    const pt = lspPosToTsPoint(params.position, text);
+    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+    const step = findEnclosingDataOrFcmpStep(node);
+    if (!step) return null;
+    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+    const defOcc = occs.find(o => o.isWrite) ?? occs[0];
+    if (!defOcc || sameRange(defOcc.range, cursor.range)) return null;
+    return [{ uri: params.textDocument.uri, range: defOcc.range }];
+  }
 
   const definitions = symbolIndex.lookup(cursor.name).filter(
     e => e.kind === cursor.kind,
@@ -124,16 +266,30 @@ export function handleReferences(
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
-  const tree = parser.parse(doc.getText());
+  const text = doc.getText();
+  const tree = parser.parse(text);
   if (!tree) return null;
 
   const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
   if (!cursor) return null;
 
-  const getText = (uri: string) => readDocumentText(uri, documents);
-  const parseText = (text: string) => parser.parse(text)?.rootNode ?? null;
+  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+    const pt = lspPosToTsPoint(params.position, text);
+    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+    const step = findEnclosingDataOrFcmpStep(node);
+    if (!step) return null;
+    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+    const filtered = params.context.includeDeclaration ? occs : occs.filter(o => !o.isWrite);
+    return filtered.length > 0
+      ? filtered.map(o => ({ uri: params.textDocument.uri, range: o.range }))
+      : null;
+  }
 
-  return symbolIndex.findReferences(cursor.name, cursor.kind, getText, parseText);
+  const getText = (uri: string) => readDocumentText(uri, documents);
+  const parseText = (t: string) => parser.parse(t)?.rootNode ?? null;
+
+  const refs = symbolIndex.findReferences(cursor.name, cursor.kind, getText, parseText);
+  return refs.length > 0 ? refs : null;
 }
 
 /**
@@ -148,7 +304,8 @@ export function handleRename(
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
-  const tree = parser.parse(doc.getText());
+  const text = doc.getText();
+  const tree = parser.parse(text);
   if (!tree) return null;
 
   const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
@@ -166,8 +323,19 @@ export function handleRename(
     changesByUri[uri].push(edit);
   };
 
+  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+    const pt = lspPosToTsPoint(params.position, text);
+    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+    const step = findEnclosingDataOrFcmpStep(node);
+    if (!step) return null;
+    for (const occ of findDataVariableOccurrencesInStep(step, cursor.name, text)) {
+      pushEdit(params.textDocument.uri, { range: occ.range, newText: newName });
+    }
+    return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
+  }
+
   const getText = (uri: string) => readDocumentText(uri, documents);
-  const parseText = (text: string) => parser.parse(text)?.rootNode ?? null;
+  const parseText = (t: string) => parser.parse(t)?.rootNode ?? null;
   const locations = symbolIndex.findReferences(cursor.name, cursor.kind, getText, parseText);
 
   for (const loc of locations) {
@@ -213,7 +381,7 @@ export function handleRename(
     }
   }
 
-  return { changes: changesByUri };
+  return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
 }
 
 /**
@@ -241,10 +409,70 @@ export function handlePrepareRename(
     if (isAuto) return null;
   }
 
+  if (cursor.kind === SYMBOL_KINDS.LIBRARY && BUILTIN_LIBRARIES.has(cursor.name.toUpperCase())) {
+    return null;
+  }
+
   return {
     range: stripSigilsFromRange(cursor.range, text),
     placeholder: cursor.name,
   };
+}
+
+/**
+ * textDocument/documentHighlight handler: highlights all in-file occurrences
+ * of the navigable symbol under the cursor (Read vs Write).
+ */
+export function handleDocumentHighlight(
+  params: DocumentHighlightParams,
+  symbolIndex: SymbolIndex,
+  documents: TextDocuments<TextDocument>,
+  parser: Parser,
+): DocumentHighlight[] | null {
+  const doc = documents.get(params.textDocument.uri);
+  if (!doc) return null;
+
+  const text = doc.getText();
+  const tree = parser.parse(text);
+  if (!tree) return null;
+
+  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
+  if (!cursor) return null;
+
+  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+    const pt = lspPosToTsPoint(params.position, text);
+    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+    const step = findEnclosingDataOrFcmpStep(node);
+    if (!step) return null;
+    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+    return occs.length > 0
+      ? occs.map(o => ({
+          range: o.range,
+          kind: o.isWrite ? DocumentHighlightKind.Write : DocumentHighlightKind.Read,
+        }))
+      : null;
+  }
+
+  const uri = params.textDocument.uri;
+  const defs = symbolIndex
+    .lookup(cursor.name)
+    .filter(e => e.kind === cursor.kind && e.uri === uri);
+  const refs = symbolIndex.findReferences(
+    cursor.name,
+    cursor.kind,
+    u => (u === uri ? text : undefined),
+    t => parser.parse(t)?.rootNode ?? null,
+  );
+  const inFile = refs.filter(r => r.uri === uri);
+  if (inFile.length === 0) return null;
+
+  return inFile.map(loc => {
+    const isDef = defs.some(d => sameRange(d.range, loc.range));
+    return {
+      range: loc.range,
+      kind: isDef ? DocumentHighlightKind.Write : DocumentHighlightKind.Read,
+    };
+  });
 }
 
 /**
@@ -336,6 +564,51 @@ function collectDocumentSymbols(
           selectionRange: nodeToRange(nameNode, sourceText),
         });
       }
+      continue;
+    }
+
+    if (child.type === NODE_TYPES.template_define_block) {
+      const kindNode = child.childForFieldName("kind");
+      const nameNode = child.childForFieldName("name");
+      if (nameNode) {
+        const kindStr = kindNode ? kindNode.text.toUpperCase() : "TEMPLATE";
+        const children = collectDocumentSymbols(child, sourceText, insideMacro);
+        symbols.push({
+          name: `DEFINE ${kindStr} ${nameNode.text}`,
+          kind: LspSymbolKind.Struct,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText),
+          ...(children.length > 0 ? { children } : {}),
+        });
+      }
+      continue;
+    }
+
+    if (child.type === NODE_TYPES.ds2_block) {
+      const kwTok = child.children[0]?.text?.toUpperCase() ?? "DS2";
+      const nameNode = child.childForFieldName("name") ?? child.children.find(c => c.type === NODE_TYPES.data_name);
+      const children = collectDocumentSymbols(child, sourceText, insideMacro);
+      if (nameNode) {
+        symbols.push({
+          name: `${kwTok} ${nameNode.text}`,
+          kind: kwTok === "METHOD" ? LspSymbolKind.Method : LspSymbolKind.Struct,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText),
+          ...(children.length > 0 ? { children } : {}),
+        });
+      }
+      continue;
+    }
+
+    if (child.type === NODE_TYPES.rsubmit_block) {
+      const children = collectDocumentSymbols(child, sourceText, insideMacro);
+      symbols.push({
+        name: "RSUBMIT",
+        kind: LspSymbolKind.Module,
+        range: nodeToRange(child, sourceText),
+        selectionRange: nodeToRange(child.children[0] ?? child, sourceText),
+        ...(children.length > 0 ? { children } : {}),
+      });
       continue;
     }
 

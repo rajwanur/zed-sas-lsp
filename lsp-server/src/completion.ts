@@ -29,6 +29,14 @@ import {
   type EnclosingStatementInfo,
   type Zone,
 } from "./analysis/cursor-symbol.js";
+import { customMacroRegistry } from "./custom-macros.js";
+
+function withTier(item: CompletionItem, tier: 0 | 1 | 2 | 3): CompletionItem {
+  if (!item.sortText) {
+    item.sortText = `${tier}_${item.label.toUpperCase()}`;
+  }
+  return item;
+}
 
 const MACRO_DIRECTIVE_COMPLETIONS = [
   "macro", "mend", "let", "local", "global", "put",
@@ -445,6 +453,19 @@ export function handleResolve(item: CompletionItem): CompletionItem {
     if (hit) {
       item.detail = hit.hex ? `SAS Color (${hit.hex})` : "SAS Color";
     }
+  } else if (data?.type === "custom_macro" && data.name) {
+    const entry = customMacroRegistry.get(data.name);
+    if (entry) {
+      const paramLines = (entry.parameters ?? []).map(p =>
+        `- \`${p.name}\`${p.defaultValue ? ` (default: \`${p.defaultValue}\`)` : ""}${p.description ? ` — ${p.description}` : ""}`,
+      );
+      item.detail = entry.description ?? `Custom macro %${entry.name}`;
+      if (paramLines.length > 0) {
+        item.documentation = `${item.detail}\n\nParameters:\n${paramLines.join("\n")}`;
+      } else {
+        item.documentation = item.detail;
+      }
+    }
   } else if (!data?.type && item.label) {
     const upper = item.label.toUpperCase();
     if (PROC_CATALOG[upper]) {
@@ -474,24 +495,40 @@ function getMacroCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
     const sig = (entry.params ?? [])
       .map(p => (p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name))
       .join(", ");
-    items.push({
+    items.push(withTier({
       label: entry.name,
       kind: CompletionItemKind.Function,
       detail: `%${entry.name}(${sig}) — ${entry.uri}:${entry.range.start.line + 1}`,
       data: { type: "macro", name: entry.name },
-    });
+    }, 1));
+  }
+
+  // 1b. Configured custom macros (sas/setCustomMacros / initializationOptions.customMacros)
+  for (const cm of customMacroRegistry.list()) {
+    const lower = cm.name.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    const sig = (cm.parameters ?? [])
+      .map(p => (p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name))
+      .join(", ");
+    items.push(withTier({
+      label: cm.name,
+      kind: CompletionItemKind.Function,
+      detail: `%${cm.name}(${sig})${cm.description ? ` — ${cm.description}` : ""}`,
+      data: { type: "custom_macro", name: cm.name },
+    }, 1));
   }
 
   // 2. Macro directives (%macro, %let, %do, ...)
   for (const dir of MACRO_DIRECTIVE_COMPLETIONS) {
     if (seen.has(dir)) continue;
     seen.add(dir);
-    items.push({
+    items.push(withTier({
       label: dir,
       kind: CompletionItemKind.Keyword,
       detail: data.macroStatements.get(`%${dir.toUpperCase()}`) ?? "Macro directive",
       data: { type: "statement", name: `%${dir.toUpperCase()}` },
-    });
+    }, 2));
   }
 
   // 3. Built-in macro functions (%sysfunc, %scan, %bquote, ...)
@@ -500,12 +537,12 @@ function getMacroCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
     const lower = clean.toLowerCase();
     if (!clean || seen.has(lower)) continue;
     seen.add(lower);
-    items.push({
+    items.push(withTier({
       label: clean,
       kind: CompletionItemKind.Function,
       detail: help,
       data: { type: "macro_function", name: key },
-    });
+    }, 2));
   }
 
   // 4. ARM & Autocall macros
@@ -514,24 +551,24 @@ function getMacroCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
     const lower = clean.toLowerCase();
     if (!clean || seen.has(lower)) continue;
     seen.add(lower);
-    items.push({
+    items.push(withTier({
       label: clean,
       kind: CompletionItemKind.Function,
       detail: help,
       data: { type: "arm_macro", name: key },
-    });
+    }, 3));
   }
   for (const [key, help] of data.autocallMacros.entries()) {
     const clean = key.replace(/^%+/, "");
     const lower = clean.toLowerCase();
     if (!clean || seen.has(lower)) continue;
     seen.add(lower);
-    items.push({
+    items.push(withTier({
       label: clean,
       kind: CompletionItemKind.Function,
       detail: help,
       data: { type: "autocall_macro", name: key },
-    });
+    }, 3));
   }
 
   return items;
@@ -716,32 +753,32 @@ function getDefaultCompletions(
 
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
-      items.push({
+      items.push(withTier({
         label: kw,
         kind: CompletionItemKind.Keyword,
         data: { type: "keyword", name: kw },
-      });
+      }, 3));
     }
   }
 
   if (zone === "global" || zone === "macro") {
     for (const [name] of Object.entries(PROC_CATALOG)) {
-      items.push({
+      items.push(withTier({
         label: name,
         kind: CompletionItemKind.Class,
         data: { type: "proc", name },
-      });
+      }, 3));
     }
   }
 
   for (const [name, entry] of Object.entries(FUNCTION_CATALOG)) {
     const paramPreview = entry.params.map(p => p.name).join(", ");
-    items.push({
+    items.push(withTier({
       label: name,
       kind: CompletionItemKind.Function,
       detail: `${name}(${paramPreview})`,
       data: { type: "function", name },
-    });
+    }, 3));
   }
 
   appendZoneStatements(
@@ -775,12 +812,16 @@ function appendZoneStatements(
     byKey.set(`${item.kind}:${item.label.toUpperCase()}`, item);
   }
 
-  const addItem = (item: CompletionItem): void => {
+  const addItem = (item: CompletionItem, tier: 0 | 1 | 2 | 3 = 1): void => {
+    withTier(item, tier);
     const key = `${item.kind}:${item.label.toUpperCase()}`;
     const existing = byKey.get(key);
     if (existing) {
       existing.data = item.data;
       if (item.detail && !existing.detail) existing.detail = item.detail;
+      if (item.sortText && (!existing.sortText || item.sortText < existing.sortText)) {
+        existing.sortText = item.sortText;
+      }
       return;
     }
     byKey.set(key, item);
@@ -793,7 +834,7 @@ function appendZoneStatements(
         label: name,
         kind: CompletionItemKind.Keyword,
         data: { type: "statement", name },
-      });
+      }, 2);
     }
   } else if (zone === "macro") {
     for (const name of data.macroStatements.keys()) {
@@ -801,14 +842,14 @@ function appendZoneStatements(
         label: name,
         kind: CompletionItemKind.Keyword,
         data: { type: "statement", name },
-      });
+      }, 2);
     }
     for (const name of data.macroFunctions.keys()) {
       addItem({
         label: name,
         kind: CompletionItemKind.Keyword,
         data: { type: "macro_function", name },
-      });
+      }, 2);
     }
   } else if (zone === "proc") {
     for (const name of data.globalProcedureStatements.keys()) {
@@ -816,7 +857,7 @@ function appendZoneStatements(
         label: name,
         kind: CompletionItemKind.Keyword,
         data: { type: "statement", name },
-      });
+      }, 2);
     }
     const procUpper = procName?.toUpperCase();
     if (procUpper) {
@@ -829,7 +870,7 @@ function appendZoneStatements(
               kind: CompletionItemKind.Keyword,
               detail: stmt.description ? cleanDocText(stmt.description) : undefined,
               data: { type: "statement", name: stmt.name },
-            });
+            }, 1);
           }
           if (stmt.name && /^PROC\b/i.test(stmt.name) && stmt.arguments) {
             for (const arg of stmt.arguments) {
@@ -839,7 +880,7 @@ function appendZoneStatements(
                   kind: CompletionItemKind.Property,
                   detail: arg.description ? cleanDocText(arg.description) : undefined,
                   data: { type: "option", name: arg.name, procName: procUpper, stmtName: stmt.name },
-                });
+                }, 1);
               }
             }
           }
@@ -859,7 +900,7 @@ function appendZoneStatements(
                   kind: sub.type === "value" ? CompletionItemKind.Value : CompletionItemKind.Property,
                   detail: sub.description ? cleanDocText(sub.description) : undefined,
                   data: { type: "option", name: sub.name, procName: procUpper, stmtName: stmtInfo.stmtName },
-                });
+                }, 0);
               }
             }
           }
@@ -871,7 +912,7 @@ function appendZoneStatements(
             kind: CompletionItemKind.Property,
             detail: opt.description ? cleanDocText(opt.description) : undefined,
             data: { type: "option", name: opt.name, procName: procUpper, stmtName: stmtInfo.stmtName },
-          });
+          }, 1);
         }
 
         if (/^(OUTPUT|TABLES|VAR|CLASS)$/i.test(stmtInfo.stmtName) || /^(MEANS|SUMMARY|TABULATE|FREQ)$/i.test(procUpper)) {
@@ -880,7 +921,7 @@ function appendZoneStatements(
               label: stat,
               kind: CompletionItemKind.Keyword,
               data: { type: "stat_keyword", name: stat },
-            });
+            }, 1);
           }
         }
       }
@@ -891,7 +932,7 @@ function appendZoneStatements(
           label: name,
           kind: CompletionItemKind.Keyword,
           data: { type: "statement", name },
-        });
+        }, 2);
       }
     }
     if (procUpper === "DS2") {
@@ -978,7 +1019,7 @@ function appendZoneStatements(
         kind: CompletionItemKind.EnumMember,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : undefined,
         data: { type: "style_loc", name },
-      });
+      }, 0);
     }
   } else if (styleContext === "attribute") {
     for (const opt of data.styleAttributes.values()) {
@@ -987,7 +1028,7 @@ function appendZoneStatements(
         kind: CompletionItemKind.Property,
         detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : undefined,
         data: { type: "style_attr", name: opt.name },
-      });
+      }, 0);
     }
   } else if (styleContext === "element") {
     for (const [name, help] of data.styleElements.entries()) {
@@ -996,7 +1037,7 @@ function appendZoneStatements(
         kind: CompletionItemKind.Class,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : undefined,
         data: { type: "style_elem", name },
-      });
+      }, 0);
     }
   }
 
@@ -1007,7 +1048,7 @@ function appendZoneStatements(
         kind: CompletionItemKind.Property,
         detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : undefined,
         data: { type: "macro_def_option", name: opt.name },
-      });
+      }, 0);
     }
   }
 
@@ -1017,7 +1058,7 @@ function appendZoneStatements(
         label: name,
         kind: CompletionItemKind.TypeParameter,
         data: { type: "format", name },
-      });
+      }, 0);
     }
   } else if (formatContext === "informat") {
     for (const name of data.informats.keys()) {
@@ -1025,7 +1066,7 @@ function appendZoneStatements(
         label: name,
         kind: CompletionItemKind.TypeParameter,
         data: { type: "informat", name },
-      });
+      }, 0);
     }
   }
 
@@ -1037,7 +1078,7 @@ function appendZoneStatements(
         kind: CompletionItemKind.Property,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "SAS data set option",
         data: { type: "dataset_option", name: optName },
-      });
+      }, 0);
     }
   }
 
@@ -1055,7 +1096,7 @@ function appendZoneStatements(
             kind: CompletionItemKind.Value,
             detail: val.help ? cleanDocText(val.help) : undefined,
             data: { type: "value", name: val.name },
-          });
+          }, 0);
         }
       }
       if (hit?.pubArg?.arguments) {
@@ -1066,7 +1107,7 @@ function appendZoneStatements(
               kind: CompletionItemKind.Value,
               detail: sub.description ? cleanDocText(sub.description) : undefined,
               data: { type: "value", name: sub.name },
-            });
+            }, 0);
           }
         }
       }
@@ -1077,7 +1118,7 @@ function appendZoneStatements(
         kind: CompletionItemKind.Property,
         detail: opt.description ? cleanDocText(opt.description) : undefined,
         data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName },
-      });
+      }, 1);
     }
     const sdCtx = zone === "macro" ? "MACRO" : "DATA";
     const sdStmt = data.serverDataProcedures.get(sdCtx)?.get(stmtInfo.stmtName.toUpperCase());
@@ -1088,7 +1129,7 @@ function appendZoneStatements(
           kind: CompletionItemKind.Property,
           detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : undefined,
           data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName },
-        });
+        }, 1);
       }
     }
   }
@@ -1112,7 +1153,7 @@ function appendZoneStatements(
           kind: CompletionItemKind.Color,
           detail: c.hex || "SAS Color",
           data: { type: "color", name: c.name },
-        });
+        }, 0);
       }
     }
   }
