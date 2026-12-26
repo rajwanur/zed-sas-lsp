@@ -8317,7 +8317,7 @@ var require_files = __commonJS({
     exports.resolveModulePath = exports.FileSystem = exports.resolveGlobalYarnPath = exports.resolveGlobalNodePath = exports.resolve = exports.uriToFilePath = void 0;
     var url = __require("url");
     var path4 = __require("path");
-    var fs4 = __require("fs");
+    var fs5 = __require("fs");
     var child_process_1 = __require("child_process");
     function uriToFilePath(uri) {
       let parsed = url.parse(uri);
@@ -8364,7 +8364,7 @@ var require_files = __commonJS({
         let env = process.env;
         let newEnv = /* @__PURE__ */ Object.create(null);
         Object.keys(env).forEach((key) => newEnv[key] = env[key]);
-        if (nodePath && fs4.existsSync(nodePath)) {
+        if (nodePath && fs5.existsSync(nodePath)) {
           if (newEnv[nodePathKey]) {
             newEnv[nodePathKey] = nodePath + path4.delimiter + newEnv[nodePathKey];
           } else {
@@ -8504,7 +8504,7 @@ var require_files = __commonJS({
         if (process.platform === "win32") {
           _isCaseSensitive = false;
         } else {
-          _isCaseSensitive = !fs4.existsSync(__filename.toUpperCase()) || !fs4.existsSync(__filename.toLowerCase());
+          _isCaseSensitive = !fs5.existsSync(__filename.toUpperCase()) || !fs5.existsSync(__filename.toLowerCase());
         }
         return _isCaseSensitive;
       }
@@ -9185,6 +9185,344 @@ function getWellformedEdit(textEdit) {
   return textEdit;
 }
 
+// src/documents.ts
+import fs2 from "node:fs";
+
+// node_modules/vscode-uri/lib/esm/index.mjs
+var LIB;
+(() => {
+  "use strict";
+  var t = { 975: (t2) => {
+    function e2(t3) {
+      if ("string" != typeof t3) throw new TypeError("Path must be a string. Received " + JSON.stringify(t3));
+    }
+    function r2(t3, e3) {
+      for (var r3, n3 = "", i2 = 0, o2 = -1, s2 = 0, h2 = 0; h2 <= t3.length; ++h2) {
+        if (h2 < t3.length) r3 = t3.charCodeAt(h2);
+        else {
+          if (47 === r3) break;
+          r3 = 47;
+        }
+        if (47 === r3) {
+          if (o2 === h2 - 1 || 1 === s2) ;
+          else if (o2 !== h2 - 1 && 2 === s2) {
+            if (n3.length < 2 || 2 !== i2 || 46 !== n3.charCodeAt(n3.length - 1) || 46 !== n3.charCodeAt(n3.length - 2)) {
+              if (n3.length > 2) {
+                var a2 = n3.lastIndexOf("/");
+                if (a2 !== n3.length - 1) {
+                  -1 === a2 ? (n3 = "", i2 = 0) : i2 = (n3 = n3.slice(0, a2)).length - 1 - n3.lastIndexOf("/"), o2 = h2, s2 = 0;
+                  continue;
+                }
+              } else if (2 === n3.length || 1 === n3.length) {
+                n3 = "", i2 = 0, o2 = h2, s2 = 0;
+                continue;
+              }
+            }
+            e3 && (n3.length > 0 ? n3 += "/.." : n3 = "..", i2 = 2);
+          } else n3.length > 0 ? n3 += "/" + t3.slice(o2 + 1, h2) : n3 = t3.slice(o2 + 1, h2), i2 = h2 - o2 - 1;
+          o2 = h2, s2 = 0;
+        } else 46 === r3 && -1 !== s2 ? ++s2 : s2 = -1;
+      }
+      return n3;
+    }
+    var n2 = { resolve: function() {
+      for (var t3, n3 = "", i2 = false, o2 = arguments.length - 1; o2 >= -1 && !i2; o2--) {
+        var s2;
+        o2 >= 0 ? s2 = arguments[o2] : (void 0 === t3 && (t3 = process.cwd()), s2 = t3), e2(s2), 0 !== s2.length && (n3 = s2 + "/" + n3, i2 = 47 === s2.charCodeAt(0));
+      }
+      return n3 = r2(n3, !i2), i2 ? n3.length > 0 ? "/" + n3 : "/" : n3.length > 0 ? n3 : ".";
+    }, normalize: function(t3) {
+      if (e2(t3), 0 === t3.length) return ".";
+      var n3 = 47 === t3.charCodeAt(0), i2 = 47 === t3.charCodeAt(t3.length - 1);
+      return 0 !== (t3 = r2(t3, !n3)).length || n3 || (t3 = "."), t3.length > 0 && i2 && (t3 += "/"), n3 ? "/" + t3 : t3;
+    }, isAbsolute: function(t3) {
+      return e2(t3), t3.length > 0 && 47 === t3.charCodeAt(0);
+    }, join: function() {
+      if (0 === arguments.length) return ".";
+      for (var t3, r3 = 0; r3 < arguments.length; ++r3) {
+        var i2 = arguments[r3];
+        e2(i2), i2.length > 0 && (void 0 === t3 ? t3 = i2 : t3 += "/" + i2);
+      }
+      return void 0 === t3 ? "." : n2.normalize(t3);
+    }, relative: function(t3, r3) {
+      if (e2(t3), e2(r3), t3 === r3) return "";
+      if ((t3 = n2.resolve(t3)) === (r3 = n2.resolve(r3))) return "";
+      for (var i2 = 1; i2 < t3.length && 47 === t3.charCodeAt(i2); ++i2) ;
+      for (var o2 = t3.length, s2 = o2 - i2, h2 = 1; h2 < r3.length && 47 === r3.charCodeAt(h2); ++h2) ;
+      for (var a2 = r3.length - h2, c2 = s2 < a2 ? s2 : a2, f2 = -1, u2 = 0; u2 <= c2; ++u2) {
+        if (u2 === c2) {
+          if (a2 > c2) {
+            if (47 === r3.charCodeAt(h2 + u2)) return r3.slice(h2 + u2 + 1);
+            if (0 === u2) return r3.slice(h2 + u2);
+          } else s2 > c2 && (47 === t3.charCodeAt(i2 + u2) ? f2 = u2 : 0 === u2 && (f2 = 0));
+          break;
+        }
+        var l2 = t3.charCodeAt(i2 + u2);
+        if (l2 !== r3.charCodeAt(h2 + u2)) break;
+        47 === l2 && (f2 = u2);
+      }
+      var g2 = "";
+      for (u2 = i2 + f2 + 1; u2 <= o2; ++u2) u2 !== o2 && 47 !== t3.charCodeAt(u2) || (0 === g2.length ? g2 += ".." : g2 += "/..");
+      return g2.length > 0 ? g2 + r3.slice(h2 + f2) : (h2 += f2, 47 === r3.charCodeAt(h2) && ++h2, r3.slice(h2));
+    }, _makeLong: function(t3) {
+      return t3;
+    }, dirname: function(t3) {
+      if (e2(t3), 0 === t3.length) return ".";
+      for (var r3 = t3.charCodeAt(0), n3 = 47 === r3, i2 = -1, o2 = true, s2 = t3.length - 1; s2 >= 1; --s2) if (47 === (r3 = t3.charCodeAt(s2))) {
+        if (!o2) {
+          i2 = s2;
+          break;
+        }
+      } else o2 = false;
+      return -1 === i2 ? n3 ? "/" : "." : n3 && 1 === i2 ? "//" : t3.slice(0, i2);
+    }, basename: function(t3, r3) {
+      if (void 0 !== r3 && "string" != typeof r3) throw new TypeError('"ext" argument must be a string');
+      e2(t3);
+      var n3, i2 = 0, o2 = -1, s2 = true;
+      if (void 0 !== r3 && r3.length > 0 && r3.length <= t3.length) {
+        if (r3.length === t3.length && r3 === t3) return "";
+        var h2 = r3.length - 1, a2 = -1;
+        for (n3 = t3.length - 1; n3 >= 0; --n3) {
+          var c2 = t3.charCodeAt(n3);
+          if (47 === c2) {
+            if (!s2) {
+              i2 = n3 + 1;
+              break;
+            }
+          } else -1 === a2 && (s2 = false, a2 = n3 + 1), h2 >= 0 && (c2 === r3.charCodeAt(h2) ? -1 == --h2 && (o2 = n3) : (h2 = -1, o2 = a2));
+        }
+        return i2 === o2 ? o2 = a2 : -1 === o2 && (o2 = t3.length), t3.slice(i2, o2);
+      }
+      for (n3 = t3.length - 1; n3 >= 0; --n3) if (47 === t3.charCodeAt(n3)) {
+        if (!s2) {
+          i2 = n3 + 1;
+          break;
+        }
+      } else -1 === o2 && (s2 = false, o2 = n3 + 1);
+      return -1 === o2 ? "" : t3.slice(i2, o2);
+    }, extname: function(t3) {
+      e2(t3);
+      for (var r3 = -1, n3 = 0, i2 = -1, o2 = true, s2 = 0, h2 = t3.length - 1; h2 >= 0; --h2) {
+        var a2 = t3.charCodeAt(h2);
+        if (47 !== a2) -1 === i2 && (o2 = false, i2 = h2 + 1), 46 === a2 ? -1 === r3 ? r3 = h2 : 1 !== s2 && (s2 = 1) : -1 !== r3 && (s2 = -1);
+        else if (!o2) {
+          n3 = h2 + 1;
+          break;
+        }
+      }
+      return -1 === r3 || -1 === i2 || 0 === s2 || 1 === s2 && r3 === i2 - 1 && r3 === n3 + 1 ? "" : t3.slice(r3, i2);
+    }, format: function(t3) {
+      if (null === t3 || "object" != typeof t3) throw new TypeError('The "pathObject" argument must be of type Object. Received type ' + typeof t3);
+      return (function(t4, e3) {
+        var r3 = e3.dir || e3.root, n3 = e3.base || (e3.name || "") + (e3.ext || "");
+        return r3 ? r3 === e3.root ? r3 + n3 : r3 + "/" + n3 : n3;
+      })(0, t3);
+    }, parse: function(t3) {
+      e2(t3);
+      var r3 = { root: "", dir: "", base: "", ext: "", name: "" };
+      if (0 === t3.length) return r3;
+      var n3, i2 = t3.charCodeAt(0), o2 = 47 === i2;
+      o2 ? (r3.root = "/", n3 = 1) : n3 = 0;
+      for (var s2 = -1, h2 = 0, a2 = -1, c2 = true, f2 = t3.length - 1, u2 = 0; f2 >= n3; --f2) if (47 !== (i2 = t3.charCodeAt(f2))) -1 === a2 && (c2 = false, a2 = f2 + 1), 46 === i2 ? -1 === s2 ? s2 = f2 : 1 !== u2 && (u2 = 1) : -1 !== s2 && (u2 = -1);
+      else if (!c2) {
+        h2 = f2 + 1;
+        break;
+      }
+      return -1 === s2 || -1 === a2 || 0 === u2 || 1 === u2 && s2 === a2 - 1 && s2 === h2 + 1 ? -1 !== a2 && (r3.base = r3.name = 0 === h2 && o2 ? t3.slice(1, a2) : t3.slice(h2, a2)) : (0 === h2 && o2 ? (r3.name = t3.slice(1, s2), r3.base = t3.slice(1, a2)) : (r3.name = t3.slice(h2, s2), r3.base = t3.slice(h2, a2)), r3.ext = t3.slice(s2, a2)), h2 > 0 ? r3.dir = t3.slice(0, h2 - 1) : o2 && (r3.dir = "/"), r3;
+    }, sep: "/", delimiter: ":", win32: null, posix: null };
+    n2.posix = n2, t2.exports = n2;
+  } }, e = {};
+  function r(n2) {
+    var i2 = e[n2];
+    if (void 0 !== i2) return i2.exports;
+    var o2 = e[n2] = { exports: {} };
+    return t[n2](o2, o2.exports, r), o2.exports;
+  }
+  r.d = (t2, e2) => {
+    for (var n2 in e2) r.o(e2, n2) && !r.o(t2, n2) && Object.defineProperty(t2, n2, { enumerable: true, get: e2[n2] });
+  }, r.o = (t2, e2) => Object.prototype.hasOwnProperty.call(t2, e2), r.r = (t2) => {
+    "undefined" != typeof Symbol && Symbol.toStringTag && Object.defineProperty(t2, Symbol.toStringTag, { value: "Module" }), Object.defineProperty(t2, "__esModule", { value: true });
+  };
+  var n = {};
+  let i;
+  if (r.r(n), r.d(n, { URI: () => l, Utils: () => I }), "object" == typeof process) i = "win32" === process.platform;
+  else if ("object" == typeof navigator) {
+    let t2 = navigator.userAgent;
+    i = t2.indexOf("Windows") >= 0;
+  }
+  const o = /^\w[\w\d+.-]*$/, s = /^\//, h = /^\/\//;
+  function a(t2, e2) {
+    if (!t2.scheme && e2) throw new Error(`[UriError]: Scheme is missing: {scheme: "", authority: "${t2.authority}", path: "${t2.path}", query: "${t2.query}", fragment: "${t2.fragment}"}`);
+    if (t2.scheme && !o.test(t2.scheme)) throw new Error("[UriError]: Scheme contains illegal characters.");
+    if (t2.path) {
+      if (t2.authority) {
+        if (!s.test(t2.path)) throw new Error('[UriError]: If a URI contains an authority component, then the path component must either be empty or begin with a slash ("/") character');
+      } else if (h.test(t2.path)) throw new Error('[UriError]: If a URI does not contain an authority component, then the path cannot begin with two slash characters ("//")');
+    }
+  }
+  const c = "", f = "/", u = /^(([^:/?#]+?):)?(\/\/([^/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?/;
+  class l {
+    static isUri(t2) {
+      return t2 instanceof l || !!t2 && "string" == typeof t2.authority && "string" == typeof t2.fragment && "string" == typeof t2.path && "string" == typeof t2.query && "string" == typeof t2.scheme && "string" == typeof t2.fsPath && "function" == typeof t2.with && "function" == typeof t2.toString;
+    }
+    scheme;
+    authority;
+    path;
+    query;
+    fragment;
+    constructor(t2, e2, r2, n2, i2, o2 = false) {
+      "object" == typeof t2 ? (this.scheme = t2.scheme || c, this.authority = t2.authority || c, this.path = t2.path || c, this.query = t2.query || c, this.fragment = t2.fragment || c) : (this.scheme = /* @__PURE__ */ (function(t3, e3) {
+        return t3 || e3 ? t3 : "file";
+      })(t2, o2), this.authority = e2 || c, this.path = (function(t3, e3) {
+        switch (t3) {
+          case "https":
+          case "http":
+          case "file":
+            e3 ? e3[0] !== f && (e3 = f + e3) : e3 = f;
+        }
+        return e3;
+      })(this.scheme, r2 || c), this.query = n2 || c, this.fragment = i2 || c, a(this, o2));
+    }
+    get fsPath() {
+      return v(this, false);
+    }
+    with(t2) {
+      if (!t2) return this;
+      let { scheme: e2, authority: r2, path: n2, query: i2, fragment: o2 } = t2;
+      return void 0 === e2 ? e2 = this.scheme : null === e2 && (e2 = c), void 0 === r2 ? r2 = this.authority : null === r2 && (r2 = c), void 0 === n2 ? n2 = this.path : null === n2 && (n2 = c), void 0 === i2 ? i2 = this.query : null === i2 && (i2 = c), void 0 === o2 ? o2 = this.fragment : null === o2 && (o2 = c), e2 === this.scheme && r2 === this.authority && n2 === this.path && i2 === this.query && o2 === this.fragment ? this : new d(e2, r2, n2, i2, o2);
+    }
+    static parse(t2, e2 = false) {
+      const r2 = u.exec(t2);
+      return r2 ? new d(r2[2] || c, w(r2[4] || c), w(r2[5] || c), w(r2[7] || c), w(r2[9] || c), e2) : new d(c, c, c, c, c);
+    }
+    static file(t2) {
+      let e2 = c;
+      if (i && (t2 = t2.replace(/\\/g, f)), t2[0] === f && t2[1] === f) {
+        const r2 = t2.indexOf(f, 2);
+        -1 === r2 ? (e2 = t2.substring(2), t2 = f) : (e2 = t2.substring(2, r2), t2 = t2.substring(r2) || f);
+      }
+      return new d("file", e2, t2, c, c);
+    }
+    static from(t2) {
+      const e2 = new d(t2.scheme, t2.authority, t2.path, t2.query, t2.fragment);
+      return a(e2, true), e2;
+    }
+    toString(t2 = false) {
+      return b(this, t2);
+    }
+    toJSON() {
+      return this;
+    }
+    static revive(t2) {
+      if (t2) {
+        if (t2 instanceof l) return t2;
+        {
+          const e2 = new d(t2);
+          return e2._formatted = t2.external, e2._fsPath = t2._sep === g ? t2.fsPath : null, e2;
+        }
+      }
+      return t2;
+    }
+  }
+  const g = i ? 1 : void 0;
+  class d extends l {
+    _formatted = null;
+    _fsPath = null;
+    get fsPath() {
+      return this._fsPath || (this._fsPath = v(this, false)), this._fsPath;
+    }
+    toString(t2 = false) {
+      return t2 ? b(this, true) : (this._formatted || (this._formatted = b(this, false)), this._formatted);
+    }
+    toJSON() {
+      const t2 = { $mid: 1 };
+      return this._fsPath && (t2.fsPath = this._fsPath, t2._sep = g), this._formatted && (t2.external = this._formatted), this.path && (t2.path = this.path), this.scheme && (t2.scheme = this.scheme), this.authority && (t2.authority = this.authority), this.query && (t2.query = this.query), this.fragment && (t2.fragment = this.fragment), t2;
+    }
+  }
+  const p = { 58: "%3A", 47: "%2F", 63: "%3F", 35: "%23", 91: "%5B", 93: "%5D", 64: "%40", 33: "%21", 36: "%24", 38: "%26", 39: "%27", 40: "%28", 41: "%29", 42: "%2A", 43: "%2B", 44: "%2C", 59: "%3B", 61: "%3D", 32: "%20" };
+  function m(t2, e2, r2) {
+    let n2, i2 = -1;
+    for (let o2 = 0; o2 < t2.length; o2++) {
+      const s2 = t2.charCodeAt(o2);
+      if (s2 >= 97 && s2 <= 122 || s2 >= 65 && s2 <= 90 || s2 >= 48 && s2 <= 57 || 45 === s2 || 46 === s2 || 95 === s2 || 126 === s2 || e2 && 47 === s2 || r2 && 91 === s2 || r2 && 93 === s2 || r2 && 58 === s2) -1 !== i2 && (n2 += encodeURIComponent(t2.substring(i2, o2)), i2 = -1), void 0 !== n2 && (n2 += t2.charAt(o2));
+      else {
+        void 0 === n2 && (n2 = t2.substr(0, o2));
+        const e3 = p[s2];
+        void 0 !== e3 ? (-1 !== i2 && (n2 += encodeURIComponent(t2.substring(i2, o2)), i2 = -1), n2 += e3) : -1 === i2 && (i2 = o2);
+      }
+    }
+    return -1 !== i2 && (n2 += encodeURIComponent(t2.substring(i2))), void 0 !== n2 ? n2 : t2;
+  }
+  function y(t2) {
+    let e2;
+    for (let r2 = 0; r2 < t2.length; r2++) {
+      const n2 = t2.charCodeAt(r2);
+      35 === n2 || 63 === n2 ? (void 0 === e2 && (e2 = t2.substr(0, r2)), e2 += p[n2]) : void 0 !== e2 && (e2 += t2[r2]);
+    }
+    return void 0 !== e2 ? e2 : t2;
+  }
+  function v(t2, e2) {
+    let r2;
+    return r2 = t2.authority && t2.path.length > 1 && "file" === t2.scheme ? `//${t2.authority}${t2.path}` : 47 === t2.path.charCodeAt(0) && (t2.path.charCodeAt(1) >= 65 && t2.path.charCodeAt(1) <= 90 || t2.path.charCodeAt(1) >= 97 && t2.path.charCodeAt(1) <= 122) && 58 === t2.path.charCodeAt(2) ? e2 ? t2.path.substr(1) : t2.path[1].toLowerCase() + t2.path.substr(2) : t2.path, i && (r2 = r2.replace(/\//g, "\\")), r2;
+  }
+  function b(t2, e2) {
+    const r2 = e2 ? y : m;
+    let n2 = "", { scheme: i2, authority: o2, path: s2, query: h2, fragment: a2 } = t2;
+    if (i2 && (n2 += i2, n2 += ":"), (o2 || "file" === i2) && (n2 += f, n2 += f), o2) {
+      let t3 = o2.indexOf("@");
+      if (-1 !== t3) {
+        const e3 = o2.substr(0, t3);
+        o2 = o2.substr(t3 + 1), t3 = e3.lastIndexOf(":"), -1 === t3 ? n2 += r2(e3, false, false) : (n2 += r2(e3.substr(0, t3), false, false), n2 += ":", n2 += r2(e3.substr(t3 + 1), false, true)), n2 += "@";
+      }
+      o2 = o2.toLowerCase(), t3 = o2.lastIndexOf(":"), -1 === t3 ? n2 += r2(o2, false, true) : (n2 += r2(o2.substr(0, t3), false, true), n2 += o2.substr(t3));
+    }
+    if (s2) {
+      if (s2.length >= 3 && 47 === s2.charCodeAt(0) && 58 === s2.charCodeAt(2)) {
+        const t3 = s2.charCodeAt(1);
+        t3 >= 65 && t3 <= 90 && (s2 = `/${String.fromCharCode(t3 + 32)}:${s2.substr(3)}`);
+      } else if (s2.length >= 2 && 58 === s2.charCodeAt(1)) {
+        const t3 = s2.charCodeAt(0);
+        t3 >= 65 && t3 <= 90 && (s2 = `${String.fromCharCode(t3 + 32)}:${s2.substr(2)}`);
+      }
+      n2 += r2(s2, true, false);
+    }
+    return h2 && (n2 += "?", n2 += r2(h2, false, false)), a2 && (n2 += "#", n2 += e2 ? a2 : m(a2, false, false)), n2;
+  }
+  function C(t2) {
+    try {
+      return decodeURIComponent(t2);
+    } catch {
+      return t2.length > 3 ? t2.substr(0, 3) + C(t2.substr(3)) : t2;
+    }
+  }
+  const A = /(%[0-9A-Za-z][0-9A-Za-z])+/g;
+  function w(t2) {
+    return t2.match(A) ? t2.replace(A, ((t3) => C(t3))) : t2;
+  }
+  var x = r(975);
+  const P = x.posix || x, _ = "/";
+  var I;
+  !(function(t2) {
+    t2.joinPath = function(t3, ...e2) {
+      return t3.with({ path: P.join(t3.path, ...e2) });
+    }, t2.resolvePath = function(t3, ...e2) {
+      let r2 = t3.path, n2 = false;
+      r2[0] !== _ && (r2 = _ + r2, n2 = true);
+      let i2 = P.resolve(r2, ...e2);
+      return n2 && i2[0] === _ && !t3.authority && (i2 = i2.substring(1)), t3.with({ path: i2 });
+    }, t2.dirname = function(t3) {
+      if (0 === t3.path.length || t3.path === _) return t3;
+      let e2 = P.dirname(t3.path);
+      return 1 === e2.length && 46 === e2.charCodeAt(0) && (e2 = ""), t3.with({ path: e2 });
+    }, t2.basename = function(t3) {
+      return P.basename(t3.path);
+    }, t2.extname = function(t3) {
+      return P.extname(t3.path);
+    };
+  })(I || (I = {})), LIB = n;
+})();
+var { URI, Utils } = LIB;
+
 // src/analysis/node-types.ts
 var NODE_TYPES = {
   // Top-level structures
@@ -9374,6 +9712,7 @@ var SYMBOL_KINDS = {
   // data_set_option) rather than its text. Distinct from KEYWORD/STATEMENT so
   // the hover renderer can look up option-specific documentation.
   OPTION: "option",
+  COLOR: "color",
   DATA_VARIABLE: "data-variable",
   FCMP_FUNCTION: "fcmp-function"
 };
@@ -9568,6 +9907,72 @@ function getAncestorsAtPosition(rootNode, row, column) {
     current = current.parent;
   }
   return chain;
+}
+var STEP_CONTAINER_TYPES = /* @__PURE__ */ new Set([
+  NODE_TYPES.data_step,
+  NODE_TYPES.proc_generic_step,
+  NODE_TYPES.proc_step,
+  NODE_TYPES.macro_definition,
+  NODE_TYPES.rsubmit_block
+]);
+function isClosedStepContainer(node) {
+  if (node.type === NODE_TYPES.data_step) {
+    return node.children.some((c) => !c.isNamed && c.type === "run");
+  }
+  if (node.type === NODE_TYPES.proc_generic_step) {
+    return node.children.some((c) => !c.isNamed && (c.type === "run" || c.type === "quit"));
+  }
+  if (node.type === NODE_TYPES.proc_step) {
+    const inner = node.children.find((c) => c.type === NODE_TYPES.proc_generic_step);
+    return inner ? isClosedStepContainer(inner) : false;
+  }
+  if (node.type === NODE_TYPES.macro_definition) {
+    return node.children.some((c) => !c.isNamed && c.type === "%mend");
+  }
+  if (node.type === NODE_TYPES.rsubmit_block) {
+    return node.children.some((c) => !c.isNamed && c.type === "endrsubmit");
+  }
+  return false;
+}
+function getAncestorsForCompletion(rootNode, row, column, docText) {
+  const direct = getAncestorsAtPosition(rootNode, row, column);
+  if (direct.length > 0 && direct[0].type !== NODE_TYPES.source_file && !direct[0].isMissing) {
+    return direct;
+  }
+  const lines = docText.split(/\r?\n/);
+  if (row < 0 || row >= lines.length) return direct;
+  let probeRow = row;
+  let probeCol = Math.min(column, lines[row].length) - 1;
+  while (probeRow >= 0) {
+    const line = lines[probeRow] ?? "";
+    while (probeCol >= 0 && /\s/.test(line[probeCol])) {
+      probeCol--;
+    }
+    if (probeCol >= 0) break;
+    probeRow--;
+    if (probeRow >= 0) {
+      probeCol = (lines[probeRow] ?? "").length - 1;
+    }
+  }
+  if (probeRow < 0 || probeCol < 0) return direct;
+  const recovered = getAncestorsAtPosition(rootNode, probeRow, probeCol);
+  if (recovered.length === 0) return direct;
+  if (recovered.some((n) => n.type === "run_statement" || n.type === "quit_statement")) {
+    const outerIdx = recovered.findIndex(
+      (n) => (n.type === NODE_TYPES.macro_definition || n.type === NODE_TYPES.rsubmit_block) && !isClosedStepContainer(n)
+    );
+    return outerIdx >= 0 ? recovered.slice(outerIdx) : [rootNode];
+  }
+  for (let i = 0; i < recovered.length; i++) {
+    const n = recovered[i];
+    if (STEP_CONTAINER_TYPES.has(n.type) && isClosedStepContainer(n)) {
+      const outerIdx = recovered.findIndex(
+        (anc, idx) => idx > i && (anc.type === NODE_TYPES.macro_definition || anc.type === NODE_TYPES.rsubmit_block) && !isClosedStepContainer(anc)
+      );
+      return outerIdx >= 0 ? recovered.slice(outerIdx) : [rootNode];
+    }
+  }
+  return recovered;
 }
 
 // src/data/proc-options.generated.json
@@ -20379,9 +20784,13 @@ var proc_options_generated_default = {
 
 // src/data/proc-options-overlay.json
 var proc_options_overlay_default = {
+  CONTENTS: ["position"],
   DATASETS: ["lib", "nolist", "kill"],
   COPY: [],
   CPORT: [],
+  PRINT: ["split", "style", "su", "uniform"],
+  SORT: ["nodup", "noduprecs", "noduplicates", "presorted", "tagsort"],
+  TABULATE: ["style", "trap"],
   REPORT: [
     "center",
     "headline",
@@ -20402,6 +20811,7 @@ var proc_options_overlay_default = {
     "report",
     "spanrows",
     "split",
+    "style",
     "windows",
     "wrap"
   ],
@@ -22609,6 +23019,21 @@ var symbolIndex = null;
 function setParser(p) {
   parser = p;
 }
+function reindexOrRemoveClosedFile(uri, index) {
+  if (uri.startsWith("file:") && parser) {
+    try {
+      const fsPath = URI.parse(uri).fsPath;
+      const diskText = fs2.readFileSync(fsPath, "utf8");
+      const tree = parser.parse(diskText);
+      if (tree) {
+        index.updateFile(uri, tree.rootNode, diskText);
+        return;
+      }
+    } catch {
+    }
+  }
+  index.removeFile(uri);
+}
 function setupDocuments(connection2, index) {
   symbolIndex = index;
   const documents2 = new import_node.TextDocuments(TextDocument);
@@ -22658,7 +23083,7 @@ function setupDocuments(connection2, index) {
       diagnostics: []
     });
     if (symbolIndex) {
-      symbolIndex.removeFile(event.document.uri);
+      reindexOrRemoveClosedFile(event.document.uri, symbolIndex);
     }
   });
   return documents2;
@@ -23271,342 +23696,7 @@ function findMacroCallSites(text, macroName, uri) {
 
 // src/navigation.ts
 var import_node3 = __toESM(require_node3(), 1);
-import fs2 from "node:fs";
-
-// node_modules/vscode-uri/lib/esm/index.mjs
-var LIB;
-(() => {
-  "use strict";
-  var t = { 975: (t2) => {
-    function e2(t3) {
-      if ("string" != typeof t3) throw new TypeError("Path must be a string. Received " + JSON.stringify(t3));
-    }
-    function r2(t3, e3) {
-      for (var r3, n3 = "", i2 = 0, o2 = -1, s2 = 0, h2 = 0; h2 <= t3.length; ++h2) {
-        if (h2 < t3.length) r3 = t3.charCodeAt(h2);
-        else {
-          if (47 === r3) break;
-          r3 = 47;
-        }
-        if (47 === r3) {
-          if (o2 === h2 - 1 || 1 === s2) ;
-          else if (o2 !== h2 - 1 && 2 === s2) {
-            if (n3.length < 2 || 2 !== i2 || 46 !== n3.charCodeAt(n3.length - 1) || 46 !== n3.charCodeAt(n3.length - 2)) {
-              if (n3.length > 2) {
-                var a2 = n3.lastIndexOf("/");
-                if (a2 !== n3.length - 1) {
-                  -1 === a2 ? (n3 = "", i2 = 0) : i2 = (n3 = n3.slice(0, a2)).length - 1 - n3.lastIndexOf("/"), o2 = h2, s2 = 0;
-                  continue;
-                }
-              } else if (2 === n3.length || 1 === n3.length) {
-                n3 = "", i2 = 0, o2 = h2, s2 = 0;
-                continue;
-              }
-            }
-            e3 && (n3.length > 0 ? n3 += "/.." : n3 = "..", i2 = 2);
-          } else n3.length > 0 ? n3 += "/" + t3.slice(o2 + 1, h2) : n3 = t3.slice(o2 + 1, h2), i2 = h2 - o2 - 1;
-          o2 = h2, s2 = 0;
-        } else 46 === r3 && -1 !== s2 ? ++s2 : s2 = -1;
-      }
-      return n3;
-    }
-    var n2 = { resolve: function() {
-      for (var t3, n3 = "", i2 = false, o2 = arguments.length - 1; o2 >= -1 && !i2; o2--) {
-        var s2;
-        o2 >= 0 ? s2 = arguments[o2] : (void 0 === t3 && (t3 = process.cwd()), s2 = t3), e2(s2), 0 !== s2.length && (n3 = s2 + "/" + n3, i2 = 47 === s2.charCodeAt(0));
-      }
-      return n3 = r2(n3, !i2), i2 ? n3.length > 0 ? "/" + n3 : "/" : n3.length > 0 ? n3 : ".";
-    }, normalize: function(t3) {
-      if (e2(t3), 0 === t3.length) return ".";
-      var n3 = 47 === t3.charCodeAt(0), i2 = 47 === t3.charCodeAt(t3.length - 1);
-      return 0 !== (t3 = r2(t3, !n3)).length || n3 || (t3 = "."), t3.length > 0 && i2 && (t3 += "/"), n3 ? "/" + t3 : t3;
-    }, isAbsolute: function(t3) {
-      return e2(t3), t3.length > 0 && 47 === t3.charCodeAt(0);
-    }, join: function() {
-      if (0 === arguments.length) return ".";
-      for (var t3, r3 = 0; r3 < arguments.length; ++r3) {
-        var i2 = arguments[r3];
-        e2(i2), i2.length > 0 && (void 0 === t3 ? t3 = i2 : t3 += "/" + i2);
-      }
-      return void 0 === t3 ? "." : n2.normalize(t3);
-    }, relative: function(t3, r3) {
-      if (e2(t3), e2(r3), t3 === r3) return "";
-      if ((t3 = n2.resolve(t3)) === (r3 = n2.resolve(r3))) return "";
-      for (var i2 = 1; i2 < t3.length && 47 === t3.charCodeAt(i2); ++i2) ;
-      for (var o2 = t3.length, s2 = o2 - i2, h2 = 1; h2 < r3.length && 47 === r3.charCodeAt(h2); ++h2) ;
-      for (var a2 = r3.length - h2, c2 = s2 < a2 ? s2 : a2, f2 = -1, u2 = 0; u2 <= c2; ++u2) {
-        if (u2 === c2) {
-          if (a2 > c2) {
-            if (47 === r3.charCodeAt(h2 + u2)) return r3.slice(h2 + u2 + 1);
-            if (0 === u2) return r3.slice(h2 + u2);
-          } else s2 > c2 && (47 === t3.charCodeAt(i2 + u2) ? f2 = u2 : 0 === u2 && (f2 = 0));
-          break;
-        }
-        var l2 = t3.charCodeAt(i2 + u2);
-        if (l2 !== r3.charCodeAt(h2 + u2)) break;
-        47 === l2 && (f2 = u2);
-      }
-      var g2 = "";
-      for (u2 = i2 + f2 + 1; u2 <= o2; ++u2) u2 !== o2 && 47 !== t3.charCodeAt(u2) || (0 === g2.length ? g2 += ".." : g2 += "/..");
-      return g2.length > 0 ? g2 + r3.slice(h2 + f2) : (h2 += f2, 47 === r3.charCodeAt(h2) && ++h2, r3.slice(h2));
-    }, _makeLong: function(t3) {
-      return t3;
-    }, dirname: function(t3) {
-      if (e2(t3), 0 === t3.length) return ".";
-      for (var r3 = t3.charCodeAt(0), n3 = 47 === r3, i2 = -1, o2 = true, s2 = t3.length - 1; s2 >= 1; --s2) if (47 === (r3 = t3.charCodeAt(s2))) {
-        if (!o2) {
-          i2 = s2;
-          break;
-        }
-      } else o2 = false;
-      return -1 === i2 ? n3 ? "/" : "." : n3 && 1 === i2 ? "//" : t3.slice(0, i2);
-    }, basename: function(t3, r3) {
-      if (void 0 !== r3 && "string" != typeof r3) throw new TypeError('"ext" argument must be a string');
-      e2(t3);
-      var n3, i2 = 0, o2 = -1, s2 = true;
-      if (void 0 !== r3 && r3.length > 0 && r3.length <= t3.length) {
-        if (r3.length === t3.length && r3 === t3) return "";
-        var h2 = r3.length - 1, a2 = -1;
-        for (n3 = t3.length - 1; n3 >= 0; --n3) {
-          var c2 = t3.charCodeAt(n3);
-          if (47 === c2) {
-            if (!s2) {
-              i2 = n3 + 1;
-              break;
-            }
-          } else -1 === a2 && (s2 = false, a2 = n3 + 1), h2 >= 0 && (c2 === r3.charCodeAt(h2) ? -1 == --h2 && (o2 = n3) : (h2 = -1, o2 = a2));
-        }
-        return i2 === o2 ? o2 = a2 : -1 === o2 && (o2 = t3.length), t3.slice(i2, o2);
-      }
-      for (n3 = t3.length - 1; n3 >= 0; --n3) if (47 === t3.charCodeAt(n3)) {
-        if (!s2) {
-          i2 = n3 + 1;
-          break;
-        }
-      } else -1 === o2 && (s2 = false, o2 = n3 + 1);
-      return -1 === o2 ? "" : t3.slice(i2, o2);
-    }, extname: function(t3) {
-      e2(t3);
-      for (var r3 = -1, n3 = 0, i2 = -1, o2 = true, s2 = 0, h2 = t3.length - 1; h2 >= 0; --h2) {
-        var a2 = t3.charCodeAt(h2);
-        if (47 !== a2) -1 === i2 && (o2 = false, i2 = h2 + 1), 46 === a2 ? -1 === r3 ? r3 = h2 : 1 !== s2 && (s2 = 1) : -1 !== r3 && (s2 = -1);
-        else if (!o2) {
-          n3 = h2 + 1;
-          break;
-        }
-      }
-      return -1 === r3 || -1 === i2 || 0 === s2 || 1 === s2 && r3 === i2 - 1 && r3 === n3 + 1 ? "" : t3.slice(r3, i2);
-    }, format: function(t3) {
-      if (null === t3 || "object" != typeof t3) throw new TypeError('The "pathObject" argument must be of type Object. Received type ' + typeof t3);
-      return (function(t4, e3) {
-        var r3 = e3.dir || e3.root, n3 = e3.base || (e3.name || "") + (e3.ext || "");
-        return r3 ? r3 === e3.root ? r3 + n3 : r3 + "/" + n3 : n3;
-      })(0, t3);
-    }, parse: function(t3) {
-      e2(t3);
-      var r3 = { root: "", dir: "", base: "", ext: "", name: "" };
-      if (0 === t3.length) return r3;
-      var n3, i2 = t3.charCodeAt(0), o2 = 47 === i2;
-      o2 ? (r3.root = "/", n3 = 1) : n3 = 0;
-      for (var s2 = -1, h2 = 0, a2 = -1, c2 = true, f2 = t3.length - 1, u2 = 0; f2 >= n3; --f2) if (47 !== (i2 = t3.charCodeAt(f2))) -1 === a2 && (c2 = false, a2 = f2 + 1), 46 === i2 ? -1 === s2 ? s2 = f2 : 1 !== u2 && (u2 = 1) : -1 !== s2 && (u2 = -1);
-      else if (!c2) {
-        h2 = f2 + 1;
-        break;
-      }
-      return -1 === s2 || -1 === a2 || 0 === u2 || 1 === u2 && s2 === a2 - 1 && s2 === h2 + 1 ? -1 !== a2 && (r3.base = r3.name = 0 === h2 && o2 ? t3.slice(1, a2) : t3.slice(h2, a2)) : (0 === h2 && o2 ? (r3.name = t3.slice(1, s2), r3.base = t3.slice(1, a2)) : (r3.name = t3.slice(h2, s2), r3.base = t3.slice(h2, a2)), r3.ext = t3.slice(s2, a2)), h2 > 0 ? r3.dir = t3.slice(0, h2 - 1) : o2 && (r3.dir = "/"), r3;
-    }, sep: "/", delimiter: ":", win32: null, posix: null };
-    n2.posix = n2, t2.exports = n2;
-  } }, e = {};
-  function r(n2) {
-    var i2 = e[n2];
-    if (void 0 !== i2) return i2.exports;
-    var o2 = e[n2] = { exports: {} };
-    return t[n2](o2, o2.exports, r), o2.exports;
-  }
-  r.d = (t2, e2) => {
-    for (var n2 in e2) r.o(e2, n2) && !r.o(t2, n2) && Object.defineProperty(t2, n2, { enumerable: true, get: e2[n2] });
-  }, r.o = (t2, e2) => Object.prototype.hasOwnProperty.call(t2, e2), r.r = (t2) => {
-    "undefined" != typeof Symbol && Symbol.toStringTag && Object.defineProperty(t2, Symbol.toStringTag, { value: "Module" }), Object.defineProperty(t2, "__esModule", { value: true });
-  };
-  var n = {};
-  let i;
-  if (r.r(n), r.d(n, { URI: () => l, Utils: () => I }), "object" == typeof process) i = "win32" === process.platform;
-  else if ("object" == typeof navigator) {
-    let t2 = navigator.userAgent;
-    i = t2.indexOf("Windows") >= 0;
-  }
-  const o = /^\w[\w\d+.-]*$/, s = /^\//, h = /^\/\//;
-  function a(t2, e2) {
-    if (!t2.scheme && e2) throw new Error(`[UriError]: Scheme is missing: {scheme: "", authority: "${t2.authority}", path: "${t2.path}", query: "${t2.query}", fragment: "${t2.fragment}"}`);
-    if (t2.scheme && !o.test(t2.scheme)) throw new Error("[UriError]: Scheme contains illegal characters.");
-    if (t2.path) {
-      if (t2.authority) {
-        if (!s.test(t2.path)) throw new Error('[UriError]: If a URI contains an authority component, then the path component must either be empty or begin with a slash ("/") character');
-      } else if (h.test(t2.path)) throw new Error('[UriError]: If a URI does not contain an authority component, then the path cannot begin with two slash characters ("//")');
-    }
-  }
-  const c = "", f = "/", u = /^(([^:/?#]+?):)?(\/\/([^/?#]*))?([^?#]*)(\?([^#]*))?(#(.*))?/;
-  class l {
-    static isUri(t2) {
-      return t2 instanceof l || !!t2 && "string" == typeof t2.authority && "string" == typeof t2.fragment && "string" == typeof t2.path && "string" == typeof t2.query && "string" == typeof t2.scheme && "string" == typeof t2.fsPath && "function" == typeof t2.with && "function" == typeof t2.toString;
-    }
-    scheme;
-    authority;
-    path;
-    query;
-    fragment;
-    constructor(t2, e2, r2, n2, i2, o2 = false) {
-      "object" == typeof t2 ? (this.scheme = t2.scheme || c, this.authority = t2.authority || c, this.path = t2.path || c, this.query = t2.query || c, this.fragment = t2.fragment || c) : (this.scheme = /* @__PURE__ */ (function(t3, e3) {
-        return t3 || e3 ? t3 : "file";
-      })(t2, o2), this.authority = e2 || c, this.path = (function(t3, e3) {
-        switch (t3) {
-          case "https":
-          case "http":
-          case "file":
-            e3 ? e3[0] !== f && (e3 = f + e3) : e3 = f;
-        }
-        return e3;
-      })(this.scheme, r2 || c), this.query = n2 || c, this.fragment = i2 || c, a(this, o2));
-    }
-    get fsPath() {
-      return v(this, false);
-    }
-    with(t2) {
-      if (!t2) return this;
-      let { scheme: e2, authority: r2, path: n2, query: i2, fragment: o2 } = t2;
-      return void 0 === e2 ? e2 = this.scheme : null === e2 && (e2 = c), void 0 === r2 ? r2 = this.authority : null === r2 && (r2 = c), void 0 === n2 ? n2 = this.path : null === n2 && (n2 = c), void 0 === i2 ? i2 = this.query : null === i2 && (i2 = c), void 0 === o2 ? o2 = this.fragment : null === o2 && (o2 = c), e2 === this.scheme && r2 === this.authority && n2 === this.path && i2 === this.query && o2 === this.fragment ? this : new d(e2, r2, n2, i2, o2);
-    }
-    static parse(t2, e2 = false) {
-      const r2 = u.exec(t2);
-      return r2 ? new d(r2[2] || c, w(r2[4] || c), w(r2[5] || c), w(r2[7] || c), w(r2[9] || c), e2) : new d(c, c, c, c, c);
-    }
-    static file(t2) {
-      let e2 = c;
-      if (i && (t2 = t2.replace(/\\/g, f)), t2[0] === f && t2[1] === f) {
-        const r2 = t2.indexOf(f, 2);
-        -1 === r2 ? (e2 = t2.substring(2), t2 = f) : (e2 = t2.substring(2, r2), t2 = t2.substring(r2) || f);
-      }
-      return new d("file", e2, t2, c, c);
-    }
-    static from(t2) {
-      const e2 = new d(t2.scheme, t2.authority, t2.path, t2.query, t2.fragment);
-      return a(e2, true), e2;
-    }
-    toString(t2 = false) {
-      return b(this, t2);
-    }
-    toJSON() {
-      return this;
-    }
-    static revive(t2) {
-      if (t2) {
-        if (t2 instanceof l) return t2;
-        {
-          const e2 = new d(t2);
-          return e2._formatted = t2.external, e2._fsPath = t2._sep === g ? t2.fsPath : null, e2;
-        }
-      }
-      return t2;
-    }
-  }
-  const g = i ? 1 : void 0;
-  class d extends l {
-    _formatted = null;
-    _fsPath = null;
-    get fsPath() {
-      return this._fsPath || (this._fsPath = v(this, false)), this._fsPath;
-    }
-    toString(t2 = false) {
-      return t2 ? b(this, true) : (this._formatted || (this._formatted = b(this, false)), this._formatted);
-    }
-    toJSON() {
-      const t2 = { $mid: 1 };
-      return this._fsPath && (t2.fsPath = this._fsPath, t2._sep = g), this._formatted && (t2.external = this._formatted), this.path && (t2.path = this.path), this.scheme && (t2.scheme = this.scheme), this.authority && (t2.authority = this.authority), this.query && (t2.query = this.query), this.fragment && (t2.fragment = this.fragment), t2;
-    }
-  }
-  const p = { 58: "%3A", 47: "%2F", 63: "%3F", 35: "%23", 91: "%5B", 93: "%5D", 64: "%40", 33: "%21", 36: "%24", 38: "%26", 39: "%27", 40: "%28", 41: "%29", 42: "%2A", 43: "%2B", 44: "%2C", 59: "%3B", 61: "%3D", 32: "%20" };
-  function m(t2, e2, r2) {
-    let n2, i2 = -1;
-    for (let o2 = 0; o2 < t2.length; o2++) {
-      const s2 = t2.charCodeAt(o2);
-      if (s2 >= 97 && s2 <= 122 || s2 >= 65 && s2 <= 90 || s2 >= 48 && s2 <= 57 || 45 === s2 || 46 === s2 || 95 === s2 || 126 === s2 || e2 && 47 === s2 || r2 && 91 === s2 || r2 && 93 === s2 || r2 && 58 === s2) -1 !== i2 && (n2 += encodeURIComponent(t2.substring(i2, o2)), i2 = -1), void 0 !== n2 && (n2 += t2.charAt(o2));
-      else {
-        void 0 === n2 && (n2 = t2.substr(0, o2));
-        const e3 = p[s2];
-        void 0 !== e3 ? (-1 !== i2 && (n2 += encodeURIComponent(t2.substring(i2, o2)), i2 = -1), n2 += e3) : -1 === i2 && (i2 = o2);
-      }
-    }
-    return -1 !== i2 && (n2 += encodeURIComponent(t2.substring(i2))), void 0 !== n2 ? n2 : t2;
-  }
-  function y(t2) {
-    let e2;
-    for (let r2 = 0; r2 < t2.length; r2++) {
-      const n2 = t2.charCodeAt(r2);
-      35 === n2 || 63 === n2 ? (void 0 === e2 && (e2 = t2.substr(0, r2)), e2 += p[n2]) : void 0 !== e2 && (e2 += t2[r2]);
-    }
-    return void 0 !== e2 ? e2 : t2;
-  }
-  function v(t2, e2) {
-    let r2;
-    return r2 = t2.authority && t2.path.length > 1 && "file" === t2.scheme ? `//${t2.authority}${t2.path}` : 47 === t2.path.charCodeAt(0) && (t2.path.charCodeAt(1) >= 65 && t2.path.charCodeAt(1) <= 90 || t2.path.charCodeAt(1) >= 97 && t2.path.charCodeAt(1) <= 122) && 58 === t2.path.charCodeAt(2) ? e2 ? t2.path.substr(1) : t2.path[1].toLowerCase() + t2.path.substr(2) : t2.path, i && (r2 = r2.replace(/\//g, "\\")), r2;
-  }
-  function b(t2, e2) {
-    const r2 = e2 ? y : m;
-    let n2 = "", { scheme: i2, authority: o2, path: s2, query: h2, fragment: a2 } = t2;
-    if (i2 && (n2 += i2, n2 += ":"), (o2 || "file" === i2) && (n2 += f, n2 += f), o2) {
-      let t3 = o2.indexOf("@");
-      if (-1 !== t3) {
-        const e3 = o2.substr(0, t3);
-        o2 = o2.substr(t3 + 1), t3 = e3.lastIndexOf(":"), -1 === t3 ? n2 += r2(e3, false, false) : (n2 += r2(e3.substr(0, t3), false, false), n2 += ":", n2 += r2(e3.substr(t3 + 1), false, true)), n2 += "@";
-      }
-      o2 = o2.toLowerCase(), t3 = o2.lastIndexOf(":"), -1 === t3 ? n2 += r2(o2, false, true) : (n2 += r2(o2.substr(0, t3), false, true), n2 += o2.substr(t3));
-    }
-    if (s2) {
-      if (s2.length >= 3 && 47 === s2.charCodeAt(0) && 58 === s2.charCodeAt(2)) {
-        const t3 = s2.charCodeAt(1);
-        t3 >= 65 && t3 <= 90 && (s2 = `/${String.fromCharCode(t3 + 32)}:${s2.substr(3)}`);
-      } else if (s2.length >= 2 && 58 === s2.charCodeAt(1)) {
-        const t3 = s2.charCodeAt(0);
-        t3 >= 65 && t3 <= 90 && (s2 = `${String.fromCharCode(t3 + 32)}:${s2.substr(2)}`);
-      }
-      n2 += r2(s2, true, false);
-    }
-    return h2 && (n2 += "?", n2 += r2(h2, false, false)), a2 && (n2 += "#", n2 += e2 ? a2 : m(a2, false, false)), n2;
-  }
-  function C(t2) {
-    try {
-      return decodeURIComponent(t2);
-    } catch {
-      return t2.length > 3 ? t2.substr(0, 3) + C(t2.substr(3)) : t2;
-    }
-  }
-  const A = /(%[0-9A-Za-z][0-9A-Za-z])+/g;
-  function w(t2) {
-    return t2.match(A) ? t2.replace(A, ((t3) => C(t3))) : t2;
-  }
-  var x = r(975);
-  const P = x.posix || x, _ = "/";
-  var I;
-  !(function(t2) {
-    t2.joinPath = function(t3, ...e2) {
-      return t3.with({ path: P.join(t3.path, ...e2) });
-    }, t2.resolvePath = function(t3, ...e2) {
-      let r2 = t3.path, n2 = false;
-      r2[0] !== _ && (r2 = _ + r2, n2 = true);
-      let i2 = P.resolve(r2, ...e2);
-      return n2 && i2[0] === _ && !t3.authority && (i2 = i2.substring(1)), t3.with({ path: i2 });
-    }, t2.dirname = function(t3) {
-      if (0 === t3.path.length || t3.path === _) return t3;
-      let e2 = P.dirname(t3.path);
-      return 1 === e2.length && 46 === e2.charCodeAt(0) && (e2 = ""), t3.with({ path: e2 });
-    }, t2.basename = function(t3) {
-      return P.basename(t3.path);
-    }, t2.extname = function(t3) {
-      return P.extname(t3.path);
-    };
-  })(I || (I = {})), LIB = n;
-})();
-var { URI, Utils } = LIB;
+import fs3 from "node:fs";
 
 // src/analysis/cursor-symbol.ts
 function isOptionKeyContext(node) {
@@ -23955,6 +24045,71 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
           contextStmt
         };
       }
+      if (parent?.type === NODE_TYPES.style_override_block && node.nextSibling?.type === "=") {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.OPTION,
+          range: nodeToRange(node, docText),
+          contextProc: procCtx,
+          contextStmt: "STYLE"
+        };
+      }
+      if (parent?.type === NODE_TYPES.libname_statement && parent.childForFieldName("name")?.startIndex === node.startIndex) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.LIBRARY,
+          range: nodeToRange(node, docText)
+        };
+      }
+      if (parent?.type === NODE_TYPES.data_name) {
+        const libField = parent.childForFieldName("library");
+        if (libField?.startIndex === node.startIndex) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.LIBRARY,
+            range: nodeToRange(node, docText)
+          };
+        }
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.DATASET,
+          range: nodeToRange(node, docText),
+          ...libField ? { contextLibrary: libField.text } : {}
+        };
+      }
+      if (parent?.type === NODE_TYPES.data_reference) {
+        const children = parent.children;
+        if (children.length >= 3 && children[1].type === ".") {
+          if (children[0].startIndex === node.startIndex) {
+            return {
+              name: node.text,
+              kind: SYMBOL_KINDS.LIBRARY,
+              range: nodeToRange(node, docText)
+            };
+          }
+          if (children[2].startIndex === node.startIndex) {
+            return {
+              name: node.text,
+              kind: SYMBOL_KINDS.DATASET,
+              range: nodeToRange(node, docText),
+              contextLibrary: children[0].text
+            };
+          }
+        } else if (children[0]?.startIndex === node.startIndex) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.DATASET,
+            range: nodeToRange(node, docText)
+          };
+        }
+      }
+      if (isColorValueAtNode(node)) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.COLOR,
+          range: nodeToRange(node, docText)
+        };
+      }
       if (parent?.type === NODE_TYPES.options_statement || (parent?.type === NODE_TYPES.libname_statement || parent?.type === NODE_TYPES.filename_statement) && parent.childForFieldName("name")?.startIndex !== node.startIndex) {
         const kwNode = parent.children[0];
         const prev = node.previousSibling;
@@ -23976,6 +24131,33 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
           range: nodeToRange(node, docText),
           contextProc: procCtx
         };
+      }
+      if (stmtAncestor && isProcOptionBearingStatement(stmtAncestor) && node.startIndex > stmtAncestor.startIndex) {
+        const stmtKw = getProcStatementKeywordName(stmtAncestor);
+        if (node.nextSibling?.type === "=" && node.previousSibling?.type !== "=") {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.OPTION,
+            range: nodeToRange(node, docText),
+            contextProc: procCtx,
+            contextStmt: stmtKw
+          };
+        }
+        if (procCtx && stmtKw && node.previousSibling?.type !== "=" && hasSlashBeforeNode(stmtAncestor, node)) {
+          const data = loadCatalogData();
+          const upper = node.text.toUpperCase();
+          const opts = getProcStatementOptions(procCtx, stmtKw, data);
+          const isProcOpt = opts.some((o) => o.name.replace(/=+$/, "").toUpperCase() === upper) || data.statisticsKeywords.has(upper);
+          if (isProcOpt) {
+            return {
+              name: node.text,
+              kind: SYMBOL_KINDS.OPTION,
+              range: nodeToRange(node, docText),
+              contextProc: procCtx,
+              contextStmt: stmtKw
+            };
+          }
+        }
       }
       if (isInsideDataOrFcmpStep(node) && !isInDataSetRef(node)) {
         return {
@@ -24051,6 +24233,79 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
 function isKeyword(text) {
   const upper = text.toUpperCase();
   return SAS_KEYWORDS.some((kw) => kw.toUpperCase() === upper);
+}
+var COLOR_OPTION_KEY_RE = /^(?:c|color|bcolor|cback|ctext|cframe|coutline|cfill|cbypass|caxis|cby|cfreq|chigh|clow|cpattern|csymbol|cborder|ci|cv|ca|cb|cf|ch|co|cp|cs|ct|foreground|background|backgroundcolor|bordercolor|linecolor|fillcolor|textcolor|markercolor|datacolors|datacontrastcolors|colormodel)$/i;
+var sasColorNameSetCache = null;
+function getSasColorNameSet() {
+  if (!sasColorNameSetCache) {
+    sasColorNameSetCache = new Set(
+      loadCatalogData().sasColors.map((c) => c.name.toUpperCase())
+    );
+  }
+  return sasColorNameSetCache;
+}
+function isColorValueAtNode(node) {
+  if (node.nextSibling?.type === "=") return false;
+  if (isInsideDataOrFcmpStep(node) && node.parent?.type === NODE_TYPES.assignment_statement) {
+    return false;
+  }
+  const text = node.text;
+  const isKnownColor = /^cx[0-9a-f]{6}$/i.test(text) || getSasColorNameSet().has(text.toUpperCase());
+  if (!isKnownColor) return false;
+  if (/^cx[0-9a-f]{6}$/i.test(text)) return true;
+  if (node.previousSibling?.type === "=") {
+    const keyNode = node.previousSibling.previousSibling;
+    if (keyNode && COLOR_OPTION_KEY_RE.test(keyNode.text)) return true;
+  }
+  let prev = node.previousSibling;
+  let depth = 0;
+  while (prev) {
+    if (prev.type === ")") depth++;
+    else if (prev.type === "(") {
+      if (depth === 0) {
+        if (prev.previousSibling?.type === "=") {
+          const keyNode = prev.previousSibling.previousSibling;
+          if (keyNode && COLOR_OPTION_KEY_RE.test(keyNode.text)) return true;
+        }
+        break;
+      }
+      depth--;
+    }
+    prev = prev.previousSibling;
+  }
+  return false;
+}
+var PROC_OPT_BEARING_STATEMENTS = /* @__PURE__ */ new Set([
+  NODE_TYPES.proc_statement,
+  "model_statement",
+  NODE_TYPES.proc_output_statement,
+  "freq_tables_statement",
+  "report_define_statement",
+  "report_break_statement",
+  "report_rbreak_statement",
+  NODE_TYPES.cas_statement,
+  NODE_TYPES.caslib_statement
+]);
+function isProcOptionBearingStatement(stmt) {
+  return PROC_OPT_BEARING_STATEMENTS.has(stmt.type);
+}
+function getProcStatementKeywordName(stmt) {
+  const kwNode = stmt.childForFieldName("keyword");
+  if (kwNode) return kwNode.text;
+  if (stmt.type === "model_statement") return "MODEL";
+  if (stmt.type === NODE_TYPES.proc_output_statement) return "OUTPUT";
+  if (stmt.type === "freq_tables_statement") return "TABLES";
+  if (stmt.type === "report_define_statement") return "DEFINE";
+  if (stmt.type === "report_break_statement") return "BREAK";
+  if (stmt.type === "report_rbreak_statement") return "RBREAK";
+  return stmt.children[0]?.text;
+}
+function hasSlashBeforeNode(stmt, target) {
+  for (const ch of stmt.children) {
+    if (ch.startIndex >= target.startIndex) break;
+    if (ch.type === "/") return true;
+  }
+  return false;
 }
 function loadCatalogDataStmt(upperName) {
   return loadCatalogData().pubsdataStatements.get(upperName);
@@ -24151,7 +24406,7 @@ function readDocumentText(uri, documents2) {
   if (!uri.startsWith("file:")) return void 0;
   try {
     const fsPath = URI.parse(uri).fsPath;
-    return fs2.readFileSync(fsPath, "utf8");
+    return fs3.readFileSync(fsPath, "utf8");
   } catch {
     return void 0;
   }
@@ -24446,6 +24701,16 @@ function handleWorkspaceSymbols(params, symbolIndex3) {
 var import_node4 = __toESM(require_node3(), 1);
 
 // src/doc-renderer.ts
+function buildSupportSiteUrl(info, targetFile, targetFragment) {
+  if (!info?.docsetId || !info?.docsetVersion) return void 0;
+  const file = targetFile || info.docsetTargetFile;
+  if (!file) return void 0;
+  let url = `https://documentation.sas.com/?docsetId=${encodeURIComponent(info.docsetId)}&docsetVersion=${encodeURIComponent(info.docsetVersion)}&docsetTarget=${encodeURIComponent(file)}`;
+  if (targetFragment) {
+    url += `#${encodeURIComponent(targetFragment)}`;
+  }
+  return url;
+}
 var HTML_NAMED_ENTITIES = {
   lt: "<",
   gt: ">",
@@ -24471,10 +24736,10 @@ function decodeHtmlEntities(text) {
   );
 }
 function cleanDocText(raw) {
-  return decodeHtmlEntities(raw).replace(/<br\s*\/?>/gi, "\n").replace(/<(?:i|em)>([\s\S]*?)<\/(?:i|em)>/gi, "*$1*").replace(/<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>/gi, "**$1**").replace(/<sub>([\s\S]*?)<\/sub>/gi, "$1").replace(/<sup>([\s\S]*?)<\/sup>/gi, "^$1").replace(/<\/?(?:i|b|em|strong|sub|sup|code)\s*>/gi, "").trim();
+  return decodeHtmlEntities(raw).replace(/\r\n?/g, "\n").replace(/<br\s*\/?>/gi, "\n").replace(/<(?:i|em)>([\s\S]*?)<\/(?:i|em)>/gi, "*$1*").replace(/<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>/gi, "**$1**").replace(/<sub>([\s\S]*?)<\/sub>/gi, "$1").replace(/<sup>([\s\S]*?)<\/sup>/gi, "^$1").replace(/<\/?(?:i|b|em|strong|sub|sup|code)\s*>/gi, "").trim();
 }
 function cleanSyntaxHelp(raw) {
-  let s = decodeHtmlEntities(raw).replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:i|b|em|strong|sub|sup|code)\s*>/gi, "");
+  let s = decodeHtmlEntities(raw).replace(/\r\n?/g, "\n").replace(/<br\s*\/?>/gi, "\n").replace(/<\/?(?:i|b|em|strong|sub|sup|code)\s*>/gi, "");
   s = s.replace(/([a-zA-Z0-9)])\*\*([a-zA-Z(])/g, "$1* *$2");
   s = s.replace(/([,;>])\*\*([a-zA-Z(<])/g, "$1* *$2");
   for (let i = 0; i < 2; i++) {
@@ -24529,6 +24794,11 @@ function renderFunctionHover(entry, pub, kindLabel = "function") {
   if (entry.returnType && entry.returnType !== "any") {
     lines.push(`**Returns:** ${entry.returnType}`);
   }
+  const docUrl = buildSupportSiteUrl(pub?.supportSiteInformation);
+  if (docUrl) {
+    lines.push("");
+    lines.push(`[SAS Documentation](${docUrl})`);
+  }
   return lines.join("\n").trim();
 }
 function renderProcHover(entry, pub) {
@@ -24562,9 +24832,13 @@ function renderProcHover(entry, pub) {
     );
     lines.push("");
   }
+  const docUrl = buildSupportSiteUrl(pub?.supportSiteInformation, procHeader?.supportSiteTargetFile);
+  if (docUrl) {
+    lines.push(`[SAS Documentation](${docUrl})`);
+  }
   return lines.join("\n").trim();
 }
-function renderStatementHover(stmt) {
+function renderStatementHover(stmt, procSupportSite) {
   const lines = [];
   lines.push(`### ${decodeHtmlEntities(stmt.name ?? "statement")} *(statement)*`);
   lines.push("");
@@ -24584,15 +24858,25 @@ function renderStatementHover(stmt) {
     renderArgList(stmt.arguments, lines, 0);
     lines.push("");
   }
+  const docUrl = buildSupportSiteUrl(
+    stmt.supportSiteInformation ?? procSupportSite,
+    stmt.supportSiteTargetFile
+  );
+  if (docUrl) {
+    lines.push(`[SAS Documentation](${docUrl})`);
+  }
   return lines.join("\n").trim();
 }
-function renderOptionHover(name, help, kindLabel) {
+function renderOptionHover(name, help, kindLabel, docUrl) {
   const lines = [];
   lines.push(`### ${decodeHtmlEntities(name)} *(${kindLabel})*`);
   lines.push("");
   if (help) {
     lines.push(cleanDocText(help));
     lines.push("");
+  }
+  if (docUrl) {
+    lines.push(`[SAS Documentation](${docUrl})`);
   }
   return lines.join("\n").trim();
 }
@@ -24688,7 +24972,16 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
       return getOdsDestinationCompletions();
     }
   }
-  const { zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext } = computeZoneAndProc(documents2, params, parser3);
+  const {
+    zone,
+    procName,
+    stmtInfo,
+    isMacroDefOptions,
+    formatContext,
+    odsDest,
+    styleContext,
+    isDataSetOptionContext
+  } = computeZoneAndProc(documents2, params, parser3);
   return getDefaultCompletions(
     zone,
     procName,
@@ -24696,7 +24989,8 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
     isMacroDefOptions,
     formatContext,
     odsDest,
-    styleContext
+    styleContext,
+    isDataSetOptionContext
   );
 }
 function computeZoneAndProc(documents2, params, parser3) {
@@ -24705,10 +24999,11 @@ function computeZoneAndProc(documents2, params, parser3) {
   const text = doc.getText();
   const tree = parser3.parse(text);
   if (!tree) return { zone: "global" };
-  const ancestors = getAncestorsAtPosition(
+  const ancestors = getAncestorsForCompletion(
     tree.rootNode,
     params.position.line,
-    params.position.character
+    params.position.character,
+    text
   );
   const zone = classifyZone(ancestors);
   let procName;
@@ -24767,7 +25062,33 @@ function computeZoneAndProc(documents2, params, parser3) {
       styleContext = linePrefix.includes("/") ? "attribute" : "element";
     }
   }
-  return { zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext };
+  const stmtSliceBeforeCursor = (() => {
+    const lines = text.split(/\r?\n/);
+    let slice = "";
+    const startLine = Math.max(0, params.position.line - 10);
+    for (let r = startLine; r <= params.position.line && r < lines.length; r++) {
+      const line = lines[r] ?? "";
+      slice += (r === params.position.line ? line.slice(0, params.position.character) : line) + "\n";
+    }
+    const lastSemi = slice.lastIndexOf(";");
+    const afterSemi = lastSemi >= 0 ? slice.slice(lastSemi + 1) : slice;
+    return afterSemi.replace(/'([^']|'')*'/g, "''").replace(/"([^"]|"")*"/g, '""');
+  })();
+  const isDataSetOptionContext = ancestors.some((n) => n.type === NODE_TYPES.data_set_option) || /(?:^|[\s,])(?:data|set|merge|update|modify|output|create\s+(?:table|view))\s+[a-zA-Z_&][a-zA-Z0-9_.&]*(?:\s*\([^)]*\))*\s*\([^()]*$/i.test(
+    stmtSliceBeforeCursor
+  ) || /(?:data|out|out2|classdata|map|anno|annotate|base|compare|dupout)\s*=\s*[a-zA-Z_&][a-zA-Z0-9_.&]*\s*\([^()]*$/i.test(
+    stmtSliceBeforeCursor
+  );
+  return {
+    zone,
+    procName,
+    stmtInfo,
+    isMacroDefOptions,
+    formatContext,
+    odsDest,
+    styleContext,
+    isDataSetOptionContext
+  };
 }
 function handleResolve(item) {
   const data = item.data;
@@ -24834,8 +25155,16 @@ function handleResolve(item) {
       }
     }
     if (!help) {
-      help = catalogData.dataStepOptions.get(`${key}=`) ?? catalogData.dataSetOptions.get(`${key}=`) ?? "";
+      help = catalogData.dataStepOptions.get(`${key}=`) ?? catalogData.dataSetOptions.get(`${key}=`) ?? catalogData.dataSetOptions.get(key) ?? "";
     }
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "dataset_option" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.replace(/=+$/, "").toUpperCase();
+    const help = catalogData.dataSetOptions.get(`${key}=`) ?? catalogData.dataSetOptions.get(key) ?? "";
     if (help) {
       item.detail = cleanDocText(help);
       item.documentation = cleanDocText(help);
@@ -25161,7 +25490,7 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
   }
   return items;
 }
-function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext) {
+function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext) {
   const items = [];
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
@@ -25198,11 +25527,12 @@ function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, form
     isMacroDefOptions,
     formatContext,
     odsDest,
-    styleContext
+    styleContext,
+    isDataSetOptionContext
   );
   return items;
 }
-function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext) {
+function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext) {
   const data = loadCatalogData();
   const byKey = /* @__PURE__ */ new Map();
   for (const item of items) {
@@ -25449,6 +25779,16 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       });
     }
   }
+  if (isDataSetOptionContext) {
+    for (const [optName, help] of data.dataSetOptions.entries()) {
+      addItem({
+        label: optName,
+        kind: import_node4.CompletionItemKind.Property,
+        detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "SAS data set option",
+        data: { type: "dataset_option", name: optName }
+      });
+    }
+  }
   if (stmtInfo?.stmtName && (zone === "global" || zone === "data" || zone === "macro")) {
     const stmtOpts = getGlobalStatementOptions(stmtInfo.stmtName, data);
     if (stmtInfo.afterEquals && stmtInfo.currentOption) {
@@ -25485,6 +25825,18 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         detail: opt.description ? cleanDocText(opt.description) : void 0,
         data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName }
       });
+    }
+    const sdCtx = zone === "macro" ? "MACRO" : "DATA";
+    const sdStmt = data.serverDataProcedures.get(sdCtx)?.get(stmtInfo.stmtName.toUpperCase());
+    if (sdStmt) {
+      for (const opt of sdStmt.options.values()) {
+        addItem({
+          label: opt.name,
+          kind: import_node4.CompletionItemKind.Property,
+          detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
+          data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName }
+        });
+      }
     }
   }
   const COLOR_OPTION_RE = /^(?:c|color|bcolor|cback|ctext|cframe|coutline|cfill|cbypass|caxis|cby|cfreq|chigh|clow|cpattern|csymbol|foreground|background|backgroundcolor|bordercolor|linecolor|fillcolor|textcolor|markercolor|datacolors|datacontrastcolors|colormodel)$/i;
@@ -25562,10 +25914,15 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
   const upper = name.toUpperCase();
   const data = loadCatalogData();
   if (isCall) {
-    const pubFn2 = data.pubsdataFunctions.get(upper);
+    const callOverlay = CALL_ROUTINE_SIGNATURES[upper];
+    if (callOverlay) {
+      const routineHelp2 = data.callRoutines.get(upper);
+      return buildCallOverlaySignatureHelp(callOverlay, routineHelp2, activeParam);
+    }
+    const pubFn2 = data.pubsdataFunctions.get(`CALL ${upper}`) ?? data.pubsdataFunctions.get(upper);
     const routineHelp = data.callRoutines.get(upper);
     if (pubFn2) {
-      return buildPubsdataSignatureHelp(upper, pubFn2, activeParam);
+      return buildPubsdataSignatureHelp(`CALL ${upper}`, pubFn2, activeParam);
     }
     if (routineHelp) {
       return buildInlineSyntaxSignatureHelp(`CALL ${upper}`, routineHelp, activeParam);
@@ -25661,8 +26018,8 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
 function buildPubsdataSignatureHelp(displayName, pubFn, activeParam) {
   const args = pubFn.syntax?.arguments ?? [];
   const docText = pubFn.description ? cleanDocText(pubFn.description) : pubFn.syntax?.help ? cleanSyntaxHelp(pubFn.syntax.help) : void 0;
-  const rawHelp = pubFn.syntax?.help ? cleanSyntaxHelp(pubFn.syntax.help) : "";
-  const formLines = rawHelp.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^Form\s+\d+\s*:/i.test(l));
+  const rawHelp = pubFn.syntax?.help ? cleanSyntaxHelp(pubFn.syntax.help).replace(/\r\n?/g, "\n") : "";
+  const formLines = rawHelp.split("\n").map((l) => l.trim()).filter((l) => /^Form\s+\d+\s*:/i.test(l));
   if (formLines.length > 1) {
     const signatures = formLines.map((fl) => {
       const cleaned = fl.replace(/^Form\s+\d+\s*:\s*/i, "").replace(/;$/, "").trim();
@@ -25769,6 +26126,150 @@ function computeActiveParameter(lines, parenLine, parenCol, cursor) {
     c = 0;
   }
   return commas;
+}
+var CALL_ROUTINE_SIGNATURES = {
+  SYMPUT: {
+    label: "CALL SYMPUT(macro-variable, value)",
+    params: ["macro-variable: character", "value: character | numeric"]
+  },
+  SYMPUTX: {
+    label: "CALL SYMPUTX(macro-variable, value, <symbol-table>)",
+    params: ["macro-variable: character", "value: character | numeric", "symbol-table?: 'G' | 'L' | 'F'"]
+  },
+  EXECUTE: {
+    label: "CALL EXECUTE(argument)",
+    params: ["argument: character"]
+  },
+  MISSING: {
+    label: "CALL MISSING(variable-1 <, ...variable-n>)",
+    params: ["variable-1: any", "...variable-n?: any"]
+  },
+  SORTN: {
+    label: "CALL SORTN(variable-1 <, ...variable-n>)",
+    params: ["variable-1: numeric", "...variable-n?: numeric"]
+  },
+  SORTC: {
+    label: "CALL SORTC(variable-1 <, ...variable-n>)",
+    params: ["variable-1: character", "...variable-n?: character"]
+  },
+  PRXCHANGE: {
+    label: "CALL PRXCHANGE(regular-expression-id, times, source <, new-source, result-length, truncation-value, number-of-changes>)",
+    params: [
+      "regular-expression-id: numeric",
+      "times: numeric",
+      "source: character",
+      "new-source?: character",
+      "result-length?: numeric",
+      "truncation-value?: numeric",
+      "number-of-changes?: numeric"
+    ]
+  },
+  PRXSUBSTR: {
+    label: "CALL PRXSUBSTR(regular-expression-id, source, position <, length>)",
+    params: ["regular-expression-id: numeric", "source: character", "position: numeric", "length?: numeric"]
+  },
+  PRXNEXT: {
+    label: "CALL PRXNEXT(regular-expression-id, start, stop, source, position, length)",
+    params: ["regular-expression-id: numeric", "start: numeric", "stop: numeric", "source: character", "position: numeric", "length: numeric"]
+  },
+  PRXPOSN: {
+    label: "CALL PRXPOSN(regular-expression-id, capture-buffer, position <, length>)",
+    params: ["regular-expression-id: numeric", "capture-buffer: numeric", "position: numeric", "length?: numeric"]
+  },
+  PRXDEBUG: {
+    label: "CALL PRXDEBUG(on-off)",
+    params: ["on-off: numeric (0 | 1)"]
+  },
+  PRXFREE: {
+    label: "CALL PRXFREE(regular-expression-id)",
+    params: ["regular-expression-id: numeric"]
+  },
+  SCAN: {
+    label: "CALL SCAN(string, count, position, length <, delimiters, modifiers>)",
+    params: ["string: character", "count: numeric", "position: numeric", "length: numeric", "delimiters?: character", "modifiers?: character"]
+  },
+  SCANQ: {
+    label: "CALL SCANQ(string, count, position, length <, delimiters, modifiers>)",
+    params: ["string: character", "count: numeric", "position: numeric", "length: numeric", "delimiters?: character", "modifiers?: character"]
+  },
+  CATS: {
+    label: "CALL CATS(result, item-1 <, ...item-n>)",
+    params: ["result: character", "item-1: any", "...item-n?: any"]
+  },
+  CATT: {
+    label: "CALL CATT(result, item-1 <, ...item-n>)",
+    params: ["result: character", "item-1: any", "...item-n?: any"]
+  },
+  CATX: {
+    label: "CALL CATX(delimiter, result, item-1 <, ...item-n>)",
+    params: ["delimiter: character", "result: character", "item-1: any", "...item-n?: any"]
+  },
+  LABEL: {
+    label: "CALL LABEL(variable, label)",
+    params: ["variable: any", "label: character"]
+  },
+  VNAME: {
+    label: "CALL VNAME(variable, name)",
+    params: ["variable: any", "name: character"]
+  },
+  VNEXT: {
+    label: "CALL VNEXT(variable <, type, length>)",
+    params: ["variable: any", "type?: character", "length?: numeric"]
+  },
+  SET: {
+    label: "CALL SET(data-set-id)",
+    params: ["data-set-id: numeric"]
+  },
+  STREAMINIT: {
+    label: "CALL STREAMINIT(seed)",
+    params: ["seed: numeric"]
+  },
+  RANUNI: {
+    label: "CALL RANUNI(seed, x)",
+    params: ["seed: numeric", "x: numeric"]
+  },
+  RANNOR: {
+    label: "CALL RANNOR(seed, x)",
+    params: ["seed: numeric", "x: numeric"]
+  },
+  SLEEP: {
+    label: "CALL SLEEP(time <, unit>)",
+    params: ["time: numeric", "unit?: numeric"]
+  },
+  SYSTEM: {
+    label: "CALL SYSTEM(command)",
+    params: ["command: character"]
+  },
+  MODULE: {
+    label: "CALL MODULE(routine-name <, argument-1, ...>)",
+    params: ["routine-name: character", "...arguments?: any"]
+  },
+  IS8601_CONVERT: {
+    label: "CALL IS8601_CONVERT(convert-from, convert-to, from-value, to-value)",
+    params: ["convert-from: character", "convert-to: character", "from-value: any", "to-value: any"]
+  },
+  ALLCOMB: {
+    label: "CALL ALLCOMB(n, k, variable-1 <, ...variable-n>)",
+    params: ["n: numeric", "k: numeric", "variable-1: any", "...variable-n?: any"]
+  },
+  ALLPERM: {
+    label: "CALL ALLPERM(n, variable-1 <, ...variable-n>)",
+    params: ["n: numeric", "variable-1: any", "...variable-n?: any"]
+  }
+};
+function buildCallOverlaySignatureHelp(overlay, helpText, activeParam) {
+  const parameters = overlay.params.map((p) => import_node5.ParameterInformation.create(p));
+  return {
+    signatures: [
+      {
+        label: overlay.label,
+        documentation: helpText ? cleanDocText(helpText) : void 0,
+        parameters
+      }
+    ],
+    activeSignature: 0,
+    activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0
+  };
 }
 
 // src/formatting.ts
@@ -26656,9 +27157,15 @@ function findPerProcOption(pubProc, optionName, contextStmt) {
     if (hit) {
       const help = hit.description ?? hit.help ?? "";
       if (help || hit.name) {
+        const docUrl = buildSupportSiteUrl(
+          stmt.supportSiteInformation ?? pubProc.supportSiteInformation,
+          stmt.supportSiteTargetFile,
+          hit.supportSiteTargetFragment
+        );
         return {
           name: hit.name ?? `${upper}=`,
-          help: help || `Option for ${stmt.name ?? `PROC ${pubProc.name ?? ""}`}`
+          help: help || `Option for ${stmt.name ?? `PROC ${pubProc.name ?? ""}`}`,
+          docUrl
         };
       }
     }
@@ -26827,7 +27334,12 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           if (perProc) {
             return buildHover(
               cursor.range,
-              renderOptionHover(perProc.name, perProc.help, `PROC ${procUpper} option`)
+              renderOptionHover(
+                perProc.name,
+                perProc.help,
+                `PROC ${procUpper} option`,
+                perProc.docUrl
+              )
             );
           }
         }
@@ -26853,18 +27365,33 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           );
         }
       }
+      if (cursor.contextStmt === "STYLE") {
+        const styleAttr = data.styleAttributes.get(upper);
+        if (styleAttr) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(styleAttr.name, styleAttr.help, "ODS style attribute")
+          );
+        }
+      }
       if (cursor.contextStmt?.startsWith("ODS")) {
         const odsKey = cursor.contextStmt.toUpperCase();
         const normalizedOds = odsKey.startsWith("ODS TAGSETS.") && odsKey !== "ODS TAGSETS.RTF" ? "ODS MARKUP" : odsKey;
         const pubOds = data.pubsdataStatements.get(normalizedOds);
         const pubArg = findPubsdataArg(pubOds?.arguments, upper);
         if (pubArg && (pubArg.description || pubArg.help)) {
+          const docUrl = buildSupportSiteUrl(
+            pubOds?.supportSiteInformation,
+            pubOds?.supportSiteTargetFile,
+            pubArg.supportSiteTargetFragment
+          );
           return buildHover(
             cursor.range,
             renderOptionHover(
               pubArg.name ?? upper,
               pubArg.description ?? pubArg.help ?? "",
-              `${normalizedOds} option`
+              `${normalizedOds} option`,
+              docUrl
             )
           );
         }
@@ -26878,23 +27405,43 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
       }
       if (cursor.contextStmt) {
         const stmtUpper = cursor.contextStmt.toUpperCase();
-        const sdOpt = data.statementOptions.get(stmtUpper)?.get(upper);
-        if (sdOpt && sdOpt.help) {
-          return buildHover(
-            cursor.range,
-            renderOptionHover(sdOpt.name, sdOpt.help, `${stmtUpper} statement option`)
-          );
-        }
         const pubStmt = data.pubsdataStatements.get(stmtUpper);
         const pubArg = findPubsdataArg(pubStmt?.arguments, upper);
+        const sdOpt = data.statementOptions.get(stmtUpper)?.get(upper);
+        const dataProcOpt = data.serverDataProcedures.get("DATA")?.get(stmtUpper)?.options.get(upper);
+        const macroProcOpt = data.serverDataProcedures.get("MACRO")?.get(stmtUpper)?.options.get(upper);
+        if (sdOpt && sdOpt.help) {
+          const docUrl = buildSupportSiteUrl(
+            pubStmt?.supportSiteInformation,
+            pubStmt?.supportSiteTargetFile,
+            pubArg?.supportSiteTargetFragment
+          );
+          return buildHover(
+            cursor.range,
+            renderOptionHover(sdOpt.name, sdOpt.help, `${stmtUpper} statement option`, docUrl)
+          );
+        }
         if (pubArg && (pubArg.description || pubArg.help)) {
+          const docUrl = buildSupportSiteUrl(
+            pubStmt?.supportSiteInformation,
+            pubStmt?.supportSiteTargetFile,
+            pubArg.supportSiteTargetFragment
+          );
           return buildHover(
             cursor.range,
             renderOptionHover(
               pubArg.name ?? upper,
               pubArg.description ?? pubArg.help ?? "",
-              `${stmtUpper} statement option`
+              `${stmtUpper} statement option`,
+              docUrl
             )
+          );
+        }
+        const procDataOpt = dataProcOpt ?? macroProcOpt;
+        if (procDataOpt?.help) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(procDataOpt.name, procDataOpt.help, `${stmtUpper} statement option`)
           );
         }
       }
@@ -26906,9 +27453,91 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
         const label = stepOpt ? "DATA step option" : "data set option";
         return buildHover(cursor.range, renderOptionHover(key, help, label));
       }
+      const styleFallback = data.styleAttributes.get(upper);
+      if (styleFallback?.help) {
+        return buildHover(
+          cursor.range,
+          renderOptionHover(styleFallback.name, styleFallback.help, "ODS style attribute")
+        );
+      }
+      const statHelp = data.statisticsKeywords.get(upper);
+      if (statHelp) {
+        return buildHover(
+          cursor.range,
+          renderOptionHover(upper, statHelp, "statistic keyword")
+        );
+      }
       const fallback = COMMON_PROC_OPTIONS[key];
       if (fallback) {
         return buildHover(cursor.range, renderOptionHover(key, fallback.help, fallback.label));
+      }
+      return null;
+    }
+    case SYMBOL_KINDS.COLOR: {
+      const upper = cursor.name.toUpperCase();
+      const hit = data.sasColors.find((c) => c.name.toUpperCase() === upper);
+      if (hit) {
+        const cssHex = hit.hex.toUpperCase().startsWith("CX") ? `#${hit.hex.slice(2)}` : hit.hex;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(hit.name, "SAS color", [
+            cssHex ? `Hex: \`${cssHex}\` (\`${hit.hex}\`)` : "Named SAS color"
+          ])
+        );
+      }
+      if (/^cx([0-9a-f]{6})$/i.test(cursor.name)) {
+        const cssHex = `#${cursor.name.slice(2).toUpperCase()}`;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(cursor.name.toUpperCase(), "SAS RGB color", [
+            `Hex: \`${cssHex}\``
+          ])
+        );
+      }
+      return null;
+    }
+    case SYMBOL_KINDS.LIBRARY: {
+      const libEntries = symbolIndex3.lookup(cursor.name).filter((e) => e.kind === SYMBOL_KINDS.LIBRARY);
+      if (libEntries.length > 0) {
+        const entry = libEntries[0];
+        const fileName = path2.basename(entry.uri) || entry.uri;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`LIBNAME ${entry.name}`, "library reference", [
+            `Declared in \`${fileName}\` at line ${entry.range.start.line + 1}`
+          ])
+        );
+      }
+      const upper = cursor.name.toUpperCase();
+      if (upper === "WORK") {
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover("WORK", "built-in SAS library", [
+            "Temporary SAS data library automatically assigned for the current session."
+          ])
+        );
+      }
+      if (upper === "SASHELP") {
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover("SASHELP", "built-in SAS library", [
+            "Read-only SAS sample and system catalog library."
+          ])
+        );
+      }
+      return null;
+    }
+    case SYMBOL_KINDS.DATASET: {
+      const dsEntries = symbolIndex3.lookup(cursor.name).filter((e) => e.kind === SYMBOL_KINDS.DATASET);
+      const preferred = cursor.contextLibrary ? dsEntries.find((e) => e.scope.toLowerCase() === cursor.contextLibrary.toLowerCase()) ?? dsEntries[0] : dsEntries[0];
+      if (preferred) {
+        const fileName = path2.basename(preferred.uri) || preferred.uri;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`${preferred.scope}.${preferred.name}`, "SAS dataset", [
+            `Created in \`${fileName}\` at line ${preferred.range.start.line + 1}`
+          ])
+        );
       }
       return null;
     }
@@ -26978,12 +27607,22 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
         const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
         const procStmt = findPubsdataStatement(pubProc, upper);
         if (procStmt) {
-          return buildHover(cursor.range, renderStatementHover(procStmt));
+          return buildHover(
+            cursor.range,
+            renderStatementHover(procStmt, pubProc?.supportSiteInformation)
+          );
         }
       }
       const stmt = data.pubsdataStatements.get(upper);
       if (stmt) {
         return buildHover(cursor.range, renderStatementHover(stmt));
+      }
+      const sdDataStmt = data.serverDataProcedures.get("DATA")?.get(upper) ?? data.serverDataProcedures.get("MACRO")?.get(upper);
+      if (sdDataStmt) {
+        return buildHover(
+          cursor.range,
+          renderStatementHover({ name: sdDataStmt.name, description: sdDataStmt.help })
+        );
       }
       if (cursor.contextProc?.toUpperCase() === "DS2") {
         const ds2Kw = data.ds2Keywords.get(upper);
@@ -27157,7 +27796,7 @@ var COMMON_PROC_OPTIONS = {
 };
 
 // src/server.ts
-import fs3 from "node:fs/promises";
+import fs4 from "node:fs/promises";
 var __dirname2 = path3.dirname(fileURLToPath2(import.meta.url));
 var GRAMMAR_PATH = path3.resolve(__dirname2, "../grammars/tree-sitter-sas.wasm");
 var SKIP_DIRS = /* @__PURE__ */ new Set([
@@ -27278,7 +27917,7 @@ connection.onDidChangeWatchedFiles(async (params) => {
     }
     try {
       const fsPath = URI.parse(change.uri).fsPath;
-      const text = await fs3.readFile(fsPath, "utf-8");
+      const text = await fs4.readFile(fsPath, "utf-8");
       if (parser2) {
         const tree = parser2.parse(text);
         if (tree) {
@@ -27293,7 +27932,7 @@ connection.onDidChangeWatchedFiles(async (params) => {
 async function scanWorkspaceFiles(dirPath, _rootPath) {
   let entries;
   try {
-    entries = await fs3.readdir(dirPath, { withFileTypes: true });
+    entries = await fs4.readdir(dirPath, { withFileTypes: true });
   } catch {
     return;
   }
@@ -27304,7 +27943,7 @@ async function scanWorkspaceFiles(dirPath, _rootPath) {
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".sas")) {
       const fullPath = path3.join(dirPath, entry.name);
       try {
-        const text = await fs3.readFile(fullPath, "utf-8");
+        const text = await fs4.readFile(fullPath, "utf-8");
         if (parser2) {
           const tree = parser2.parse(text);
           if (tree) {

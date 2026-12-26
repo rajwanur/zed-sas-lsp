@@ -68,10 +68,15 @@ export function handleSignatureHelp(
   const data = loadCatalogData();
 
   if (isCall) {
-    const pubFn = data.pubsdataFunctions.get(upper);
+    const callOverlay = CALL_ROUTINE_SIGNATURES[upper];
+    if (callOverlay) {
+      const routineHelp = data.callRoutines.get(upper);
+      return buildCallOverlaySignatureHelp(callOverlay, routineHelp, activeParam);
+    }
+    const pubFn = data.pubsdataFunctions.get(`CALL ${upper}`) ?? data.pubsdataFunctions.get(upper);
     const routineHelp = data.callRoutines.get(upper);
     if (pubFn) {
-      return buildPubsdataSignatureHelp(upper, pubFn, activeParam);
+      return buildPubsdataSignatureHelp(`CALL ${upper}`, pubFn, activeParam);
     }
     if (routineHelp) {
       return buildInlineSyntaxSignatureHelp(`CALL ${upper}`, routineHelp, activeParam);
@@ -193,9 +198,9 @@ function buildPubsdataSignatureHelp(
       ? cleanSyntaxHelp(pubFn.syntax.help)
       : undefined;
 
-  const rawHelp = pubFn.syntax?.help ? cleanSyntaxHelp(pubFn.syntax.help) : "";
+  const rawHelp = pubFn.syntax?.help ? cleanSyntaxHelp(pubFn.syntax.help).replace(/\r\n?/g, "\n") : "";
   const formLines = rawHelp
-    .split(/\r?\n/)
+    .split("\n")
     .map(l => l.trim())
     .filter(l => /^Form\s+\d+\s*:/i.test(l));
 
@@ -335,4 +340,159 @@ function computeActiveParameter(
   }
 
   return commas;
+}
+
+interface CallRoutineOverlay {
+  label: string;
+  params: string[];
+}
+
+const CALL_ROUTINE_SIGNATURES: Record<string, CallRoutineOverlay> = {
+  SYMPUT: {
+    label: "CALL SYMPUT(macro-variable, value)",
+    params: ["macro-variable: character", "value: character | numeric"],
+  },
+  SYMPUTX: {
+    label: "CALL SYMPUTX(macro-variable, value, <symbol-table>)",
+    params: ["macro-variable: character", "value: character | numeric", "symbol-table?: 'G' | 'L' | 'F'"],
+  },
+  EXECUTE: {
+    label: "CALL EXECUTE(argument)",
+    params: ["argument: character"],
+  },
+  MISSING: {
+    label: "CALL MISSING(variable-1 <, ...variable-n>)",
+    params: ["variable-1: any", "...variable-n?: any"],
+  },
+  SORTN: {
+    label: "CALL SORTN(variable-1 <, ...variable-n>)",
+    params: ["variable-1: numeric", "...variable-n?: numeric"],
+  },
+  SORTC: {
+    label: "CALL SORTC(variable-1 <, ...variable-n>)",
+    params: ["variable-1: character", "...variable-n?: character"],
+  },
+  PRXCHANGE: {
+    label: "CALL PRXCHANGE(regular-expression-id, times, source <, new-source, result-length, truncation-value, number-of-changes>)",
+    params: [
+      "regular-expression-id: numeric",
+      "times: numeric",
+      "source: character",
+      "new-source?: character",
+      "result-length?: numeric",
+      "truncation-value?: numeric",
+      "number-of-changes?: numeric",
+    ],
+  },
+  PRXSUBSTR: {
+    label: "CALL PRXSUBSTR(regular-expression-id, source, position <, length>)",
+    params: ["regular-expression-id: numeric", "source: character", "position: numeric", "length?: numeric"],
+  },
+  PRXNEXT: {
+    label: "CALL PRXNEXT(regular-expression-id, start, stop, source, position, length)",
+    params: ["regular-expression-id: numeric", "start: numeric", "stop: numeric", "source: character", "position: numeric", "length: numeric"],
+  },
+  PRXPOSN: {
+    label: "CALL PRXPOSN(regular-expression-id, capture-buffer, position <, length>)",
+    params: ["regular-expression-id: numeric", "capture-buffer: numeric", "position: numeric", "length?: numeric"],
+  },
+  PRXDEBUG: {
+    label: "CALL PRXDEBUG(on-off)",
+    params: ["on-off: numeric (0 | 1)"],
+  },
+  PRXFREE: {
+    label: "CALL PRXFREE(regular-expression-id)",
+    params: ["regular-expression-id: numeric"],
+  },
+  SCAN: {
+    label: "CALL SCAN(string, count, position, length <, delimiters, modifiers>)",
+    params: ["string: character", "count: numeric", "position: numeric", "length: numeric", "delimiters?: character", "modifiers?: character"],
+  },
+  SCANQ: {
+    label: "CALL SCANQ(string, count, position, length <, delimiters, modifiers>)",
+    params: ["string: character", "count: numeric", "position: numeric", "length: numeric", "delimiters?: character", "modifiers?: character"],
+  },
+  CATS: {
+    label: "CALL CATS(result, item-1 <, ...item-n>)",
+    params: ["result: character", "item-1: any", "...item-n?: any"],
+  },
+  CATT: {
+    label: "CALL CATT(result, item-1 <, ...item-n>)",
+    params: ["result: character", "item-1: any", "...item-n?: any"],
+  },
+  CATX: {
+    label: "CALL CATX(delimiter, result, item-1 <, ...item-n>)",
+    params: ["delimiter: character", "result: character", "item-1: any", "...item-n?: any"],
+  },
+  LABEL: {
+    label: "CALL LABEL(variable, label)",
+    params: ["variable: any", "label: character"],
+  },
+  VNAME: {
+    label: "CALL VNAME(variable, name)",
+    params: ["variable: any", "name: character"],
+  },
+  VNEXT: {
+    label: "CALL VNEXT(variable <, type, length>)",
+    params: ["variable: any", "type?: character", "length?: numeric"],
+  },
+  SET: {
+    label: "CALL SET(data-set-id)",
+    params: ["data-set-id: numeric"],
+  },
+  STREAMINIT: {
+    label: "CALL STREAMINIT(seed)",
+    params: ["seed: numeric"],
+  },
+  RANUNI: {
+    label: "CALL RANUNI(seed, x)",
+    params: ["seed: numeric", "x: numeric"],
+  },
+  RANNOR: {
+    label: "CALL RANNOR(seed, x)",
+    params: ["seed: numeric", "x: numeric"],
+  },
+  SLEEP: {
+    label: "CALL SLEEP(time <, unit>)",
+    params: ["time: numeric", "unit?: numeric"],
+  },
+  SYSTEM: {
+    label: "CALL SYSTEM(command)",
+    params: ["command: character"],
+  },
+  MODULE: {
+    label: "CALL MODULE(routine-name <, argument-1, ...>)",
+    params: ["routine-name: character", "...arguments?: any"],
+  },
+  IS8601_CONVERT: {
+    label: "CALL IS8601_CONVERT(convert-from, convert-to, from-value, to-value)",
+    params: ["convert-from: character", "convert-to: character", "from-value: any", "to-value: any"],
+  },
+  ALLCOMB: {
+    label: "CALL ALLCOMB(n, k, variable-1 <, ...variable-n>)",
+    params: ["n: numeric", "k: numeric", "variable-1: any", "...variable-n?: any"],
+  },
+  ALLPERM: {
+    label: "CALL ALLPERM(n, variable-1 <, ...variable-n>)",
+    params: ["n: numeric", "variable-1: any", "...variable-n?: any"],
+  },
+};
+
+function buildCallOverlaySignatureHelp(
+  overlay: CallRoutineOverlay,
+  helpText: string | undefined,
+  activeParam: number,
+): SignatureHelp {
+  const parameters = overlay.params.map(p => ParameterInformation.create(p));
+  return {
+    signatures: [
+      {
+        label: overlay.label,
+        documentation: helpText ? cleanDocText(helpText) : undefined,
+        parameters,
+      },
+    ],
+    activeSignature: 0,
+    activeParameter: parameters.length > 0 ? Math.min(activeParam, parameters.length - 1) : 0,
+  };
 }

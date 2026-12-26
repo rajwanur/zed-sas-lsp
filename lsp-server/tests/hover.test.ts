@@ -520,4 +520,56 @@ describe("Hover Handler (Phase 2 — 2A)", () => {
       expect((seriesHover!.contents as { value: string }).value.toUpperCase()).toContain("SERIESPLOT");
     });
   });
+
+  describe("Stage 7 hovers (proc_statement options, SAS colors, LIBNAME/DATASET, Help Center links)", () => {
+    it("resolves options inside generic proc_statement (SGPLOT scatter group= and GPLOT plot / overlay)", () => {
+      const sgCode = "proc sgplot data=sashelp.class;\n  scatter x=height y=weight / group=sex;\nrun;\n";
+      const groupHover = hover(sgCode, 1, 32);
+      expect(groupHover).not.toBeNull();
+      const groupMd = (groupHover!.contents as { value: string }).value;
+      expect(groupMd).toContain("GROUP=");
+      expect(groupMd).toContain("PROC SGPLOT option");
+      expect(groupMd).toContain("https://documentation.sas.com/");
+
+      const gplotCode = "proc gplot data=sashelp.class;\n  plot weight*height / overlay;\nrun;\nquit;\n";
+      const overlayHover = hover(gplotCode, 1, 24);
+      expect(overlayHover).not.toBeNull();
+      expect((overlayHover!.contents as { value: string }).value).toContain("OVERLAY");
+      expect((overlayHover!.contents as { value: string }).value).toContain("PROC GPLOT option");
+    });
+
+    it("resolves SAS color values (named and cxRRGGBB) and ODS style override attributes", () => {
+      const code = "goptions cback=vlibg;\npattern1 color=blue;\nproc report data=sashelp.class style(header)=[backgroundcolor=navy]; column name; run;\n";
+      const vlibgHover = hover(code, 0, 16);
+      expect(vlibgHover).not.toBeNull();
+      expect((vlibgHover!.contents as { value: string }).value).toContain("SAS color");
+
+      const blueHover = hover(code, 1, 16);
+      expect(blueHover).not.toBeNull();
+      expect((blueHover!.contents as { value: string }).value).toContain("#0000FF");
+
+      const bgHover = hover(code, 2, 48);
+      expect(bgHover).not.toBeNull();
+      expect((bgHover!.contents as { value: string }).value).toContain("ODS style attribute");
+
+      const navyHover = hover(code, 2, 64);
+      expect(navyHover).not.toBeNull();
+      expect((navyHover!.contents as { value: string }).value).toContain("#000080");
+    });
+
+    it("resolves LIBNAME and workspace DATASET hovers and appends SAS Documentation URLs", () => {
+      const code = "libname mylib '/tmp';\ndata mylib.out; set mylib.out; run;\n";
+      const libHover = hover(code, 1, 6);
+      expect(libHover).not.toBeNull();
+      expect((libHover!.contents as { value: string }).value).toContain("LIBNAME mylib");
+
+      const dsHover = hover(code, 1, 12);
+      expect(dsHover).not.toBeNull();
+      expect((dsHover!.contents as { value: string }).value).toContain("mylib.out");
+
+      const procHover = hover("proc means data=sashelp.class;\nrun;\n", 0, 6);
+      expect(procHover).not.toBeNull();
+      expect((procHover!.contents as { value: string }).value).toContain("[SAS Documentation](https://documentation.sas.com/");
+    });
+  });
 });

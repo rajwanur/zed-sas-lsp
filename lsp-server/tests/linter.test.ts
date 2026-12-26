@@ -802,5 +802,23 @@ run;
       expect(unbalanced).toBeDefined();
       expect((unbalanced!.data as { terminator?: string })?.terminator).toBe("quit;");
     });
+
+    it("accepts PROC CONTENTS position, PROC REPORT style overrides, and ODS OUTPUT inside PROCs", () => {
+      const code = `
+proc contents data=sashelp.class position short nods;
+run;
+
+proc report data=sashelp.class nowd style(header)=[backgroundcolor=navy foreground=white fontweight=bold];
+  column sex age;
+run;
+
+proc glimmix data=work.clin;
+  class trt;
+  model resp = trt / dist=binary;
+  ods output LSMeans=work.lsm;
+run;
+`;
+      expect(getLinterDiagnostics(code)).toEqual([]);
+    });
   });
 });

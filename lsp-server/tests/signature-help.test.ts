@@ -196,7 +196,28 @@ describe("Signature Help Handler", () => {
         parser,
       );
       expect(callRes).not.toBeNull();
-      expect(callRes!.signatures[0].label.toUpperCase()).toContain("SYMPUTX");
+      expect(callRes!.signatures[0].label).toContain("CALL SYMPUTX(macro-variable, value");
+      expect(callRes!.signatures[0].parameters?.length).toBe(3);
+      expect(callRes!.activeParameter).toBe(1);
+
+      const missingCode = "data _null_;\n  call missing(a, \nrun;\n";
+      const missingRes = handleSignatureHelp(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 1, character: 18 } },
+        createMockDocuments(new Map([["file:///test.sas", missingCode]])),
+        parser,
+      );
+      expect(missingRes).not.toBeNull();
+      expect(missingRes!.signatures[0].label).toContain("CALL MISSING(variable-1");
+      expect(missingRes!.activeParameter).toBe(1);
+
+      const sysfuncCode = "%let d = %sysfunc(today(), \n";
+      const sysfuncRes = handleSignatureHelp(
+        { textDocument: { uri: "file:///test.sas" }, position: { line: 0, character: 27 } },
+        createMockDocuments(new Map([["file:///test.sas", sysfuncCode]])),
+        parser,
+      );
+      expect(sysfuncRes).not.toBeNull();
+      expect(sysfuncRes!.signatures[0].label).not.toContain("\r");
 
       const hashCode = "data _null_;\n  declare hash h();\n  rc = h.add(\nrun;\n";
       const hashRes = handleSignatureHelp(

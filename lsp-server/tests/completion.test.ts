@@ -660,4 +660,46 @@ describe("Completion Handler", () => {
       expect(res!.some(i => i.label.toUpperCase() === "SERIESPLOT")).toBe(true);
     });
   });
+
+  describe("Stage 7 completions (EOF recovery, dataset options, DATA/MACRO JSON)", () => {
+    it("recovers PROC GPLOT statement options at EOF after trailing whitespace", () => {
+      const code = "proc gplot data=sashelp.class;\n  plot y*x / ";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const res = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 13 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(res).not.toBeNull();
+      expect(res!.some(i => i.label.toUpperCase() === "OVERLAY")).toBe(true);
+      expect(res!.some(i => i.label.toUpperCase().startsWith("HAXIS"))).toBe(true);
+    });
+
+    it("offers SASDataSetOptions inside data work.a(keep=x  and resolves docs", () => {
+      const code = "data work.a(keep=x ";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const res = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 0, character: code.length },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(res).not.toBeNull();
+      const whereOpt = res!.find(i => i.label === "WHERE=");
+      expect(whereOpt).toBeDefined();
+      expect(whereOpt!.kind).toBe(CompletionItemKind.Property);
+      expect(res!.some(i => i.label === "DROP=")).toBe(true);
+      const resolved = handleResolve(whereOpt!);
+      expect(resolved.detail).toBeTruthy();
+    });
+  });
 });

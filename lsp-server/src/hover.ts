@@ -26,10 +26,12 @@ import {
   type LoadedCatalogData,
   type ProcEntry,
   type PubsdataProcedureFile,
+  type SupportSiteInformation,
 } from "./catalog-provider.js";
 import {
   toMarkup,
   cleanDocText,
+  buildSupportSiteUrl,
   renderFunctionHover,
   renderProcHover,
   renderStatementHover,
@@ -43,7 +45,7 @@ function findPerProcOption(
   pubProc: PubsdataProcedureFile,
   optionName: string,
   contextStmt?: string,
-): { name: string; help: string } | undefined {
+): { name: string; help: string; docUrl?: string } | undefined {
   const upper = optionName.replace(/=+$/, "").toUpperCase();
   const stmts = pubProc.statements ?? [];
   const prioritized = contextStmt
@@ -68,9 +70,15 @@ function findPerProcOption(
     if (hit) {
       const help = hit.description ?? hit.help ?? "";
       if (help || hit.name) {
+        const docUrl = buildSupportSiteUrl(
+          stmt.supportSiteInformation ?? pubProc.supportSiteInformation,
+          stmt.supportSiteTargetFile,
+          hit.supportSiteTargetFragment,
+        );
         return {
           name: hit.name ?? `${upper}=`,
           help: help || `Option for ${stmt.name ?? `PROC ${pubProc.name ?? ""}`}`,
+          docUrl,
         };
       }
     }
@@ -271,7 +279,12 @@ export function handleHover(
           if (perProc) {
             return buildHover(
               cursor.range,
-              renderOptionHover(perProc.name, perProc.help, `PROC ${procUpper} option`),
+              renderOptionHover(
+                perProc.name,
+                perProc.help,
+                `PROC ${procUpper} option`,
+                perProc.docUrl,
+              ),
             );
           }
         }
@@ -299,6 +312,16 @@ export function handleHover(
         }
       }
 
+      if (cursor.contextStmt === "STYLE") {
+        const styleAttr = data.styleAttributes.get(upper);
+        if (styleAttr) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(styleAttr.name, styleAttr.help, "ODS style attribute"),
+          );
+        }
+      }
+
       if (cursor.contextStmt?.startsWith("ODS")) {
         const odsKey = cursor.contextStmt.toUpperCase();
         const normalizedOds =
@@ -308,12 +331,18 @@ export function handleHover(
         const pubOds = data.pubsdataStatements.get(normalizedOds);
         const pubArg = findPubsdataArg(pubOds?.arguments, upper);
         if (pubArg && (pubArg.description || pubArg.help)) {
+          const docUrl = buildSupportSiteUrl(
+            pubOds?.supportSiteInformation,
+            pubOds?.supportSiteTargetFile,
+            pubArg.supportSiteTargetFragment,
+          );
           return buildHover(
             cursor.range,
             renderOptionHover(
               pubArg.name ?? upper,
               pubArg.description ?? pubArg.help ?? "",
               `${normalizedOds} option`,
+              docUrl,
             ),
           );
         }
@@ -330,23 +359,43 @@ export function handleHover(
 
       if (cursor.contextStmt) {
         const stmtUpper = cursor.contextStmt.toUpperCase();
-        const sdOpt = data.statementOptions.get(stmtUpper)?.get(upper);
-        if (sdOpt && sdOpt.help) {
-          return buildHover(
-            cursor.range,
-            renderOptionHover(sdOpt.name, sdOpt.help, `${stmtUpper} statement option`),
-          );
-        }
         const pubStmt = data.pubsdataStatements.get(stmtUpper);
         const pubArg = findPubsdataArg(pubStmt?.arguments, upper);
+        const sdOpt = data.statementOptions.get(stmtUpper)?.get(upper);
+        const dataProcOpt = data.serverDataProcedures.get("DATA")?.get(stmtUpper)?.options.get(upper);
+        const macroProcOpt = data.serverDataProcedures.get("MACRO")?.get(stmtUpper)?.options.get(upper);
+        if (sdOpt && sdOpt.help) {
+          const docUrl = buildSupportSiteUrl(
+            pubStmt?.supportSiteInformation,
+            pubStmt?.supportSiteTargetFile,
+            pubArg?.supportSiteTargetFragment,
+          );
+          return buildHover(
+            cursor.range,
+            renderOptionHover(sdOpt.name, sdOpt.help, `${stmtUpper} statement option`, docUrl),
+          );
+        }
         if (pubArg && (pubArg.description || pubArg.help)) {
+          const docUrl = buildSupportSiteUrl(
+            pubStmt?.supportSiteInformation,
+            pubStmt?.supportSiteTargetFile,
+            pubArg.supportSiteTargetFragment,
+          );
           return buildHover(
             cursor.range,
             renderOptionHover(
               pubArg.name ?? upper,
               pubArg.description ?? pubArg.help ?? "",
               `${stmtUpper} statement option`,
+              docUrl,
             ),
+          );
+        }
+        const procDataOpt = dataProcOpt ?? macroProcOpt;
+        if (procDataOpt?.help) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(procDataOpt.name, procDataOpt.help, `${stmtUpper} statement option`),
           );
         }
       }
@@ -360,9 +409,105 @@ export function handleHover(
         return buildHover(cursor.range, renderOptionHover(key, help, label));
       }
 
+      const styleFallback = data.styleAttributes.get(upper);
+      if (styleFallback?.help) {
+        return buildHover(
+          cursor.range,
+          renderOptionHover(styleFallback.name, styleFallback.help, "ODS style attribute"),
+        );
+      }
+
+      const statHelp = data.statisticsKeywords.get(upper);
+      if (statHelp) {
+        return buildHover(
+          cursor.range,
+          renderOptionHover(upper, statHelp, "statistic keyword"),
+        );
+      }
+
       const fallback = COMMON_PROC_OPTIONS[key];
       if (fallback) {
         return buildHover(cursor.range, renderOptionHover(key, fallback.help, fallback.label));
+      }
+      return null;
+    }
+
+    case SYMBOL_KINDS.COLOR: {
+      const upper = cursor.name.toUpperCase();
+      const hit = data.sasColors.find(c => c.name.toUpperCase() === upper);
+      if (hit) {
+        const cssHex = hit.hex.toUpperCase().startsWith("CX")
+          ? `#${hit.hex.slice(2)}`
+          : hit.hex;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(hit.name, "SAS color", [
+            cssHex ? `Hex: \`${cssHex}\` (\`${hit.hex}\`)` : "Named SAS color",
+          ]),
+        );
+      }
+      if (/^cx([0-9a-f]{6})$/i.test(cursor.name)) {
+        const cssHex = `#${cursor.name.slice(2).toUpperCase()}`;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(cursor.name.toUpperCase(), "SAS RGB color", [
+            `Hex: \`${cssHex}\``,
+          ]),
+        );
+      }
+      return null;
+    }
+
+    case SYMBOL_KINDS.LIBRARY: {
+      const libEntries = symbolIndex
+        .lookup(cursor.name)
+        .filter(e => e.kind === SYMBOL_KINDS.LIBRARY);
+      if (libEntries.length > 0) {
+        const entry = libEntries[0];
+        const fileName = path.basename(entry.uri) || entry.uri;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`LIBNAME ${entry.name}`, "library reference", [
+            `Declared in \`${fileName}\` at line ${entry.range.start.line + 1}`,
+          ]),
+        );
+      }
+      const upper = cursor.name.toUpperCase();
+      if (upper === "WORK") {
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover("WORK", "built-in SAS library", [
+            "Temporary SAS data library automatically assigned for the current session.",
+          ]),
+        );
+      }
+      if (upper === "SASHELP") {
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover("SASHELP", "built-in SAS library", [
+            "Read-only SAS sample and system catalog library.",
+          ]),
+        );
+      }
+      return null;
+    }
+
+    case SYMBOL_KINDS.DATASET: {
+      const dsEntries = symbolIndex
+        .lookup(cursor.name)
+        .filter(e => e.kind === SYMBOL_KINDS.DATASET);
+      const preferred = cursor.contextLibrary
+        ? dsEntries.find(e => e.scope.toLowerCase() === cursor.contextLibrary!.toLowerCase()) ??
+          dsEntries[0]
+        : dsEntries[0];
+      if (preferred) {
+        const fileName = path.basename(preferred.uri) || preferred.uri;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(`${preferred.scope}.${preferred.name}`, "SAS dataset", [
+            `Created in \`${fileName}\` at line ${preferred.range.start.line + 1}`,
+          ]),
+        );
       }
       return null;
     }
@@ -446,12 +591,24 @@ export function handleHover(
         const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
         const procStmt = findPubsdataStatement(pubProc, upper);
         if (procStmt) {
-          return buildHover(cursor.range, renderStatementHover(procStmt));
+          return buildHover(
+            cursor.range,
+            renderStatementHover(procStmt, pubProc?.supportSiteInformation),
+          );
         }
       }
       const stmt = data.pubsdataStatements.get(upper);
       if (stmt) {
         return buildHover(cursor.range, renderStatementHover(stmt));
+      }
+      const sdDataStmt =
+        data.serverDataProcedures.get("DATA")?.get(upper) ??
+        data.serverDataProcedures.get("MACRO")?.get(upper);
+      if (sdDataStmt) {
+        return buildHover(
+          cursor.range,
+          renderStatementHover({ name: sdDataStmt.name, description: sdDataStmt.help }),
+        );
       }
       if (cursor.contextProc?.toUpperCase() === "DS2") {
         const ds2Kw = data.ds2Keywords.get(upper);
