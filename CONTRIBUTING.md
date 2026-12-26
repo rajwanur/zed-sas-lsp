@@ -36,7 +36,7 @@ To test locally in Zed, open the Command Palette, run **`zed: install dev extens
 | Path | Purpose |
 |------|---------|
 | `src/lib.rs` | Rust/WASI extension wrapper that downloads the GitHub Release archive (or locates a local dev server) and launches Node |
-| `languages/sas/` | Language configuration and tree-sitter queries (`highlights`, `brackets`, `indents`, `folding`, `outline`, `textobjects`) |
+| `languages/sas/` | Language configuration and tree-sitter queries (`highlights`, `brackets`, `indents`, `folding`, `outline`, `textobjects`, `injections`) |
 | `snippets/sas.json` | SAS snippets |
 | `scripts/package-lsp.mjs` | Packages `sas-lsp-server.tar.gz` with bundled server, grammar WASM, SAS data catalogs, and `web-tree-sitter` |
 | `lsp-server/` | TypeScript LSP server source, catalogs, tests, and bundled `dist/server.js` |
@@ -50,7 +50,7 @@ To test locally in Zed, open the Command Palette, run **`zed: install dev extens
 ```bash
 cd lsp-server
 bun run check          # TypeScript check (tsc --noEmit)
-bun run test           # Run all 19 suites (372 tests)
+bun run test           # Run all 20 suites (416 tests)
 bun run test:watch     # Watch mode
 ```
 
@@ -58,11 +58,11 @@ Test coverage across `lsp-server/tests/`:
 - **Grammar & queries:** `grammar-loading.test.ts`, `stress-conformance.test.ts`, `clinical-program.test.ts`, `query-files.test.ts`, `highlights.test.ts`
 - **Diagnostics & quick fixes:** `diagnostics.test.ts`, `linter.test.ts`, `proc-options.test.ts`, `code-actions.test.ts`
 - **Hover, navigation & completion:** `hover.test.ts`, `cursor-symbol.test.ts`, `navigation.test.ts`, `symbol-index.test.ts`, `completion.test.ts`, `signature-help.test.ts`, `catalog-provider.test.ts`
-- **Formatting & integration:** `formatting.test.ts`, `formatting-ontype.test.ts`, `integration.test.ts`
+- **Formatting & integration:** `formatting.test.ts`, `formatting-ontype.test.ts`, `folding.test.ts`, `integration.test.ts`
 
 ### Grammar (`grammars/sas/`)
 
-The grammar corpus holds 267 tests covering base SAS, expressions, macro syntax, macro bodies, `PROC FCMP`, error recovery, and procedure statements:
+The grammar corpus holds 273 tests covering base SAS, expressions, macro syntax, macro bodies, `PROC FCMP`, error recovery, and procedure statements:
 
 ```bash
 cd grammars/sas
