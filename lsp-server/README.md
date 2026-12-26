@@ -17,7 +17,7 @@ Language Server Protocol implementation for SAS. Used by [`zed-sas-lsp`](https:/
 ```bash
 bun install --frozen-lockfile
 bun run check          # tsc --noEmit
-bun run test           # 20 suites, 416 tests
+bun run test           # 20 suites, 426 tests
 bun run build          # esbuild -> dist/server.js
 bun run package        # creates ../sas-lsp-server.tar.gz for GitHub Releases
 ```
@@ -66,7 +66,7 @@ On `initialized`, the workspace is scanned for `.sas` files (ignoring hidden dir
 
 ## Test Suite
 
-`bun run test` executes 20 suites (416 tests):
+`bun run test` executes 20 suites (426 tests):
 
 - `grammar-loading.test.ts`, `stress-conformance.test.ts`, `clinical-program.test.ts`, `query-files.test.ts`, `highlights.test.ts`
 - `diagnostics.test.ts`, `linter.test.ts`, `proc-options.test.ts`, `code-actions.test.ts`

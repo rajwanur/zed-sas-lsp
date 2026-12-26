@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { Parser, Language } from "web-tree-sitter";
 import { fileURLToPath } from "node:url";
+import fs from "node:fs";
 import path from "node:path";
 import {
   handleFormat,
@@ -350,5 +351,254 @@ describe("Formatting (FMT-01)", () => {
     } finally {
       setEncoding(prevEnc);
     }
+  });
+
+  // --- Multi-line control flow, comments, SQL, interactive PROCs, strings & tabs ---
+
+  it("indents else and next-line if/then body (screenshot regressions)", () => {
+    const input = [
+      "data _null_;",
+      "set work.'weird names'n end=eof;",
+      "length stmt $200;",
+      "if _n_ = 1 then stmt = 'data work.exec_gen; length id $10; ';",
+      "else stmt = ' ';",
+      "call execute(stmt);",
+      "if eof then call execute('run;');",
+      "run;",
+      "",
+      "/* ---------------------------------------------------------------",
+      "   5. PRX functions with tricky embedded delimiters/quotes",
+      "   --------------------------------------------------------------- */",
+      "data work.prx_demo;",
+      "length src $50 cleaned $50;",
+      "src = 'Subject: 001; Visit: 2; Note: \"ok; proceed\"';",
+      "if _n_ = 1 then re = prxparse('/Visit:\\s*(\\d+)/');",
+      "if prxmatch(re, src) then",
+      "visitnum = input(prxposn(re, 1, src), best.);",
+      "cleaned = prxchange('s/[;:\"]/ /', -1, src);",
+      "run;",
+    ].join("\n");
+
+    const lines = formatCode(input).split("\n");
+    expect(lines[4]).toBe("  else stmt = ' ';");
+    expect(lines[10]).toBe("   5. PRX functions with tricky embedded delimiters/quotes");
+    expect(lines[11]).toBe("   --------------------------------------------------------------- */");
+    expect(lines[17]).toBe("    visitnum = input(prxposn(re, 1, src), best.);");
+    expect(lines[18]).toBe("  cleaned = prxchange('s/[;:\"]/ /', -1, src);");
+  });
+
+  it("shifts multi-line block comments rigidly when indented inside a block", () => {
+    const input = [
+      "data a;",
+      "/* header",
+      "   indented line",
+      "*/",
+      "x = 1;",
+      "run;",
+    ].join("\n");
+    const expected = [
+      "data a;",
+      "  /* header",
+      "     indented line",
+      "  */",
+      "  x = 1;",
+      "run;",
+    ].join("\n");
+    expect(formatCode(input)).toBe(expected);
+  });
+
+  it("formats chained if/else-if/else and %if/%else %if/%else cleanly", () => {
+    const sasIf = [
+      "data a;",
+      "if x = 1 then do;",
+      "y = 1;",
+      "end;",
+      "else if x = 2 then",
+      "y = 2;",
+      "else do;",
+      "y = 3;",
+      "end;",
+      "run;",
+    ].join("\n");
+    expect(formatCode(sasIf)).toBe([
+      "data a;",
+      "  if x = 1 then do;",
+      "    y = 1;",
+      "  end;",
+      "  else if x = 2 then",
+      "    y = 2;",
+      "  else do;",
+      "    y = 3;",
+      "  end;",
+      "run;",
+    ].join("\n"));
+
+    const macroIf = [
+      "%macro m(a);",
+      "%if &a = 1 %then %do;",
+      "%let x = 1;",
+      "%end;",
+      "%else %if &a = 2 %then",
+      "%let x = 2;",
+      "%else %let x = 3;",
+      "%mend m;",
+    ].join("\n");
+    expect(formatCode(macroIf)).toBe([
+      "%macro m(a);",
+      "  %if &a = 1 %then %do;",
+      "    %let x = 1;",
+      "  %end;",
+      "  %else %if &a = 2 %then",
+      "    %let x = 2;",
+      "  %else %let x = 3;",
+      "%mend m;",
+    ].join("\n"));
+  });
+
+  it("indents SELECT/WHEN/OTHERWISE next-line bodies and do blocks", () => {
+    const input = [
+      "data a;",
+      "select (x);",
+      "when (1)",
+      "y = 1;",
+      "when (2) do;",
+      "y = 2;",
+      "end;",
+      "otherwise",
+      "y = 0;",
+      "end;",
+      "run;",
+    ].join("\n");
+    expect(formatCode(input)).toBe([
+      "data a;",
+      "  select (x);",
+      "    when (1)",
+      "      y = 1;",
+      "    when (2) do;",
+      "      y = 2;",
+      "    end;",
+      "    otherwise",
+      "      y = 0;",
+      "  end;",
+      "run;",
+    ].join("\n"));
+  });
+
+  it("keeps intermediate run; and final quit; at depth 0 for interactive PROCs", () => {
+    const input = [
+      "proc cas;",
+      "table.tableInfo / caslib=\"casuser\";",
+      "  run;",
+      "  quit;",
+      "proc ds2;",
+      "data work.d;",
+      "method run();",
+      "end;",
+      "enddata;",
+      "  run;",
+      "  quit;",
+    ].join("\n");
+    expect(formatCode(input)).toBe([
+      "proc cas;",
+      "  table.tableInfo / caslib=\"casuser\";",
+      "run;",
+      "quit;",
+      "proc ds2;",
+      "  data work.d;",
+      "    method run();",
+      "    end;",
+      "  enddata;",
+      "run;",
+      "quit;",
+    ].join("\n"));
+  });
+
+  it("indents multi-line statements and PROC SQL clauses", () => {
+    const stmts = [
+      "options",
+      "nonumber",
+      "center;",
+      "ods excel",
+      "options(sheet_name=\"AE\");",
+      "data a;",
+      "merge work.x",
+      "work.y(in=b);",
+      "input",
+      "id $",
+      "val 8.;",
+      "label",
+      "id = 'ID'",
+      "val = 'Value';",
+      "run;",
+      "proc sql;",
+      "create table work.out as",
+      "select a.id,",
+      "b.val",
+      "from work.a as a",
+      "left join work.b as b",
+      "on a.id = b.id",
+      "where a.flag = 1",
+      "order by a.id;",
+      "quit;",
+    ].join("\n");
+    expect(formatCode(stmts)).toBe([
+      "options",
+      "  nonumber",
+      "  center;",
+      "ods excel",
+      "  options(sheet_name=\"AE\");",
+      "data a;",
+      "  merge work.x",
+      "    work.y(in=b);",
+      "  input",
+      "    id $",
+      "    val 8.;",
+      "  label",
+      "    id = 'ID'",
+      "    val = 'Value';",
+      "run;",
+      "proc sql;",
+      "  create table work.out as",
+      "  select a.id,",
+      "    b.val",
+      "  from work.a as a",
+      "  left join work.b as b",
+      "    on a.id = b.id",
+      "  where a.flag = 1",
+      "  order by a.id;",
+      "quit;",
+    ].join("\n"));
+  });
+
+  it("preserves multi-line string literal interior lines and normalizes leading tabs", () => {
+    const input = "data a;\n\ts = 'line1\n    line2\nline3';\nrun;";
+    expect(formatCode(input)).toBe("data a;\n  s = 'line1\n    line2\nline3';\nrun;");
+  });
+
+  it("breaks assignment alignment groups on blank lines and same-line statements", () => {
+    const input = [
+      "data a;",
+      "x=1;",
+      "",
+      "yyyy=2;",
+      "a=1; longvar=2;",
+      "run;",
+    ].join("\n");
+    expect(formatCode(input)).toBe([
+      "data a;",
+      "  x=1;",
+      "",
+      "  yyyy=2;",
+      "  a=1; longvar=2;",
+      "run;",
+    ].join("\n"));
+  });
+
+  it("is idempotent on s-test/06_syntax_edge_cases.sas", () => {
+    const edgePath = path.resolve(__dirname, "../../s-test/06_syntax_edge_cases.sas");
+    const source = fs.readFileSync(edgePath, "utf8");
+    const once = formatCode(source);
+    const twice = formatCode(once);
+    expect(twice).toBe(once);
   });
 });

@@ -26869,9 +26869,9 @@ function buildCallOverlaySignatureHelp(overlay, helpText, activeParam) {
 }
 
 // src/formatting.ts
-var INDENT_NODE_TYPES = /* @__PURE__ */ new Set([
+var BLOCK_NODE_TYPES = /* @__PURE__ */ new Set([
   NODE_TYPES.data_step,
-  NODE_TYPES.proc_step,
+  NODE_TYPES.proc_generic_step,
   NODE_TYPES.macro_definition,
   NODE_TYPES.do_block,
   NODE_TYPES.macro_do_block,
@@ -26890,9 +26890,51 @@ var INDENT_NODE_TYPES = /* @__PURE__ */ new Set([
   NODE_TYPES.ds2_block,
   NODE_TYPES.iml_module_block
 ]);
+var TRANSPARENT_WRAPPERS = /* @__PURE__ */ new Set([
+  "source_file",
+  NODE_TYPES.proc_step,
+  "global_statement",
+  "macro_statement",
+  "proc_body"
+]);
+var COMMENT_NODE_TYPES = /* @__PURE__ */ new Set([
+  "block_comment",
+  "line_comment",
+  "macro_comment"
+]);
+var IF_NODE_TYPES = /* @__PURE__ */ new Set([
+  "if_statement",
+  "macro_if_statement"
+]);
+var SQL_STATEMENT_TYPES = /* @__PURE__ */ new Set([
+  "sql_select_statement",
+  NODE_TYPES.sql_create_table,
+  NODE_TYPES.sql_create_view,
+  "sql_insert_into",
+  "sql_delete_statement",
+  "sql_update_statement"
+]);
+var SQL_CLAUSE_NODE_TYPES = /* @__PURE__ */ new Set([
+  "sql_from_clause",
+  "sql_join_clause",
+  "sql_where_clause",
+  "sql_group_by_clause",
+  "sql_having_clause",
+  "sql_order_by_clause",
+  "sql_into_clause"
+]);
+var SQL_CLAUSE_KEYWORDS = /* @__PURE__ */ new Set([
+  "select",
+  "union",
+  "except",
+  "intersect",
+  "values",
+  "set"
+]);
 var CLOSING_TOKENS = /* @__PURE__ */ new Set([
   "run",
   "quit",
+  "cancel",
   "end",
   "%end",
   "%mend",
@@ -26917,17 +26959,34 @@ var CLOSING_TOKENS = /* @__PURE__ */ new Set([
   ";"
 ]);
 var MAX_DEPTH = 50;
+var CLOSING_DELIM_ONLY_RE = /^\s*[\)\]\}]*;?\s*$/;
 function clampTabSize(tabSize) {
   if (!tabSize || tabSize <= 0 || !Number.isFinite(tabSize)) return 2;
   return Math.min(Math.max(Math.round(tabSize), 1), 8);
 }
-function getLeadingSpaces(line) {
+function getLeadingWhitespaceLength(line) {
   let count = 0;
-  for (let i = 0; i < line.length; i++) {
-    if (line[i] === " ") count++;
-    else break;
+  while (count < line.length && (line[count] === " " || line[count] === "	")) {
+    count++;
   }
   return count;
+}
+function visualWidth(ws, tabSize) {
+  let width = 0;
+  for (let i = 0; i < ws.length; i++) {
+    width += ws[i] === "	" ? tabSize : 1;
+  }
+  return width;
+}
+function isClosingDelimiterOnlyLine(line) {
+  return line.trim().length > 0 && CLOSING_DELIM_ONLY_RE.test(line);
+}
+function setLineDepth(ctx, line, depth) {
+  if (line < 0 || line >= ctx.lines.length) return;
+  if (ctx.verbatimRanges.has(line) || ctx.commentShifts.has(line)) return;
+  if (!ctx.indentMap.has(line)) {
+    ctx.indentMap.set(line, Math.min(depth, MAX_DEPTH));
+  }
 }
 function formatDocumentAllEdits(doc, parser3, tabSizeOpt) {
   const text = doc.getText();
@@ -26973,83 +27032,342 @@ function collectVerbatimRanges(rootNode) {
       ranges.add(line);
     }
   }
+  const stringNodes = [
+    ...findNodesByType(rootNode, "single_quoted_string"),
+    ...findNodesByType(rootNode, "double_quoted_string")
+  ];
+  for (const str of stringNodes) {
+    if (str.endPosition.row > str.startPosition.row) {
+      for (let line = str.startPosition.row + 1; line <= str.endPosition.row; line++) {
+        ranges.add(line);
+      }
+    }
+  }
   return ranges;
 }
 function computeIndentEdits(rootNode, text, tabSize) {
   tabSize = clampTabSize(tabSize);
   const lines = text.split(/\r?\n/);
-  const indentMap = /* @__PURE__ */ new Map();
-  const verbatimRanges = collectVerbatimRanges(rootNode);
-  walkForIndent(rootNode, 0, indentMap, verbatimRanges);
+  const ctx = {
+    lines,
+    indentMap: /* @__PURE__ */ new Map(),
+    verbatimRanges: collectVerbatimRanges(rootNode),
+    commentShifts: /* @__PURE__ */ new Map()
+  };
+  formatNode(rootNode, 0, ctx);
   const edits = [];
   for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
-    if (verbatimRanges.has(lineIdx)) continue;
-    const depth = indentMap.get(lineIdx) ?? 0;
-    const targetSpaces = depth * tabSize;
-    const currentSpaces = getLeadingSpaces(lines[lineIdx]);
+    if (ctx.verbatimRanges.has(lineIdx)) continue;
     const lineContent = lines[lineIdx];
     if (lineContent.trim().length === 0) continue;
-    if (currentSpaces !== targetSpaces) {
+    const origWsLen = getLeadingWhitespaceLength(lineContent);
+    const origWs = lineContent.slice(0, origWsLen);
+    const commentShift = ctx.commentShifts.get(lineIdx);
+    if (commentShift) {
+      if (commentShift.preserveOnly) continue;
+      const openLine = commentShift.openLine;
+      const openDepth = ctx.indentMap.get(openLine) ?? 0;
+      const targetOpenSpaces = openDepth * tabSize;
+      const origOpenWsLen = getLeadingWhitespaceLength(lines[openLine]);
+      const origOpenVisual = visualWidth(lines[openLine].slice(0, origOpenWsLen), tabSize);
+      const delta = targetOpenSpaces - origOpenVisual;
+      if (delta === 0) continue;
+      const origVisual = visualWidth(origWs, tabSize);
+      const targetSpaces2 = Math.max(0, origVisual + delta);
+      const targetText2 = " ".repeat(targetSpaces2);
+      if (origWs !== targetText2) {
+        edits.push({
+          range: {
+            start: { line: lineIdx, character: 0 },
+            end: { line: lineIdx, character: origWsLen }
+          },
+          newText: targetText2
+        });
+      }
+      continue;
+    }
+    const depth = ctx.indentMap.get(lineIdx) ?? 0;
+    const targetSpaces = depth * tabSize;
+    const targetText = " ".repeat(targetSpaces);
+    if (origWs !== targetText) {
       edits.push({
         range: {
           start: { line: lineIdx, character: 0 },
-          end: { line: lineIdx, character: currentSpaces }
+          end: { line: lineIdx, character: origWsLen }
         },
-        newText: " ".repeat(targetSpaces)
+        newText: targetText
       });
     }
   }
   return edits;
 }
-function walkForIndent(node, depth, indentMap, verbatimRanges) {
-  if (depth > MAX_DEPTH) return;
-  for (const child of node.children) {
-    if (child.type === "ERROR") continue;
-    if (INDENT_NODE_TYPES.has(child.type)) {
-      processIndentBlock(child, depth, indentMap, verbatimRanges);
-    } else {
-      walkForIndent(child, depth, indentMap, verbatimRanges);
+function formatNode(node, depth, ctx) {
+  if (depth > MAX_DEPTH || node.type === "ERROR") return;
+  if (COMMENT_NODE_TYPES.has(node.type)) {
+    formatComment(node, depth, ctx);
+    return;
+  }
+  if (TRANSPARENT_WRAPPERS.has(node.type)) {
+    for (const child of node.children) {
+      formatNode(child, depth, ctx);
+    }
+    return;
+  }
+  if (IF_NODE_TYPES.has(node.type)) {
+    formatIfStatement(node, depth, ctx);
+    return;
+  }
+  if (node.type === "when_clause") {
+    formatWhenClause(node, depth, ctx);
+    return;
+  }
+  if (node.type === "otherwise_clause") {
+    formatOtherwiseClause(node, depth, ctx);
+    return;
+  }
+  if (BLOCK_NODE_TYPES.has(node.type)) {
+    formatBlock(node, depth, ctx);
+    return;
+  }
+  if (SQL_STATEMENT_TYPES.has(node.type)) {
+    formatSqlStatement(node, depth, ctx);
+    return;
+  }
+  formatStatement(node, depth, ctx);
+}
+function formatComment(node, depth, ctx) {
+  const openLine = node.startPosition.row;
+  setLineDepth(ctx, openLine, depth);
+  const endLine = node.endPosition.row;
+  if (endLine > openLine) {
+    const lineText = ctx.lines[openLine] ?? "";
+    const preserveOnly = node.startPosition.column > getLeadingWhitespaceLength(lineText);
+    for (let line = openLine + 1; line <= endLine; line++) {
+      if (!ctx.verbatimRanges.has(line) && !ctx.commentShifts.has(line)) {
+        ctx.commentShifts.set(line, { openLine, preserveOnly });
+      }
     }
   }
 }
-function processIndentBlock(block, depth, indentMap, verbatimRanges) {
+function formatIfStatement(node, depth, ctx) {
+  const openLine = node.startPosition.row;
+  setLineDepth(ctx, openLine, depth);
+  let phase = "cond";
+  let anchorLine = openLine;
+  for (const child of node.children) {
+    if (child.type === "ERROR") continue;
+    if (COMMENT_NODE_TYPES.has(child.type)) {
+      formatComment(child, depth, ctx);
+      continue;
+    }
+    const lowerType = child.type.toLowerCase();
+    if (!child.isNamed && (lowerType === "if" || lowerType === "%if")) {
+      setLineDepth(ctx, child.startPosition.row, depth);
+      continue;
+    }
+    if (!child.isNamed && (lowerType === "then" || lowerType === "%then")) {
+      setLineDepth(ctx, child.startPosition.row, depth);
+      phase = "then";
+      anchorLine = child.endPosition.row;
+      continue;
+    }
+    if (!child.isNamed && (lowerType === "else" || lowerType === "%else")) {
+      setLineDepth(ctx, child.startPosition.row, depth);
+      phase = "else";
+      anchorLine = child.endPosition.row;
+      continue;
+    }
+    if (!child.isNamed && lowerType === ";") {
+      if (child.startPosition.row > openLine) {
+        setLineDepth(ctx, child.startPosition.row, depth);
+      }
+      continue;
+    }
+    if (phase === "cond") {
+      if (child.startPosition.row === openLine) {
+        formatStatement(child, depth, ctx);
+      } else {
+        formatStatement(child, depth + 1, ctx);
+      }
+    } else {
+      const branchDepth = child.startPosition.row === anchorLine ? depth : depth + 1;
+      formatNode(child, branchDepth, ctx);
+    }
+  }
+}
+function formatWhenClause(node, depth, ctx) {
+  const openLine = node.startPosition.row;
+  setLineDepth(ctx, openLine, depth);
+  let pastParen = false;
+  let anchorLine = openLine;
+  for (const child of node.children) {
+    if (child.type === "ERROR") continue;
+    if (COMMENT_NODE_TYPES.has(child.type)) {
+      const cDepth = child.startPosition.row === openLine ? depth : depth + 1;
+      formatComment(child, cDepth, ctx);
+      continue;
+    }
+    if (!pastParen) {
+      if (!child.isNamed && child.type === ")") {
+        pastParen = true;
+        anchorLine = child.endPosition.row;
+        if (child.startPosition.row > openLine && isClosingDelimiterOnlyLine(ctx.lines[child.startPosition.row] ?? "")) {
+          setLineDepth(ctx, child.startPosition.row, depth);
+        }
+      } else if (child.startPosition.row > openLine) {
+        formatStatement(child, depth + 1, ctx);
+      } else if (child.endPosition.row > openLine) {
+        formatStatement(child, depth, ctx);
+      }
+      continue;
+    }
+    const branchDepth = child.startPosition.row === anchorLine ? depth : depth + 1;
+    formatNode(child, branchDepth, ctx);
+  }
+}
+function formatOtherwiseClause(node, depth, ctx) {
+  const openLine = node.startPosition.row;
+  setLineDepth(ctx, openLine, depth);
+  let pastKeyword = false;
+  let anchorLine = openLine;
+  for (const child of node.children) {
+    if (child.type === "ERROR") continue;
+    if (!pastKeyword) {
+      if (!child.isNamed && child.type.toLowerCase() === "otherwise") {
+        pastKeyword = true;
+        anchorLine = child.endPosition.row;
+      }
+      continue;
+    }
+    if (COMMENT_NODE_TYPES.has(child.type)) {
+      const cDepth = child.startPosition.row === openLine ? depth : depth + 1;
+      formatComment(child, cDepth, ctx);
+      continue;
+    }
+    const branchDepth = child.startPosition.row === anchorLine ? depth : depth + 1;
+    formatNode(child, branchDepth, ctx);
+  }
+}
+function formatBlock(block, depth, ctx) {
   const openLine = block.startPosition.row;
-  if (!verbatimRanges.has(openLine)) {
-    indentMap.set(openLine, depth);
-  }
-  const closeLine = block.endPosition.row;
-  if (closeLine !== openLine && !verbatimRanges.has(closeLine)) {
-    indentMap.set(closeLine, depth);
-  }
+  setLineDepth(ctx, openLine, depth);
+  let headerEnded = false;
   for (const child of block.children) {
     if (child.type === "ERROR") continue;
-    const childStartLine = child.startPosition.row;
-    const childEndLine = child.endPosition.row;
-    if (childStartLine === openLine && childEndLine === openLine) continue;
-    const isClosingChild = childEndLine === closeLine && childStartLine === closeLine && CLOSING_TOKENS.has(child.type);
-    if (isClosingChild) continue;
-    if (childStartLine === openLine && childEndLine > openLine) {
-      for (let line = openLine + 1; line <= childEndLine; line++) {
-        if (line < closeLine && !verbatimRanges.has(line)) {
-          indentMap.set(line, depth + 1);
+    if (!headerEnded) {
+      if (COMMENT_NODE_TYPES.has(child.type)) {
+        const cDepth = child.startPosition.row === openLine ? depth : depth + 1;
+        formatComment(child, cDepth, ctx);
+        continue;
+      }
+      if (!child.isNamed && child.type === ";") {
+        if (child.startPosition.row > openLine) {
+          setLineDepth(ctx, child.startPosition.row, depth);
         }
+        headerEnded = true;
+        continue;
       }
-    } else if (childStartLine > openLine && childStartLine < closeLine) {
-      if (!verbatimRanges.has(childStartLine)) {
-        indentMap.set(childStartLine, depth + 1);
-      }
-    } else if (childStartLine >= openLine && childEndLine <= closeLine) {
-      for (let line = childStartLine; line <= Math.min(childEndLine, closeLine); line++) {
-        if (line === openLine || line === closeLine) continue;
-        if (!verbatimRanges.has(line)) {
-          indentMap.set(line, depth + 1);
+      if (child.startPosition.row === openLine) {
+        if (child.endPosition.row > openLine) {
+          formatStatement(child, depth, ctx);
         }
+      } else {
+        formatStatement(child, depth + 1, ctx);
       }
+      continue;
     }
-    if (INDENT_NODE_TYPES.has(child.type)) {
-      processIndentBlock(child, depth + 1, indentMap, verbatimRanges);
+    if (!child.isNamed && CLOSING_TOKENS.has(child.type.toLowerCase())) {
+      setLineDepth(ctx, child.startPosition.row, depth);
+      continue;
+    }
+    formatNode(child, depth + 1, ctx);
+  }
+}
+function formatSqlStatement(node, depth, ctx) {
+  const openLine = node.startPosition.row;
+  setLineDepth(ctx, openLine, depth);
+  let anchorLine = openLine;
+  for (const child of node.children) {
+    if (child.type === "ERROR") continue;
+    if (COMMENT_NODE_TYPES.has(child.type)) {
+      formatComment(child, depth, ctx);
+      continue;
+    }
+    if (BLOCK_NODE_TYPES.has(child.type)) {
+      formatNode(child, depth, ctx);
+      continue;
+    }
+    if (SQL_CLAUSE_NODE_TYPES.has(child.type)) {
+      formatStatement(child, depth, ctx);
+      anchorLine = child.endPosition.row;
+      continue;
+    }
+    if (!child.isNamed && SQL_CLAUSE_KEYWORDS.has(child.type.toLowerCase())) {
+      setLineDepth(ctx, child.startPosition.row, depth);
+      anchorLine = child.endPosition.row;
+      continue;
+    }
+    if (!child.isNamed && child.type === ";") {
+      if (child.startPosition.row > openLine) {
+        setLineDepth(ctx, child.startPosition.row, depth);
+      }
+      continue;
+    }
+    if (child.type === "sql_select_list") {
+      formatSqlList(child, depth, anchorLine, ctx);
+      continue;
+    }
+    if (child.startPosition.row === anchorLine) {
+      formatStatement(child, depth, ctx);
     } else {
-      walkForIndent(child, depth + 1, indentMap, verbatimRanges);
+      formatStatement(child, depth + 1, ctx);
+    }
+  }
+}
+function formatSqlList(node, depth, anchorLine, ctx) {
+  for (const child of node.children) {
+    if (child.type === "ERROR") continue;
+    if (COMMENT_NODE_TYPES.has(child.type)) {
+      formatComment(child, child.startPosition.row === anchorLine ? depth : depth + 1, ctx);
+      continue;
+    }
+    if (BLOCK_NODE_TYPES.has(child.type) || SQL_STATEMENT_TYPES.has(child.type)) {
+      formatNode(child, depth + 1, ctx);
+      continue;
+    }
+    if (child.endPosition.row > child.startPosition.row) {
+      formatSqlList(child, depth, anchorLine, ctx);
+    } else if (child.startPosition.row > anchorLine) {
+      setLineDepth(
+        ctx,
+        child.startPosition.row,
+        isClosingDelimiterOnlyLine(ctx.lines[child.startPosition.row] ?? "") ? depth : depth + 1
+      );
+    }
+  }
+}
+function formatStatement(node, depth, ctx) {
+  if (depth > MAX_DEPTH || node.type === "ERROR") return;
+  const startLine = node.startPosition.row;
+  const endLine = node.endPosition.row;
+  setLineDepth(ctx, startLine, depth);
+  if (endLine === startLine) return;
+  walkStatementChildren(node, startLine, depth, ctx);
+  for (let line = startLine + 1; line <= endLine; line++) {
+    const lineText = ctx.lines[line] ?? "";
+    setLineDepth(ctx, line, isClosingDelimiterOnlyLine(lineText) ? depth : depth + 1);
+  }
+}
+function walkStatementChildren(node, stmtStartLine, stmtDepth, ctx) {
+  for (const child of node.children) {
+    if (child.type === "ERROR") continue;
+    if (COMMENT_NODE_TYPES.has(child.type) || BLOCK_NODE_TYPES.has(child.type) || IF_NODE_TYPES.has(child.type) || SQL_STATEMENT_TYPES.has(child.type)) {
+      const childDepth = child.startPosition.row === stmtStartLine ? stmtDepth : stmtDepth + 1;
+      formatNode(child, childDepth, ctx);
+      continue;
+    }
+    if (child.endPosition.row > child.startPosition.row && child.childCount > 0) {
+      walkStatementChildren(child, stmtStartLine, stmtDepth, ctx);
     }
   }
 }
@@ -27060,7 +27378,17 @@ function computeAlignmentEdits(rootNode, text, indentEdits, _tabSize) {
     indentAdjustments.set(edit.range.start.line, edit.newText.length);
   }
   const allAssignments = findNodesByType(rootNode, NODE_TYPES.assignment_statement);
-  const dataStepAssignments = allAssignments.filter((node) => !isInsideMacroDefinition(node));
+  const dataStepAssignments = allAssignments.filter((node) => {
+    if (isInsideMacroDefinition(node)) return false;
+    const lineText = lines[node.startPosition.row] ?? "";
+    if (node.startPosition.column !== getLeadingWhitespaceLength(lineText)) return false;
+    const prev = node.previousNamedSibling;
+    const next = node.nextNamedSibling;
+    if (prev && prev.endPosition.row === node.startPosition.row && !COMMENT_NODE_TYPES.has(prev.type) || next && next.startPosition.row === node.endPosition.row && !COMMENT_NODE_TYPES.has(next.type)) {
+      return false;
+    }
+    return true;
+  });
   const groups = groupContiguousAssignments(dataStepAssignments);
   const alignmentEdits = [];
   const alignedLines = /* @__PURE__ */ new Set();
@@ -27075,7 +27403,7 @@ function computeAlignmentEdits(rootNode, text, indentEdits, _tabSize) {
       const indentAdj = indentAdjustments.get(line);
       let adjustedEqCol = origEqCol;
       if (indentAdj !== void 0) {
-        const origIndent = getLeadingSpaces(lines[line]);
+        const origIndent = getLeadingWhitespaceLength(lines[line]);
         adjustedEqCol = indentAdj + (origEqCol - origIndent);
       }
       eqPositions.push({ node, eqCol: adjustedEqCol, line });
@@ -27088,7 +27416,7 @@ function computeAlignmentEdits(rootNode, text, indentEdits, _tabSize) {
         const eqToken = findEqualsToken(pos.node);
         const eqLine = eqToken.startPosition.row;
         const indentAdj = indentAdjustments.get(eqLine);
-        const origIndent = getLeadingSpaces(lines[eqLine]);
+        const origIndent = getLeadingWhitespaceLength(lines[eqLine]);
         const finalIndent = indentAdj !== void 0 ? indentAdj : origIndent;
         const eqCol = eqToken.startPosition.column;
         alignmentEdits.push({
@@ -27143,7 +27471,9 @@ function groupContiguousAssignments(assignments) {
     for (let i = 1; i < nodes.length; i++) {
       const prev = nodes[i - 1];
       const curr = nodes[i];
-      if (!hasNonAssignmentSiblingBetween(parent, prev, curr)) {
+      const sameLine = curr.startPosition.row === prev.startPosition.row;
+      const hasBlankLine = curr.startPosition.row > prev.endPosition.row + 1;
+      if (!sameLine && !hasBlankLine && !hasNonAssignmentSiblingBetween(parent, prev, curr)) {
         currentGroup.push(curr);
       } else {
         if (currentGroup.length >= 2) result.push(currentGroup);

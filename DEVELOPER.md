@@ -67,7 +67,7 @@ Zed executes extensions inside a WASI sandbox (`wasm32-wasip2`) whose working di
 │   │   │   ├── debounce.ts
 │   │   │   └── position.ts         # UTF-16 <-> UTF-8 LSP position/range conversion
 │   │   └── data/                   # SAS docs JSON (server-data, pubsdata, proc-options)
-│   └── tests/                      # 20 Vitest suites (416 tests) + fixtures/clinical-program.sas
+│   └── tests/                      # 20 Vitest suites (426 tests) + fixtures/clinical-program.sas
 ├── grammars/
 │   ├── sas/                        # Separate git clone of github.com/rajwanur/tree-sitter-sas (gitignored)
 │   └── sas.wasm                    # Zed native grammar cache (gitignored)
@@ -99,7 +99,7 @@ Catalog size loaded by [`catalogs.ts`](lsp-server/src/catalogs.ts): 197 keywords
 cd lsp-server
 bun install --frozen-lockfile
 bun run check
-bun run test           # 20 suites, 416 tests
+bun run test           # 20 suites, 426 tests
 bun run build
 bun run package        # creates ../sas-lsp-server.tar.gz
 

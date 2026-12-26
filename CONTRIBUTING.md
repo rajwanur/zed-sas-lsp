@@ -50,7 +50,7 @@ To test locally in Zed, open the Command Palette, run **`zed: install dev extens
 ```bash
 cd lsp-server
 bun run check          # TypeScript check (tsc --noEmit)
-bun run test           # Run all 20 suites (416 tests)
+bun run test           # Run all 20 suites (426 tests)
 bun run test:watch     # Watch mode
 ```
 

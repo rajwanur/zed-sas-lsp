@@ -136,5 +136,24 @@ describe("On-type formatting (Phase 2 — 2C)", () => {
       const result = applyEdits(code, edits!);
       expect(result.split("\n")[1]).toBe("    y = 1;"); // 4 spaces
     });
+
+    it("indents mis-indented else and next-line if/then body on newline", () => {
+      const code = [
+        "data a;",
+        "  if x = 1 then y = 1;",
+        "else y = 2;",
+        "  if x = 2 then",
+        "z = 3;",
+        "run;",
+      ].join("\n");
+
+      const elseEdits = formatOnType(code, 2, "\n");
+      expect(elseEdits).not.toBeNull();
+      expect(applyEdits(code, elseEdits!).split("\n")[2]).toBe("  else y = 2;");
+
+      const bodyEdits = formatOnType(code, 4, "\n");
+      expect(bodyEdits).not.toBeNull();
+      expect(applyEdits(code, bodyEdits!).split("\n")[4]).toBe("    z = 3;");
+    });
   });
 });
