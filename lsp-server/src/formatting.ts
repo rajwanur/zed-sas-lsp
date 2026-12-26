@@ -24,6 +24,7 @@ const INDENT_NODE_TYPES: Set<string> = new Set([
   NODE_TYPES.fcmp_function_block,
   NODE_TYPES.fcmp_subroutine_block,
   NODE_TYPES.gtl_define_block,
+  NODE_TYPES.template_define_block,
   NODE_TYPES.report_compute_statement,
 ]);
 

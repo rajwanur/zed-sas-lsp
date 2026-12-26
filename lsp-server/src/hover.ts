@@ -221,6 +221,42 @@ export function handleHover(
 
     case SYMBOL_KINDS.OPTION: {
       const upper = cursor.name.toUpperCase();
+      if (cursor.contextStmt === "ODS") {
+        const odsKey = upper.startsWith("ODS ") ? upper : `ODS ${upper}`;
+        const normalizedOds =
+          odsKey.startsWith("ODS TAGSETS.") && odsKey !== "ODS TAGSETS.RTF"
+            ? "ODS MARKUP"
+            : odsKey;
+        const pubOds = data.pubsdataStatements.get(normalizedOds);
+        if (pubOds) {
+          return buildHover(cursor.range, renderStatementHover(pubOds));
+        }
+        const sdOds = data.serverDataProcedures.get("ODS")?.get(normalizedOds);
+        if (sdOds) {
+          return buildHover(
+            cursor.range,
+            renderStatementHover({ name: sdOds.name, description: sdOds.help }),
+          );
+        }
+        if (upper.startsWith("TAGSETS.")) {
+          const tsHelp = data.odsTagsets.get(upper.replace(/^TAGSETS\./, ""));
+          if (tsHelp) {
+            return buildHover(
+              cursor.range,
+              renderStatementHover({ name: `ODS ${upper}`, description: tsHelp }),
+            );
+          }
+        }
+      }
+      if (cursor.contextProc === "DEFINE_TAGSET" || cursor.contextProc === "DEFINE_EVENT") {
+        const sdStmt = data.serverDataProcedures.get(cursor.contextProc)?.get(upper);
+        if (sdStmt) {
+          return buildHover(
+            cursor.range,
+            renderStatementHover({ name: sdStmt.name, description: sdStmt.help }),
+          );
+        }
+      }
       if (cursor.contextProc) {
         const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
         if (pubProc) {
@@ -240,6 +276,35 @@ export function handleHover(
           return buildHover(
             cursor.range,
             renderOptionHover(macroOpt.name, macroOpt.help, "Macro definition option"),
+          );
+        }
+      }
+
+      if (cursor.contextStmt?.startsWith("ODS")) {
+        const odsKey = cursor.contextStmt.toUpperCase();
+        const normalizedOds =
+          odsKey.startsWith("ODS TAGSETS.") && odsKey !== "ODS TAGSETS.RTF"
+            ? "ODS MARKUP"
+            : odsKey;
+        const pubOds = data.pubsdataStatements.get(normalizedOds);
+        const pubArg = findPubsdataArg(pubOds?.arguments, upper);
+        if (pubArg && (pubArg.description || pubArg.help)) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(
+              pubArg.name ?? upper,
+              pubArg.description ?? pubArg.help ?? "",
+              `${normalizedOds} option`,
+            ),
+          );
+        }
+        const sdOdsOpt =
+          data.serverDataProcedures.get("ODS")?.get(normalizedOds)?.options.get(upper) ??
+          data.statementOptions.get("ODS")?.get(upper);
+        if (sdOdsOpt?.help) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(sdOdsOpt.name, sdOdsOpt.help, `${normalizedOds} option`),
           );
         }
       }
@@ -317,6 +382,42 @@ export function handleHover(
     case SYMBOL_KINDS.STATEMENT:
     case SYMBOL_KINDS.KEYWORD: {
       const upper = cursor.name.toUpperCase();
+      if (cursor.contextStmt === "ODS") {
+        const odsKey = upper.startsWith("ODS ") ? upper : `ODS ${upper}`;
+        const normalizedOds =
+          odsKey.startsWith("ODS TAGSETS.") && odsKey !== "ODS TAGSETS.RTF"
+            ? "ODS MARKUP"
+            : odsKey;
+        const pubOds = data.pubsdataStatements.get(normalizedOds);
+        if (pubOds) {
+          return buildHover(cursor.range, renderStatementHover(pubOds));
+        }
+        const sdOds = data.serverDataProcedures.get("ODS")?.get(normalizedOds);
+        if (sdOds) {
+          return buildHover(
+            cursor.range,
+            renderStatementHover({ name: sdOds.name, description: sdOds.help }),
+          );
+        }
+        if (upper.startsWith("TAGSETS.")) {
+          const tsHelp = data.odsTagsets.get(upper.replace(/^TAGSETS\./, ""));
+          if (tsHelp) {
+            return buildHover(
+              cursor.range,
+              renderStatementHover({ name: `ODS ${upper}`, description: tsHelp }),
+            );
+          }
+        }
+      }
+      if (cursor.contextProc === "DEFINE_TAGSET" || cursor.contextProc === "DEFINE_EVENT") {
+        const sdStmt = data.serverDataProcedures.get(cursor.contextProc)?.get(upper);
+        if (sdStmt) {
+          return buildHover(
+            cursor.range,
+            renderStatementHover({ name: sdStmt.name, description: sdStmt.help }),
+          );
+        }
+      }
       if (cursor.contextProc) {
         const pubProc = data.pubsdataProcedures.get(cursor.contextProc.toUpperCase());
         const procStmt = findPubsdataStatement(pubProc, upper);
@@ -342,7 +443,10 @@ export function handleHover(
         data.globalStatements.get(upper) ??
         data.globalProcedureStatements.get(upper) ??
         data.macroStatements.get(upper) ??
-        data.statisticsKeywords.get(upper);
+        data.statisticsKeywords.get(upper) ??
+        data.styleAttributes.get(upper)?.help ??
+        data.styleElements.get(upper) ??
+        data.styleLocations.get(upper);
       if (flatStmtHelp) {
         return buildHover(
           cursor.range,

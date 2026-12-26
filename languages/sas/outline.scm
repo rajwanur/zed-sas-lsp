@@ -25,7 +25,11 @@
 
 (gtl_define_block
   "define" @context
-  name: (identifier) @name) @item
+  name: (_) @name) @item
+
+(template_define_block
+  "define" @context
+  name: (_) @name) @item
 
 ; Nested control blocks
 (do_block) @item

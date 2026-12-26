@@ -52,6 +52,12 @@
   (_)+ @class.inside
   "end")
 
+(template_define_block) @class.around
+(template_define_block
+  ";"
+  (_)+ @class.inside
+  "end")
+
 ; Comments -> comment
 (block_comment) @comment.around
 (block_comment) @comment.inside

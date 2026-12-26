@@ -215,6 +215,10 @@ export interface LoadedCatalogData {
   ds2Keywords: Map<string, string>; // DS2Keywords.json
   armMacros: Map<string, string>; // SASARMMacros.json
   macroDefOptions: Map<string, ServerOptionEntry>; // MacroDefinitionOptions.json
+  odsTagsets: Map<string, string>; // ODS_Tagsets.json
+  styleAttributes: Map<string, ServerOptionEntry>; // StyleAttributes.json
+  styleElements: Map<string, string>; // StyleElements.json
+  styleLocations: Map<string, string>; // StyleLocations.json
   /**
    * server-data/Statements/<NAME>.json: uppercase statement name →
    * map of UPPERCASE option name (without trailing '=') → ServerOptionEntry.
@@ -428,6 +432,27 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
   const serverDataProcedures = new Map<string, Map<string, ServerProcedureStatement>>();
   serverDataProcedures.set("DATA", loadServerDataProc("DATA.json"));
   serverDataProcedures.set("MACRO", loadServerDataProc("MACRO.json"));
+  serverDataProcedures.set("ODS", loadServerDataProc("ODS.json"));
+  serverDataProcedures.set("DEFINE_TAGSET", loadServerDataProc("DEFINE_TAGSET.json"));
+  serverDataProcedures.set("DEFINE_EVENT", loadServerDataProc("DEFINE_EVENT.json"));
+
+  const indexServerDataSplit = (rel: string): Map<string, string> => {
+    const file = readJSON<ServerDataFile>(path.join(serverData, rel));
+    const map = new Map<string, string>();
+    for (const item of keywordList(file)) {
+      if (!item.Name) continue;
+      const help = cdataHelp(item.Help);
+      for (const part of item.Name.split("|")) {
+        const key = part.trim().toUpperCase();
+        if (key && !map.has(key)) map.set(key, help);
+      }
+    }
+    return map;
+  };
+
+  const styleAttributes = indexStatementOptionsFile(
+    path.join(serverData, "StyleAttributes.json"),
+  );
 
   const macroDefOptions = indexStatementOptionsFile(
     path.join(serverData, "MacroDefinitionOptions.json"),
@@ -469,6 +494,10 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     ds2Keywords: indexServerData("DS2Keywords.json"),
     armMacros: indexServerData("SASARMMacros.json"),
     macroDefOptions,
+    odsTagsets: indexServerData("ODS_Tagsets.json"),
+    styleAttributes,
+    styleElements: indexServerData("StyleElements.json"),
+    styleLocations: indexServerDataSplit("StyleLocations.json"),
     statementOptions,
     serverDataProcedures,
     interactiveProcs,

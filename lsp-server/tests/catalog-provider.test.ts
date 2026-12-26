@@ -240,4 +240,15 @@ describe("catalog-provider — pinned regression entries", () => {
     expect(data.armMacros.size).toBeGreaterThanOrEqual(13);
     expect(data.macroDefOptions.size).toBeGreaterThanOrEqual(10);
   });
+
+  it("loads Stage 3 ODS, Tagsets, Style, DEFINE_TAGSET, and DEFINE_EVENT catalogs", () => {
+    const data = freshLoad();
+    expect(data.odsTagsets.size).toBeGreaterThanOrEqual(30);
+    expect(data.styleAttributes.size).toBeGreaterThanOrEqual(100);
+    expect(data.styleElements.size).toBeGreaterThanOrEqual(170);
+    expect(data.styleLocations.size).toBeGreaterThanOrEqual(14);
+    expect(data.serverDataProcedures.get("ODS")?.size).toBeGreaterThanOrEqual(35);
+    expect(data.serverDataProcedures.get("DEFINE_TAGSET")?.size).toBeGreaterThanOrEqual(20);
+    expect(data.serverDataProcedures.get("DEFINE_EVENT")?.size).toBeGreaterThanOrEqual(25);
+  });
 });

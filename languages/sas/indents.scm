@@ -9,6 +9,7 @@
 (fcmp_function_block) @indent
 (fcmp_subroutine_block) @indent
 (gtl_define_block) @indent
+(template_define_block) @indent
 (report_compute_statement) @indent
 
 "end" @outdent

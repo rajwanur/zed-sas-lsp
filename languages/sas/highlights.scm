@@ -152,6 +152,11 @@
 "invalue" @keyword
 "picture" @keyword
 "statgraph" @keyword
+"tagset" @keyword
+"event" @keyword
+"header" @keyword
+"footer" @keyword
+"crosstabs" @keyword
 "column" @keyword
 "columns" @keyword
 "define" @keyword
@@ -218,8 +223,13 @@
 (proc_generic_step
   name: (proc_name) @constructor)
 
+(ods_destination) @type.builtin
+(ods_option_key) @property
+
 (gtl_define_block
-  name: (identifier) @type)
+  name: (_) @type)
+(template_define_block
+  name: (_) @type)
 
 (macro_definition
   name: (identifier) @function)

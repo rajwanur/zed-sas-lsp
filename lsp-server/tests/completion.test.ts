@@ -555,4 +555,69 @@ describe("Completion Handler", () => {
       expect(result!.some(i => (i.data as any)?.type === "format")).toBe(true);
     });
   });
+
+  describe("Stage 3 completions (ODS destinations, tagsets, options, styles)", () => {
+    it("offers ODS destinations after `ods ` and tagsets after `ods tagsets.`", () => {
+      const code = "ods \n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const destRes = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 0, character: 4 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(destRes).not.toBeNull();
+      expect(destRes!.some(i => i.label.toUpperCase() === "HTML5")).toBe(true);
+      expect(destRes!.some(i => i.label.toUpperCase() === "PDF")).toBe(true);
+
+      const tsCode = "ods tagsets.\n";
+      const tsFiles = new Map<string, string>([["file:///test.sas", tsCode]]);
+      const tsRes = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 0, character: 12 },
+          context: { triggerKind: CompletionTriggerKind.TriggerCharacter, triggerCharacter: "." },
+        },
+        buildIndex(tsFiles),
+        createMockDocuments(tsFiles),
+        parser,
+      );
+      expect(tsRes).not.toBeNull();
+      expect(tsRes!.some(i => i.label.toUpperCase() === "EXCELXP")).toBe(true);
+    });
+
+    it("offers StyleAttributes inside style=[...] and StyleLocations inside style(...)", () => {
+      const code = "proc report data=sashelp.class;\n  define age / style(header)=[backgroundcolor=white ];\nrun;\n";
+      const files = new Map<string, string>([["file:///test.sas", code]]);
+      const attrRes = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 52 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(attrRes).not.toBeNull();
+      expect(attrRes!.some(i => (i.data as any)?.type === "style_attr")).toBe(true);
+
+      const locRes = handleCompletion(
+        {
+          textDocument: { uri: "file:///test.sas" },
+          position: { line: 1, character: 22 },
+          context: { triggerKind: CompletionTriggerKind.Invoked },
+        },
+        buildIndex(files),
+        createMockDocuments(files),
+        parser,
+      );
+      expect(locRes).not.toBeNull();
+      expect(locRes!.some(i => (i.data as any)?.type === "style_loc")).toBe(true);
+    });
+  });
 });
