@@ -148,6 +148,19 @@
 "note" @keyword
 "ods" @keyword
 "dm" @keyword
+"cas" @keyword
+"caslib" @keyword
+"signon" @keyword
+"signoff" @keyword
+"rsubmit" @keyword
+"endrsubmit" @keyword
+"rget" @keyword
+"rdisplay" @keyword
+"systask" @keyword
+"waitfor" @keyword
+"listtask" @keyword
+"killtask" @keyword
+"lock" @keyword
 
 ; --- Keywords: Specialized PROCs & Consolidated PROC Statements ---
 "copy" @keyword
@@ -204,6 +217,17 @@
 "outargs" @keyword
 "index" @keyword
 "transcode" @keyword
+"submit" @keyword
+"endsubmit" @keyword
+"enddata" @keyword
+"package" @keyword
+"endpackage" @keyword
+"thread" @keyword
+"endthread" @keyword
+"method" @keyword
+"dcl" @keyword
+"start" @keyword
+"finish" @keyword
 
 (proc_statement_keyword) @keyword
 (report_usage_keyword) @keyword
@@ -243,6 +267,7 @@
 
 (proc_option_key) @property
 (data_set_option_key) @property
+(style_override_block "style" @property)
 
 (data_step
   name: (data_name) @constructor)

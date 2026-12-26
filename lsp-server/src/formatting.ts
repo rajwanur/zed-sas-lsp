@@ -30,6 +30,10 @@ const INDENT_NODE_TYPES: Set<string> = new Set([
   NODE_TYPES.gtl_container_block,
   NODE_TYPES.template_define_block,
   NODE_TYPES.report_compute_statement,
+  NODE_TYPES.rsubmit_block,
+  NODE_TYPES.submit_block,
+  NODE_TYPES.ds2_block,
+  NODE_TYPES.iml_module_block,
 ]);
 
 /** Closing token types whose line aligns with the opening block's depth. */
@@ -51,6 +55,12 @@ const CLOSING_TOKENS: Set<string> = new Set([
   "endcolumnaxes",
   "endrowaxes",
   "endinnermargin",
+  "endrsubmit",
+  "endsubmit",
+  "enddata",
+  "endpackage",
+  "endthread",
+  "finish",
   ";",
 ]);
 
@@ -131,6 +141,17 @@ export function collectVerbatimRanges(rootNode: SyntaxNode): Set<number> {
   const cards4Nodes = findNodesByType(rootNode, NODE_TYPES.cards4_statement);
   for (const node of [...cardsNodes, ...cards4Nodes]) {
     for (let line = node.startPosition.row; line <= node.endPosition.row; line++) {
+      ranges.add(line);
+    }
+  }
+  const submitBlocks = findNodesByType(rootNode, NODE_TYPES.submit_block);
+  for (const sub of submitBlocks) {
+    const emb = sub.childForFieldName("body");
+    if (!emb) continue;
+    const endToken = sub.children.find(c => !c.isNamed && c.type.toLowerCase() === "endsubmit");
+    const startLine = emb.startPosition.row === sub.startPosition.row ? emb.startPosition.row + 1 : emb.startPosition.row;
+    const endLine = endToken && emb.endPosition.row === endToken.startPosition.row ? emb.endPosition.row - 1 : emb.endPosition.row;
+    for (let line = startLine; line <= endLine; line++) {
       ranges.add(line);
     }
   }

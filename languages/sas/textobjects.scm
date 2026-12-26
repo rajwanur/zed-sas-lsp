@@ -61,6 +61,11 @@
   (_)+ @class.inside
   "end")
 
+(rsubmit_block) @class.around
+(submit_block) @class.around
+(ds2_block) @class.around
+(iml_module_block) @class.around
+
 ; Comments -> comment
 (block_comment) @comment.around
 (block_comment) @comment.inside

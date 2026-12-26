@@ -275,4 +275,55 @@ run;
     expect(effectiveCapture(sas, "%exit_m", "%exit_m:")).toBe("label");
     expect(effectiveCapture(sas, "exit_m", "%goto exit_m;")).toBe("label");
   });
+
+  it("highlights CAS, RSUBMIT, DS2, IML, OPTMODEL, and submit/endsubmit keywords", () => {
+    const sas = `
+cas mySession;
+caslib _all_ assign;
+signon remote1;
+rsubmit;
+  proc print data=sashelp.class; run;
+endrsubmit;
+signoff remote1;
+proc ds2;
+  data work.out;
+    dcl double x;
+    method run();
+      x = 1;
+    end;
+  enddata;
+run;
+quit;
+proc python;
+  submit;
+print(1)
+  ENDSUBMIT;
+run;
+proc iml;
+  start fn(a);
+    return(a * 2);
+  finish;
+quit;
+`;
+    for (const [tok, ctx] of [
+      ["cas", "cas mySession"],
+      ["caslib", "caslib _all_"],
+      ["signon", "signon remote1"],
+      ["rsubmit", "rsubmit;"],
+      ["endrsubmit", "endrsubmit;"],
+      ["signoff", "signoff remote1"],
+      ["dcl", "dcl double"],
+      ["method", "method run"],
+      ["enddata", "enddata;"],
+      ["submit", "submit;"],
+      ["ENDSUBMIT", "ENDSUBMIT;"],
+      ["start", "start fn"],
+      ["finish", "finish;"],
+    ] as const) {
+      expect(effectiveCapture(sas, tok, ctx), `keyword ${tok}`).toBe("keyword");
+    }
+    expect(effectiveCapture(sas, "ds2", "proc ds2;")).toBe("constructor");
+    expect(effectiveCapture(sas, "python", "proc python;")).toBe("constructor");
+    expect(effectiveCapture(sas, "iml", "proc iml;")).toBe("constructor");
+  });
 });

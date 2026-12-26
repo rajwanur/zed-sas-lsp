@@ -9265,6 +9265,7 @@ var NODE_TYPES = {
   proc_statement_keyword: "proc_statement_keyword",
   proc_select_statement: "proc_select_statement",
   proc_output_statement: "proc_output_statement",
+  style_override_block: "style_override_block",
   fcmp_function_block: "fcmp_function_block",
   fcmp_subroutine_block: "fcmp_subroutine_block",
   gtl_define_block: "gtl_define_block",
@@ -9273,6 +9274,12 @@ var NODE_TYPES = {
   gtl_attrmap_block: "gtl_attrmap_block",
   gtl_container_block: "gtl_container_block",
   template_define_block: "template_define_block",
+  ds2_block: "ds2_block",
+  ds2_dcl_statement: "ds2_dcl_statement",
+  iml_module_block: "iml_module_block",
+  iml_matrix_literal: "iml_matrix_literal",
+  submit_block: "submit_block",
+  embedded_code: "embedded_code",
   report_compute_statement: "report_compute_statement",
   sql_into_clause: "sql_into_clause",
   sql_select_statement: "sql_select_statement",
@@ -9303,6 +9310,18 @@ var NODE_TYPES = {
   ods_option: "ods_option",
   ods_option_key: "ods_option_key",
   x_statement: "x_statement",
+  cas_statement: "cas_statement",
+  caslib_statement: "caslib_statement",
+  signon_statement: "signon_statement",
+  signoff_statement: "signoff_statement",
+  rsubmit_block: "rsubmit_block",
+  rget_statement: "rget_statement",
+  rdisplay_statement: "rdisplay_statement",
+  systask_statement: "systask_statement",
+  waitfor_statement: "waitfor_statement",
+  listtask_statement: "listtask_statement",
+  killtask_statement: "killtask_statement",
+  lock_statement: "lock_statement",
   // Comments
   line_comment: "line_comment",
   block_comment: "block_comment",
@@ -21970,7 +21989,7 @@ var WARNING = 2;
 function findProcOptionKeyNodes(node) {
   const out = [];
   const walk = (n) => {
-    if (n.type === NODE_TYPES.data_set_option) return;
+    if (n.type === NODE_TYPES.data_set_option || n.type === NODE_TYPES.style_override_block) return;
     if (n.type === NODE_TYPES.proc_option_key) {
       out.push(n);
       return;
@@ -22308,7 +22327,11 @@ var unmatchedBlocksRule = {
       ...findNodesByType(tree, NODE_TYPES.gtl_begingraph_block),
       ...findNodesByType(tree, NODE_TYPES.gtl_layout_block),
       ...findNodesByType(tree, NODE_TYPES.gtl_attrmap_block),
-      ...findNodesByType(tree, NODE_TYPES.gtl_container_block)
+      ...findNodesByType(tree, NODE_TYPES.gtl_container_block),
+      ...findNodesByType(tree, NODE_TYPES.ds2_block),
+      ...findNodesByType(tree, NODE_TYPES.rsubmit_block),
+      ...findNodesByType(tree, NODE_TYPES.submit_block),
+      ...findNodesByType(tree, NODE_TYPES.iml_module_block)
     ];
     const matchedRanges = blockNodes.map((b) => ({
       startRow: b.startPosition.row,
@@ -25764,7 +25787,11 @@ var INDENT_NODE_TYPES = /* @__PURE__ */ new Set([
   NODE_TYPES.gtl_attrmap_block,
   NODE_TYPES.gtl_container_block,
   NODE_TYPES.template_define_block,
-  NODE_TYPES.report_compute_statement
+  NODE_TYPES.report_compute_statement,
+  NODE_TYPES.rsubmit_block,
+  NODE_TYPES.submit_block,
+  NODE_TYPES.ds2_block,
+  NODE_TYPES.iml_module_block
 ]);
 var CLOSING_TOKENS = /* @__PURE__ */ new Set([
   "run",
@@ -25784,6 +25811,12 @@ var CLOSING_TOKENS = /* @__PURE__ */ new Set([
   "endcolumnaxes",
   "endrowaxes",
   "endinnermargin",
+  "endrsubmit",
+  "endsubmit",
+  "enddata",
+  "endpackage",
+  "endthread",
+  "finish",
   ";"
 ]);
 var MAX_DEPTH = 50;
@@ -25829,6 +25862,17 @@ function collectVerbatimRanges(rootNode) {
   const cards4Nodes = findNodesByType(rootNode, NODE_TYPES.cards4_statement);
   for (const node of [...cardsNodes, ...cards4Nodes]) {
     for (let line = node.startPosition.row; line <= node.endPosition.row; line++) {
+      ranges.add(line);
+    }
+  }
+  const submitBlocks = findNodesByType(rootNode, NODE_TYPES.submit_block);
+  for (const sub of submitBlocks) {
+    const emb = sub.childForFieldName("body");
+    if (!emb) continue;
+    const endToken = sub.children.find((c) => !c.isNamed && c.type.toLowerCase() === "endsubmit");
+    const startLine = emb.startPosition.row === sub.startPosition.row ? emb.startPosition.row + 1 : emb.startPosition.row;
+    const endLine = endToken && emb.endPosition.row === endToken.startPosition.row ? emb.endPosition.row - 1 : emb.endPosition.row;
+    for (let line = startLine; line <= endLine; line++) {
       ranges.add(line);
     }
   }

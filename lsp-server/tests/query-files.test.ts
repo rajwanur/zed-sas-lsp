@@ -26,6 +26,7 @@ const EXPECTED_SCM_FILES = [
   "folding.scm",
   "highlights.scm",
   "indents.scm",
+  "injections.scm",
   "outline.scm",
   "textobjects.scm",
 ];
@@ -81,7 +82,7 @@ describe("languages/sas query files", () => {
     realWorldTree = parser.parse(combined);
   });
 
-  it("contains all 6 expected .scm query files", () => {
+  it("contains all 7 expected .scm query files", () => {
     expect(scmFiles).toEqual(EXPECTED_SCM_FILES);
   });
 
@@ -90,8 +91,10 @@ describe("languages/sas query files", () => {
       const scm = fs.readFileSync(path.join(LANG_DIR, file), "utf8");
       const query = new Query(language, scm);
       expect(query.captureNames.length).toBeGreaterThan(0);
-      const captures = query.captures(realWorldTree!.rootNode);
-      expect(captures.length).toBeGreaterThan(0);
+      if (file !== "injections.scm") {
+        const captures = query.captures(realWorldTree!.rootNode);
+        expect(captures.length).toBeGreaterThan(0);
+      }
     });
 
     it.skipIf(!nodeTypes)(`${file} references only valid grammar node types`, () => {
@@ -146,6 +149,36 @@ describe("languages/sas query files", () => {
     const scm = fs.readFileSync(path.join(LANG_DIR, "brackets.scm"), "utf8");
     for (const tok of ['"("', '")"', '"["', '"]"', '"{"', '"}"']) {
       expect(scm).toContain(tok);
+    }
+  });
+
+  it("injections.scm captures embedded Python, Lua, and R submit blocks", () => {
+    const scm = fs.readFileSync(path.join(LANG_DIR, "injections.scm"), "utf8");
+    const query = new Query(language, scm);
+    const sample = `
+proc python;
+  submit;
+import math
+print(math.pi)
+  endsubmit;
+run;
+proc lua;
+  submit;
+local x = 42
+  ENDSUBMIT;
+run;
+proc r;
+  submit;
+x <- c(1, 2, 3)
+  endsubmit;
+run;
+`;
+    const tree = parser.parse(sample);
+    const matches = query.matches(tree!.rootNode);
+    const langs = matches.map(m => m.setProperties?.["injection.language"]);
+    expect(langs).toEqual(["python", "lua", "r"]);
+    for (const m of matches) {
+      expect(m.captures.some(c => c.name === "injection.content")).toBe(true);
     }
   });
 });

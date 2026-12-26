@@ -16,6 +16,10 @@
 (gtl_container_block) @fold
 (template_define_block) @fold
 (report_compute_statement) @fold
+(rsubmit_block) @fold
+(submit_block) @fold
+(ds2_block) @fold
+(iml_module_block) @fold
 
 ; Comments (multi-line folds cleanly; single-line is a no-op)
 (block_comment) @fold
