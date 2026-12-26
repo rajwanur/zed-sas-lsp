@@ -209,6 +209,7 @@ export const SYMBOL_KINDS = {
   // data_set_option) rather than its text. Distinct from KEYWORD/STATEMENT so
   // the hover renderer can look up option-specific documentation.
   OPTION: "option",
+  COLOR: "color",
   DATA_VARIABLE: "data-variable",
   FCMP_FUNCTION: "fcmp-function",
 } as const;

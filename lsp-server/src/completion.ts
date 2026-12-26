@@ -22,7 +22,7 @@ import {
   getProcStatementOptions,
   getGlobalStatementOptions,
 } from "./catalog-provider.js";
-import { getAncestorsAtPosition } from "./analysis/ast-helpers.js";
+import { getAncestorsForCompletion } from "./analysis/ast-helpers.js";
 import {
   classifyZone,
   enclosingStatementInfo,
@@ -85,8 +85,16 @@ export function handleCompletion(
     }
   }
 
-  const { zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext } =
-    computeZoneAndProc(documents, params, parser);
+  const {
+    zone,
+    procName,
+    stmtInfo,
+    isMacroDefOptions,
+    formatContext,
+    odsDest,
+    styleContext,
+    isDataSetOptionContext,
+  } = computeZoneAndProc(documents, params, parser);
   return getDefaultCompletions(
     zone,
     procName,
@@ -95,6 +103,7 @@ export function handleCompletion(
     formatContext,
     odsDest,
     styleContext,
+    isDataSetOptionContext,
   );
 }
 
@@ -113,16 +122,18 @@ function computeZoneAndProc(
   formatContext?: FormatContext;
   odsDest?: string;
   styleContext?: StyleContext;
+  isDataSetOptionContext?: boolean;
 } {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return { zone: "global" };
   const text = doc.getText();
   const tree = parser.parse(text);
   if (!tree) return { zone: "global" };
-  const ancestors = getAncestorsAtPosition(
+  const ancestors = getAncestorsForCompletion(
     tree.rootNode,
     params.position.line,
     params.position.character,
+    text,
   );
   const zone = classifyZone(ancestors);
   let procName: string | undefined;
@@ -190,7 +201,38 @@ function computeZoneAndProc(
     }
   }
 
-  return { zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext };
+  // Detect dataset-option context inside `data a(...)` / `set b(...)` / `data=c(...)`
+  const stmtSliceBeforeCursor = (() => {
+    const lines = text.split(/\r?\n/);
+    let slice = "";
+    const startLine = Math.max(0, params.position.line - 10);
+    for (let r = startLine; r <= params.position.line && r < lines.length; r++) {
+      const line = lines[r] ?? "";
+      slice += (r === params.position.line ? line.slice(0, params.position.character) : line) + "\n";
+    }
+    const lastSemi = slice.lastIndexOf(";");
+    const afterSemi = lastSemi >= 0 ? slice.slice(lastSemi + 1) : slice;
+    return afterSemi.replace(/'([^']|'')*'/g, "''").replace(/"([^"]|"")*"/g, '""');
+  })();
+  const isDataSetOptionContext =
+    ancestors.some(n => n.type === NODE_TYPES.data_set_option) ||
+    /(?:^|[\s,])(?:data|set|merge|update|modify|output|create\s+(?:table|view))\s+[a-zA-Z_&][a-zA-Z0-9_.&]*(?:\s*\([^)]*\))*\s*\([^()]*$/i.test(
+      stmtSliceBeforeCursor,
+    ) ||
+    /(?:data|out|out2|classdata|map|anno|annotate|base|compare|dupout)\s*=\s*[a-zA-Z_&][a-zA-Z0-9_.&]*\s*\([^()]*$/i.test(
+      stmtSliceBeforeCursor,
+    );
+
+  return {
+    zone,
+    procName,
+    stmtInfo,
+    isMacroDefOptions,
+    formatContext,
+    odsDest,
+    styleContext,
+    isDataSetOptionContext,
+  };
 }
 
 export function handleResolve(item: CompletionItem): CompletionItem {
@@ -276,8 +318,20 @@ export function handleResolve(item: CompletionItem): CompletionItem {
       help =
         catalogData.dataStepOptions.get(`${key}=`) ??
         catalogData.dataSetOptions.get(`${key}=`) ??
+        catalogData.dataSetOptions.get(key) ??
         "";
     }
+    if (help) {
+      item.detail = cleanDocText(help);
+      item.documentation = cleanDocText(help);
+    }
+  } else if (data?.type === "dataset_option" && data.name) {
+    const catalogData = loadCatalogData();
+    const key = data.name.replace(/=+$/, "").toUpperCase();
+    const help =
+      catalogData.dataSetOptions.get(`${key}=`) ??
+      catalogData.dataSetOptions.get(key) ??
+      "";
     if (help) {
       item.detail = cleanDocText(help);
       item.documentation = cleanDocText(help);
@@ -656,6 +710,7 @@ function getDefaultCompletions(
   formatContext?: FormatContext,
   odsDest?: string,
   styleContext?: StyleContext,
+  isDataSetOptionContext?: boolean,
 ): CompletionItem[] {
   const items: CompletionItem[] = [];
 
@@ -698,6 +753,7 @@ function getDefaultCompletions(
     formatContext,
     odsDest,
     styleContext,
+    isDataSetOptionContext,
   );
   return items;
 }
@@ -711,6 +767,7 @@ function appendZoneStatements(
   formatContext?: FormatContext,
   odsDest?: string,
   styleContext?: StyleContext,
+  isDataSetOptionContext?: boolean,
 ): void {
   const data = loadCatalogData();
   const byKey = new Map<string, CompletionItem>();
@@ -972,6 +1029,18 @@ function appendZoneStatements(
     }
   }
 
+  // Dataset options (`data work.a(...)`, `set sashelp.class(...)`, `data=work.in(...)`)
+  if (isDataSetOptionContext) {
+    for (const [optName, help] of data.dataSetOptions.entries()) {
+      addItem({
+        label: optName,
+        kind: CompletionItemKind.Property,
+        detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "SAS data set option",
+        data: { type: "dataset_option", name: optName },
+      });
+    }
+  }
+
   // Global / DATA step statement options (e.g. OPTIONS, LIBNAME, FILENAME, INFILE, FILE, CAS)
   if (stmtInfo?.stmtName && (zone === "global" || zone === "data" || zone === "macro")) {
     const stmtOpts = getGlobalStatementOptions(stmtInfo.stmtName, data);
@@ -1009,6 +1078,18 @@ function appendZoneStatements(
         detail: opt.description ? cleanDocText(opt.description) : undefined,
         data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName },
       });
+    }
+    const sdCtx = zone === "macro" ? "MACRO" : "DATA";
+    const sdStmt = data.serverDataProcedures.get(sdCtx)?.get(stmtInfo.stmtName.toUpperCase());
+    if (sdStmt) {
+      for (const opt of sdStmt.options.values()) {
+        addItem({
+          label: opt.name,
+          kind: CompletionItemKind.Property,
+          detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : undefined,
+          data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName },
+        });
+      }
     }
   }
 

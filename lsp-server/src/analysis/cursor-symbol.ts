@@ -21,6 +21,7 @@ import {
 import {
   loadCatalogData,
   normalizeNumberedStatement,
+  getProcStatementOptions,
   type PubsdataStatement,
 } from "../catalog-provider.js";
 
@@ -153,6 +154,8 @@ export interface CursorSymbol {
   contextProc?: string;
   /** Enclosing statement name when inside a statement (e.g. "OPTIONS", "TABLES"). */
   contextStmt?: string;
+  /** Enclosing library ref when hovering a dotted `lib.dataset` reference. */
+  contextLibrary?: string;
   /** True when the cursor is on an explicit `&var` macro variable reference. */
   isExplicitMacroRef?: boolean;
 }
@@ -510,6 +513,79 @@ export function identifyCursorSymbol(
         };
       }
 
+      if (parent?.type === NODE_TYPES.style_override_block && node.nextSibling?.type === "=") {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.OPTION,
+          range: nodeToRange(node, docText),
+          contextProc: procCtx,
+          contextStmt: "STYLE",
+        };
+      }
+
+      if (
+        parent?.type === NODE_TYPES.libname_statement &&
+        parent.childForFieldName("name")?.startIndex === node.startIndex
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.LIBRARY,
+          range: nodeToRange(node, docText),
+        };
+      }
+
+      if (parent?.type === NODE_TYPES.data_name) {
+        const libField = parent.childForFieldName("library");
+        if (libField?.startIndex === node.startIndex) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.LIBRARY,
+            range: nodeToRange(node, docText),
+          };
+        }
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.DATASET,
+          range: nodeToRange(node, docText),
+          ...(libField ? { contextLibrary: libField.text } : {}),
+        };
+      }
+
+      if (parent?.type === NODE_TYPES.data_reference) {
+        const children = parent.children;
+        if (children.length >= 3 && children[1].type === ".") {
+          if (children[0].startIndex === node.startIndex) {
+            return {
+              name: node.text,
+              kind: SYMBOL_KINDS.LIBRARY,
+              range: nodeToRange(node, docText),
+            };
+          }
+          if (children[2].startIndex === node.startIndex) {
+            return {
+              name: node.text,
+              kind: SYMBOL_KINDS.DATASET,
+              range: nodeToRange(node, docText),
+              contextLibrary: children[0].text,
+            };
+          }
+        } else if (children[0]?.startIndex === node.startIndex) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.DATASET,
+            range: nodeToRange(node, docText),
+          };
+        }
+      }
+
+      if (isColorValueAtNode(node)) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.COLOR,
+          range: nodeToRange(node, docText),
+        };
+      }
+
       if (
         parent?.type === NODE_TYPES.options_statement ||
         ((parent?.type === NODE_TYPES.libname_statement ||
@@ -545,6 +621,42 @@ export function identifyCursorSymbol(
           range: nodeToRange(node, docText),
           contextProc: procCtx,
         };
+      }
+
+      // Options inside generic PROC statements (e.g. `scatter x=h y=w / group=sex;`, `plot y*x / overlay;`)
+      if (stmtAncestor && isProcOptionBearingStatement(stmtAncestor) && node.startIndex > stmtAncestor.startIndex) {
+        const stmtKw = getProcStatementKeywordName(stmtAncestor);
+        if (node.nextSibling?.type === "=" && node.previousSibling?.type !== "=") {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.OPTION,
+            range: nodeToRange(node, docText),
+            contextProc: procCtx,
+            contextStmt: stmtKw,
+          };
+        }
+        if (
+          procCtx &&
+          stmtKw &&
+          node.previousSibling?.type !== "=" &&
+          hasSlashBeforeNode(stmtAncestor, node)
+        ) {
+          const data = loadCatalogData();
+          const upper = node.text.toUpperCase();
+          const opts = getProcStatementOptions(procCtx, stmtKw, data);
+          const isProcOpt =
+            opts.some(o => o.name.replace(/=+$/, "").toUpperCase() === upper) ||
+            data.statisticsKeywords.has(upper);
+          if (isProcOpt) {
+            return {
+              name: node.text,
+              kind: SYMBOL_KINDS.OPTION,
+              range: nodeToRange(node, docText),
+              contextProc: procCtx,
+              contextStmt: stmtKw,
+            };
+          }
+        }
       }
 
       if (isInsideDataOrFcmpStep(node) && !isInDataSetRef(node)) {
@@ -640,6 +752,95 @@ export function identifyCursorSymbol(
 function isKeyword(text: string): boolean {
   const upper = text.toUpperCase();
   return SAS_KEYWORDS.some(kw => kw.toUpperCase() === upper);
+}
+
+const COLOR_OPTION_KEY_RE =
+  /^(?:c|color|bcolor|cback|ctext|cframe|coutline|cfill|cbypass|caxis|cby|cfreq|chigh|clow|cpattern|csymbol|cborder|ci|cv|ca|cb|cf|ch|co|cp|cs|ct|foreground|background|backgroundcolor|bordercolor|linecolor|fillcolor|textcolor|markercolor|datacolors|datacontrastcolors|colormodel)$/i;
+
+let sasColorNameSetCache: Set<string> | null = null;
+function getSasColorNameSet(): Set<string> {
+  if (!sasColorNameSetCache) {
+    sasColorNameSetCache = new Set(
+      loadCatalogData().sasColors.map(c => c.name.toUpperCase()),
+    );
+  }
+  return sasColorNameSetCache;
+}
+
+function isColorValueAtNode(node: SyntaxNode): boolean {
+  if (node.nextSibling?.type === "=") return false;
+  if (isInsideDataOrFcmpStep(node) && node.parent?.type === NODE_TYPES.assignment_statement) {
+    return false;
+  }
+
+  const text = node.text;
+  const isKnownColor =
+    /^cx[0-9a-f]{6}$/i.test(text) || getSasColorNameSet().has(text.toUpperCase());
+  if (!isKnownColor) return false;
+
+  if (/^cx[0-9a-f]{6}$/i.test(text)) return true;
+
+  // Direct `colorOpt = value`
+  if (node.previousSibling?.type === "=") {
+    const keyNode = node.previousSibling.previousSibling;
+    if (keyNode && COLOR_OPTION_KEY_RE.test(keyNode.text)) return true;
+  }
+
+  // Parenthesized list `colorOpt = (val1 val2)`
+  let prev = node.previousSibling;
+  let depth = 0;
+  while (prev) {
+    if (prev.type === ")") depth++;
+    else if (prev.type === "(") {
+      if (depth === 0) {
+        if (prev.previousSibling?.type === "=") {
+          const keyNode = prev.previousSibling.previousSibling;
+          if (keyNode && COLOR_OPTION_KEY_RE.test(keyNode.text)) return true;
+        }
+        break;
+      }
+      depth--;
+    }
+    prev = prev.previousSibling;
+  }
+
+  return false;
+}
+
+const PROC_OPT_BEARING_STATEMENTS: ReadonlySet<string> = new Set([
+  NODE_TYPES.proc_statement,
+  "model_statement",
+  NODE_TYPES.proc_output_statement,
+  "freq_tables_statement",
+  "report_define_statement",
+  "report_break_statement",
+  "report_rbreak_statement",
+  NODE_TYPES.cas_statement,
+  NODE_TYPES.caslib_statement,
+]);
+
+function isProcOptionBearingStatement(stmt: SyntaxNode): boolean {
+  return PROC_OPT_BEARING_STATEMENTS.has(stmt.type);
+}
+
+function getProcStatementKeywordName(stmt: SyntaxNode): string | undefined {
+  const kwNode = stmt.childForFieldName("keyword");
+  if (kwNode) return kwNode.text;
+  if (stmt.type === "model_statement") return "MODEL";
+  if (stmt.type === NODE_TYPES.proc_output_statement) return "OUTPUT";
+  if (stmt.type === "freq_tables_statement") return "TABLES";
+  if (stmt.type === "report_define_statement") return "DEFINE";
+  if (stmt.type === "report_break_statement") return "BREAK";
+  if (stmt.type === "report_rbreak_statement") return "RBREAK";
+  return stmt.children[0]?.text;
+}
+
+function hasSlashBeforeNode(stmt: SyntaxNode, target: SyntaxNode): boolean {
+  for (const ch of stmt.children) {
+    if (ch.startIndex >= target.startIndex) break;
+    if (ch.type === "/") return true;
+  }
+  return false;
 }
 
 function loadCatalogDataStmt(upperName: string): PubsdataStatement | undefined {

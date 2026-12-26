@@ -1,7 +1,11 @@
 {
+  "CONTENTS": ["position"],
   "DATASETS": ["lib", "nolist", "kill"],
   "COPY": [],
   "CPORT": [],
+  "PRINT": ["split", "style", "su", "uniform"],
+  "SORT": ["nodup", "noduprecs", "noduplicates", "presorted", "tagsort"],
+  "TABULATE": ["style", "trap"],
   "REPORT": [
     "center",
     "headline",
@@ -22,6 +26,7 @@
     "report",
     "spanrows",
     "split",
+    "style",
     "windows",
     "wrap"
   ],

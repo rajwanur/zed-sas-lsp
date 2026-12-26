@@ -2,6 +2,8 @@ import { TextDocuments } from "vscode-languageserver/node.js";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import type { Connection } from "vscode-languageserver/node.js";
 import type { Language, Parser } from "web-tree-sitter";
+import fs from "node:fs";
+import { URI } from "vscode-uri";
 import { collectErrors } from "./diagnostics.js";
 import { lintSemantic } from "./semantic-linter.js";
 import { createDebounceTimer } from "./utils/debounce.js";
@@ -12,6 +14,27 @@ let symbolIndex: SymbolIndex | null = null;
 
 export function setParser(p: Parser): void {
   parser = p;
+}
+
+/**
+ * Re-index a closed file from disk when it still exists so cross-file symbols
+ * stay available; remove it from `index` only if missing or non-file URI.
+ */
+export function reindexOrRemoveClosedFile(uri: string, index: SymbolIndex): void {
+  if (uri.startsWith("file:") && parser) {
+    try {
+      const fsPath = URI.parse(uri).fsPath;
+      const diskText = fs.readFileSync(fsPath, "utf8");
+      const tree = parser.parse(diskText);
+      if (tree) {
+        index.updateFile(uri, tree.rootNode, diskText);
+        return;
+      }
+    } catch {
+      // File deleted or unreadable — remove below
+    }
+  }
+  index.removeFile(uri);
 }
 
 /**
@@ -93,9 +116,8 @@ export function setupDocuments(
       diagnostics: [],
     });
 
-    // Per D-06: Remove symbols when document closes
     if (symbolIndex) {
-      symbolIndex.removeFile(event.document.uri);
+      reindexOrRemoveClosedFile(event.document.uri, symbolIndex);
     }
   });
 

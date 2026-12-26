@@ -191,3 +191,96 @@ export function getAncestorsAtPosition(
   }
   return chain;
 }
+
+const STEP_CONTAINER_TYPES: ReadonlySet<string> = new Set([
+  NODE_TYPES.data_step,
+  NODE_TYPES.proc_generic_step,
+  NODE_TYPES.proc_step,
+  NODE_TYPES.macro_definition,
+  NODE_TYPES.rsubmit_block,
+]);
+
+function isClosedStepContainer(node: SyntaxNode): boolean {
+  if (node.type === NODE_TYPES.data_step) {
+    return node.children.some(c => !c.isNamed && c.type === "run");
+  }
+  if (node.type === NODE_TYPES.proc_generic_step) {
+    return node.children.some(c => !c.isNamed && (c.type === "run" || c.type === "quit"));
+  }
+  if (node.type === NODE_TYPES.proc_step) {
+    const inner = node.children.find(c => c.type === NODE_TYPES.proc_generic_step);
+    return inner ? isClosedStepContainer(inner) : false;
+  }
+  if (node.type === NODE_TYPES.macro_definition) {
+    return node.children.some(c => !c.isNamed && c.type === "%mend");
+  }
+  if (node.type === NODE_TYPES.rsubmit_block) {
+    return node.children.some(c => !c.isNamed && c.type === "endrsubmit");
+  }
+  return false;
+}
+
+/**
+ * Recover completion ancestors when the cursor sits after trailing whitespace
+ * or at EOF outside the parsed AST range of an unterminated statement/step.
+ */
+export function getAncestorsForCompletion(
+  rootNode: SyntaxNode,
+  row: number,
+  column: number,
+  docText: string,
+): SyntaxNode[] {
+  const direct = getAncestorsAtPosition(rootNode, row, column);
+  if (direct.length > 0 && direct[0].type !== NODE_TYPES.source_file && !direct[0].isMissing) {
+    return direct;
+  }
+
+  const lines = docText.split(/\r?\n/);
+  if (row < 0 || row >= lines.length) return direct;
+
+  let probeRow = row;
+  let probeCol = Math.min(column, lines[row].length) - 1;
+
+  // Walk backward to the nearest non-whitespace character before the cursor.
+  while (probeRow >= 0) {
+    const line = lines[probeRow] ?? "";
+    while (probeCol >= 0 && /\s/.test(line[probeCol])) {
+      probeCol--;
+    }
+    if (probeCol >= 0) break;
+    probeRow--;
+    if (probeRow >= 0) {
+      probeCol = (lines[probeRow] ?? "").length - 1;
+    }
+  }
+
+  if (probeRow < 0 || probeCol < 0) return direct;
+
+  const recovered = getAncestorsAtPosition(rootNode, probeRow, probeCol);
+  if (recovered.length === 0) return direct;
+
+  // If the previous token belonged to a standalone run;/quit; or a closed step,
+  // filter up to any still-open outer macro/rsubmit container (or global root).
+  if (recovered.some(n => n.type === "run_statement" || n.type === "quit_statement")) {
+    const outerIdx = recovered.findIndex(
+      n => (n.type === NODE_TYPES.macro_definition || n.type === NODE_TYPES.rsubmit_block) && !isClosedStepContainer(n),
+    );
+    return outerIdx >= 0 ? recovered.slice(outerIdx) : [rootNode];
+  }
+
+  for (let i = 0; i < recovered.length; i++) {
+    const n = recovered[i];
+    if (STEP_CONTAINER_TYPES.has(n.type) && isClosedStepContainer(n)) {
+      // Previous step is finished; keep only an enclosing unclosed container if one exists.
+      const outerIdx = recovered.findIndex(
+        (anc, idx) =>
+          idx > i &&
+          (anc.type === NODE_TYPES.macro_definition || anc.type === NODE_TYPES.rsubmit_block) &&
+          !isClosedStepContainer(anc),
+      );
+      return outerIdx >= 0 ? recovered.slice(outerIdx) : [rootNode];
+    }
+  }
+
+  return recovered;
+}

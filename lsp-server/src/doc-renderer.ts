@@ -10,7 +10,27 @@ import type {
   PubsdataProcedureFile,
   PubsdataStatement,
   PubsdataArg,
+  SupportSiteInformation,
 } from "./catalog-provider.js";
+
+/** Build a clickable SAS Help Center documentation URL from pubsdata metadata. */
+export function buildSupportSiteUrl(
+  info?: SupportSiteInformation,
+  targetFile?: string,
+  targetFragment?: string,
+): string | undefined {
+  if (!info?.docsetId || !info?.docsetVersion) return undefined;
+  const file = targetFile || info.docsetTargetFile;
+  if (!file) return undefined;
+  let url =
+    `https://documentation.sas.com/?docsetId=${encodeURIComponent(info.docsetId)}` +
+    `&docsetVersion=${encodeURIComponent(info.docsetVersion)}` +
+    `&docsetTarget=${encodeURIComponent(file)}`;
+  if (targetFragment) {
+    url += `#${encodeURIComponent(targetFragment)}`;
+  }
+  return url;
+}
 
 const HTML_NAMED_ENTITIES: Record<string, string> = {
   lt: "<",
@@ -50,6 +70,7 @@ export function decodeHtmlEntities(text: string): string {
  */
 export function cleanDocText(raw: string): string {
   return decodeHtmlEntities(raw)
+    .replace(/\r\n?/g, "\n")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<(?:i|em)>([\s\S]*?)<\/(?:i|em)>/gi, "*$1*")
     .replace(/<(?:b|strong)>([\s\S]*?)<\/(?:b|strong)>/gi, "**$1**")
@@ -66,6 +87,7 @@ export function cleanDocText(raw: string): string {
  */
 export function cleanSyntaxHelp(raw: string): string {
   let s = decodeHtmlEntities(raw)
+    .replace(/\r\n?/g, "\n")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<\/?(?:i|b|em|strong|sub|sup|code)\s*>/gi, "");
 
@@ -136,6 +158,11 @@ export function renderFunctionHover(
   if (entry.returnType && entry.returnType !== "any") {
     lines.push(`**Returns:** ${entry.returnType}`);
   }
+  const docUrl = buildSupportSiteUrl(pub?.supportSiteInformation);
+  if (docUrl) {
+    lines.push("");
+    lines.push(`[SAS Documentation](${docUrl})`);
+  }
   return lines.join("\n").trim();
 }
 
@@ -179,10 +206,18 @@ export function renderProcHover(
     lines.push("");
   }
 
+  const docUrl = buildSupportSiteUrl(pub?.supportSiteInformation, procHeader?.supportSiteTargetFile);
+  if (docUrl) {
+    lines.push(`[SAS Documentation](${docUrl})`);
+  }
+
   return lines.join("\n").trim();
 }
 
-export function renderStatementHover(stmt: PubsdataStatement): string {
+export function renderStatementHover(
+  stmt: PubsdataStatement,
+  procSupportSite?: SupportSiteInformation,
+): string {
   const lines: string[] = [];
   lines.push(`### ${decodeHtmlEntities(stmt.name ?? "statement")} *(statement)*`);
   lines.push("");
@@ -202,16 +237,31 @@ export function renderStatementHover(stmt: PubsdataStatement): string {
     renderArgList(stmt.arguments, lines, 0);
     lines.push("");
   }
+  const docUrl = buildSupportSiteUrl(
+    stmt.supportSiteInformation ?? procSupportSite,
+    stmt.supportSiteTargetFile,
+  );
+  if (docUrl) {
+    lines.push(`[SAS Documentation](${docUrl})`);
+  }
   return lines.join("\n").trim();
 }
 
-export function renderOptionHover(name: string, help: string, kindLabel: string): string {
+export function renderOptionHover(
+  name: string,
+  help: string,
+  kindLabel: string,
+  docUrl?: string,
+): string {
   const lines: string[] = [];
   lines.push(`### ${decodeHtmlEntities(name)} *(${kindLabel})*`);
   lines.push("");
   if (help) {
     lines.push(cleanDocText(help));
     lines.push("");
+  }
+  if (docUrl) {
+    lines.push(`[SAS Documentation](${docUrl})`);
   }
   return lines.join("\n").trim();
 }

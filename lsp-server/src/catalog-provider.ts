@@ -116,6 +116,13 @@ interface ServerDataProcedureFile {
   };
 }
 
+/** Upstream SAS Help Center link metadata present in pubsdata JSON. */
+export interface SupportSiteInformation {
+  docsetId?: string;
+  docsetVersion?: string;
+  docsetTargetFile?: string;
+}
+
 /** A recursive pubsdata argument (procedures, statements, function syntax). */
 export interface PubsdataArg {
   name?: string;
@@ -128,6 +135,7 @@ export interface PubsdataArg {
   followsDelimiter?: string;
   placeholder?: boolean;
   arguments?: PubsdataArg[];
+  supportSiteTargetFragment?: string;
 }
 
 /** A `pubsdata/Statements/en/*.json` or `pubsdata/Procedures/en/*.json` item. */
@@ -137,6 +145,8 @@ export interface PubsdataStatement {
   description?: string;
   help?: string;
   arguments?: PubsdataArg[];
+  supportSiteInformation?: SupportSiteInformation;
+  supportSiteTargetFile?: string;
 }
 
 /** A `pubsdata/Procedures/en/*.json` file (single object, not a list). */
@@ -144,6 +154,7 @@ export interface PubsdataProcedureFile {
   name?: string;
   interactive?: boolean;
   statements?: PubsdataStatement[];
+  supportSiteInformation?: SupportSiteInformation;
 }
 
 /** A `pubsdata/Functions/en/base.json|macro.json` (bare array). */
@@ -151,6 +162,7 @@ export interface PubsdataFunction {
   name?: string;
   description?: string;
   syntax?: { help?: string; arguments?: PubsdataArg[] };
+  supportSiteInformation?: SupportSiteInformation;
 }
 
 // ---------------------------------------------------------------------------

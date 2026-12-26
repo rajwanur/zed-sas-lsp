@@ -6,6 +6,10 @@ import path from "node:path";
 import { SymbolIndex } from "../src/symbol-index.js";
 import { findNodeAtPosition } from "../src/analysis/ast-helpers.js";
 import { SYMBOL_KINDS } from "../src/analysis/node-types.js";
+import { reindexOrRemoveClosedFile, setParser } from "../src/documents.js";
+import { URI } from "vscode-uri";
+import fs from "node:fs";
+import os from "node:os";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -346,6 +350,34 @@ describe("SymbolIndex", () => {
       // Each has correct URI
       expect(index.lookup("fileAMacro")[0].uri).toBe("file:///a.sas");
       expect(index.lookup("fileBVar")[0].uri).toBe("file:///b.sas");
+    });
+
+    it("preserves workspace symbols from disk when an existing file closes in the editor", () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sas-close-test-"));
+      const filePath = path.join(tmpDir, "macros.sas");
+      const diskCode = "%macro disk_macro;\n%mend disk_macro;\n";
+      fs.writeFileSync(filePath, diskCode, "utf8");
+      const uri = URI.file(filePath).toString();
+
+      try {
+        const index = new SymbolIndex();
+        setParser(parser);
+
+        const tree = parser.parse(diskCode)!;
+        index.updateFile(uri, tree.rootNode, diskCode);
+        expect(index.lookup("disk_macro").length).toBe(1);
+
+        // Closing while file still exists on disk re-indexes instead of deleting.
+        reindexOrRemoveClosedFile(uri, index);
+        expect(index.lookup("disk_macro").length).toBe(1);
+
+        // Deleting the file then closing removes it from the index.
+        fs.unlinkSync(filePath);
+        reindexOrRemoveClosedFile(uri, index);
+        expect(index.lookup("disk_macro").length).toBe(0);
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
     });
   });
 });
