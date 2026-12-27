@@ -1,5 +1,8 @@
 use std::path::PathBuf;
-use zed_extension_api as zed;
+use zed_extension_api::{
+    self as zed, settings::LspSettings, serde_json, CodeLabel, CodeLabelSpan,
+    lsp::{Completion, CompletionKind, Symbol, SymbolKind},
+};
 use zed::{EnvVars, LanguageServerId, Result, Worktree};
 
 const EXTENSION_ID: &str = "sas";
@@ -117,11 +120,27 @@ fn prune_old_release_dirs(keep_dir: &str) {
     }
 }
 
+/// Parse a semver tuple `(major, minor, patch)` from a release directory name
+/// such as `sas-lsp-server-v0.10.0` or `sas-lsp-server-0.4.0`.
+fn parse_release_semver(dir_name: &str) -> Option<(u64, u64, u64)> {
+    let raw = dir_name.strip_prefix(VERSION_DIR_PREFIX)?;
+    let trimmed = raw.strip_prefix('v').unwrap_or(raw);
+    let mut parts = trimmed.split('.');
+    let major = parts.next()?.parse::<u64>().ok()?;
+    let minor = parts.next()?.parse::<u64>().ok()?;
+    let patch_raw = parts.next()?;
+    let patch_digits: String = patch_raw.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let patch = patch_digits.parse::<u64>().ok()?;
+    Some((major, minor, patch))
+}
+
+type ReleaseCandidate = (Option<(u64, u64, u64)>, String);
+
 /// Find an already-extracted cached release directory inside the extension work
-/// dir, returning the relative path to `dist/server.js` if present.
+/// dir, preferring the highest parsed semver version.
 fn find_cached_release_entry() -> Option<String> {
     let entries = std::fs::read_dir(".").ok()?;
-    let mut candidates: Vec<String> = entries
+    let mut candidates: Vec<ReleaseCandidate> = entries
         .flatten()
         .filter_map(|entry| {
             let name = entry.file_name().into_string().ok()?;
@@ -132,14 +151,15 @@ fn find_cached_release_entry() -> Option<String> {
             }
             let entry_rel = format!("{name}/dist/server.js");
             if std::fs::metadata(&entry_rel).is_ok_and(|m| m.is_file()) {
-                Some(entry_rel)
+                let ver = parse_release_semver(&name);
+                Some((ver, entry_rel))
             } else {
                 None
             }
         })
         .collect();
-    candidates.sort();
-    candidates.pop()
+    candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    candidates.pop().map(|(_, rel)| rel)
 }
 
 struct SasExtension {
@@ -291,13 +311,213 @@ impl zed::Extension for SasExtension {
         language_server_id: &LanguageServerId,
         worktree: &Worktree,
     ) -> Result<zed::Command> {
+        let lsp_settings = LspSettings::for_worktree(language_server_id.as_ref(), worktree).ok();
+        let binary_settings = lsp_settings.as_ref().and_then(|s| s.binary.as_ref());
+
+        let env: EnvVars = binary_settings
+            .and_then(|b| b.env.as_ref())
+            .map(|map| map.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+            .unwrap_or_default();
+
+        if let Some(path) = binary_settings
+            .and_then(|b| b.path.as_ref())
+            .filter(|p| !p.is_empty())
+        {
+            let args = binary_settings
+                .and_then(|b| b.arguments.clone())
+                .unwrap_or_else(|| vec!["--stdio".to_string()]);
+            return Ok(zed::Command {
+                command: path.clone(),
+                args,
+                env,
+            });
+        }
+
         let server_abs = self.resolve_server_path(language_server_id, worktree)?;
+        let mut args = vec![server_abs, "--stdio".to_string()];
+        if let Some(extra) = binary_settings.and_then(|b| b.arguments.as_ref()) {
+            args.extend(extra.iter().cloned());
+        }
 
         Ok(zed::Command {
             command: zed::node_binary_path()?,
-            args: vec![server_abs, "--stdio".to_string()],
-            env: Default::default(),
+            args,
+            env,
         })
+    }
+
+    fn language_server_initialization_options(
+        &mut self,
+        language_server_id: &LanguageServerId,
+        worktree: &Worktree,
+    ) -> Result<Option<serde_json::Value>> {
+        let opts = LspSettings::for_worktree(language_server_id.as_ref(), worktree)
+            .ok()
+            .and_then(|s| s.initialization_options);
+        Ok(opts)
+    }
+
+    fn language_server_workspace_configuration(
+        &mut self,
+        language_server_id: &LanguageServerId,
+        worktree: &Worktree,
+    ) -> Result<Option<serde_json::Value>> {
+        let settings = LspSettings::for_worktree(language_server_id.as_ref(), worktree)
+            .ok()
+            .and_then(|s| s.settings);
+        Ok(settings)
+    }
+
+    fn label_for_completion(
+        &self,
+        _language_server_id: &LanguageServerId,
+        completion: Completion,
+    ) -> Option<CodeLabel> {
+        let label = completion.label.as_str();
+        let kind = completion.kind?;
+
+        match kind {
+            CompletionKind::Class => {
+                // Highlight PROC names using SAS grammar: `proc <NAME>;`
+                let code = format!("proc {label};");
+                let start = "proc ".len();
+                let end = start + label.len();
+                Some(CodeLabel {
+                    spans: vec![CodeLabelSpan::code_range(0..end)],
+                    filter_range: (start..end).into(),
+                    code,
+                })
+            }
+            CompletionKind::Module => {
+                let code = format!("libname {label};");
+                let start = "libname ".len();
+                let end = start + label.len();
+                Some(CodeLabel {
+                    spans: vec![CodeLabelSpan::code_range(start..end)],
+                    filter_range: (0..label.len()).into(),
+                    code,
+                })
+            }
+            CompletionKind::Function | CompletionKind::Method => {
+                let detail = completion.detail.as_deref().unwrap_or("");
+                let is_macro = label.starts_with('%') || detail.starts_with('%');
+                let code = if is_macro {
+                    let clean = label.strip_prefix('%').unwrap_or(label);
+                    format!("%{clean}();")
+                } else {
+                    format!("{label}();")
+                };
+                let display_len = if is_macro && !label.starts_with('%') {
+                    label.len() + 1
+                } else {
+                    label.len()
+                };
+                let mut spans = vec![CodeLabelSpan::code_range(0..display_len)];
+                if !detail.is_empty() && detail.len() <= 60 {
+                    spans.push(CodeLabelSpan::literal(format!("  {detail}"), None));
+                }
+                let filter_start = if is_macro && !label.starts_with('%') { 1 } else { 0 };
+                Some(CodeLabel {
+                    spans,
+                    filter_range: (filter_start..display_len).into(),
+                    code,
+                })
+            }
+            CompletionKind::Variable => {
+                let is_macro_var = completion
+                    .detail
+                    .as_deref()
+                    .is_some_and(|d| d.contains("automatic") || d.contains("macro"));
+                let code = if is_macro_var && !label.starts_with('&') {
+                    format!("&{label}")
+                } else {
+                    label.to_string()
+                };
+                let mut spans = vec![CodeLabelSpan::code_range(0..code.len())];
+                if let Some(detail) = completion.detail.as_deref().filter(|d| !d.is_empty() && d.len() <= 48) {
+                    spans.push(CodeLabelSpan::literal(format!("  {detail}"), None));
+                }
+                let filter_start = if is_macro_var && !label.starts_with('&') { 1 } else { 0 };
+                Some(CodeLabel {
+                    spans,
+                    filter_range: (filter_start..code.len()).into(),
+                    code,
+                })
+            }
+            CompletionKind::Property => {
+                let mut spans = vec![CodeLabelSpan::literal(label.to_string(), Some("property".to_string()))];
+                if let Some(detail) = completion.detail.as_deref().filter(|d| !d.is_empty() && d.len() <= 48) {
+                    spans.push(CodeLabelSpan::literal(format!("  {detail}"), None));
+                }
+                Some(CodeLabel {
+                    spans,
+                    filter_range: (0..label.len()).into(),
+                    code: label.to_string(),
+                })
+            }
+            _ => None,
+        }
+    }
+
+    fn label_for_symbol(
+        &self,
+        _language_server_id: &LanguageServerId,
+        symbol: Symbol,
+    ) -> Option<CodeLabel> {
+        let name = symbol.name.as_str();
+        match symbol.kind {
+            SymbolKind::Function => {
+                let code = format!("%macro {name};");
+                let start = "%macro ".len();
+                let end = start + name.len();
+                Some(CodeLabel {
+                    spans: vec![CodeLabelSpan::code_range(0..end)],
+                    filter_range: (start..end).into(),
+                    code,
+                })
+            }
+            SymbolKind::Namespace => {
+                let code = format!("libname {name};");
+                let start = "libname ".len();
+                let end = start + name.len();
+                Some(CodeLabel {
+                    spans: vec![CodeLabelSpan::code_range(0..end)],
+                    filter_range: (start..end).into(),
+                    code,
+                })
+            }
+            SymbolKind::Struct => {
+                let code = format!("data {name};");
+                let start = "data ".len();
+                let end = start + name.len();
+                Some(CodeLabel {
+                    spans: vec![CodeLabelSpan::code_range(0..end)],
+                    filter_range: (start..end).into(),
+                    code,
+                })
+            }
+            SymbolKind::File => {
+                let code = format!("filename {name};");
+                let start = "filename ".len();
+                let end = start + name.len();
+                Some(CodeLabel {
+                    spans: vec![CodeLabelSpan::code_range(0..end)],
+                    filter_range: (start..end).into(),
+                    code,
+                })
+            }
+            SymbolKind::Method => {
+                let code = format!("start {name};");
+                let start = "start ".len();
+                let end = start + name.len();
+                Some(CodeLabel {
+                    spans: vec![CodeLabelSpan::code_range(0..end)],
+                    filter_range: (start..end).into(),
+                    code,
+                })
+            }
+            _ => None,
+        }
     }
 }
 

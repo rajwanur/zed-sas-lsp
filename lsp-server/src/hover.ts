@@ -3,7 +3,6 @@
  */
 
 import type { Hover, HoverParams, MarkupContent } from "vscode-languageserver/node.js";
-import type { Parser } from "web-tree-sitter";
 import type { TextDocuments, TextDocument } from "vscode-languageserver/node.js";
 import path from "node:path";
 import { SymbolIndex } from "./symbol-index.js";
@@ -12,6 +11,9 @@ import { identifyCursorSymbol } from "./analysis/cursor-symbol.js";
 import { findNodeAtPosition } from "./analysis/ast-helpers.js";
 import { resolveMacroVarInScope, resolveDataStepVariable } from "./analysis/local-symbols.js";
 import { nodeToRange, lspPosToTsPoint } from "./utils/position.js";
+import { withDocTree, type ParseSource } from "./document-store.js";
+import type { DatasetSchemaIndex } from "./analysis/dataset-schema.js";
+import type { IncludeGraph } from "./analysis/include-graph.js";
 import {
   PROC_CATALOG,
   FUNCTION_CATALOG,
@@ -136,29 +138,30 @@ export function handleHover(
   params: HoverParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
+  datasetSchemaIndex?: DatasetSchemaIndex,
+  includeGraph?: IncludeGraph,
 ): Hover | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
   const docText = doc.getText();
-  const tree = parser.parse(docText);
-  if (!tree) return null;
+  return withDocTree(doc, parseSource, (tree) => {
+    const tsPos = lspPosToTsPoint(params.position, docText);
+    const cursorNode = findNodeAtPosition(tree.rootNode, tsPos.row, tsPos.column);
 
-  const tsPos = lspPosToTsPoint(params.position, docText);
-  const cursorNode = findNodeAtPosition(tree.rootNode, tsPos.row, tsPos.column);
+    const cursor = identifyCursorSymbol(
+      params.position,
+      doc,
+      tree.rootNode,
+      symbolIndex,
+      datasetSchemaIndex,
+    );
+    if (!cursor) return null;
 
-  const cursor = identifyCursorSymbol(
-    params.position,
-    doc,
-    tree.rootNode,
-    symbolIndex,
-  );
-  if (!cursor) return null;
+    const data = loadCatalogData();
 
-  const data = loadCatalogData();
-
-  switch (cursor.kind) {
+    switch (cursor.kind) {
     case SYMBOL_KINDS.PROC: {
       const upper = cursor.name.toUpperCase();
       const entry: ProcEntry | undefined = PROC_CATALOG[upper];
@@ -601,14 +604,60 @@ export function handleHover(
         : dsEntries[0];
       if (preferred) {
         const fileName = path.basename(preferred.uri) || preferred.uri;
+        const details = [
+          `Created in \`${fileName}\` at line ${preferred.range.start.line + 1}`,
+        ];
+        if (datasetSchemaIndex) {
+          const cols = datasetSchemaIndex.getColumns(preferred.name, preferred.scope);
+          if (cols.length > 0) {
+            const preview = cols
+              .slice(0, 12)
+              .map(c => {
+                const meta = [c.type, c.format].filter(Boolean).join(", ");
+                return meta ? `\`${c.name}\` (${meta})` : `\`${c.name}\``;
+              })
+              .join(", ");
+            const suffix = cols.length > 12 ? `, … (+${cols.length - 12})` : "";
+            details.push(`**Columns (${cols.length}):** ${preview}${suffix}`);
+          }
+        }
         return buildHover(
           cursor.range,
-          renderUserSymbolHover(`${preferred.scope}.${preferred.name}`, "SAS dataset", [
-            `Created in \`${fileName}\` at line ${preferred.range.start.line + 1}`,
-          ]),
+          renderUserSymbolHover(`${preferred.scope}.${preferred.name}`, "SAS dataset", details),
         );
       }
       return null;
+    }
+
+    case SYMBOL_KINDS.FILENAME: {
+      const fnEntry = symbolIndex
+        .lookup(cursor.name)
+        .find(e => e.kind === SYMBOL_KINDS.FILENAME);
+      if (!fnEntry) return null;
+      const fileName = path.basename(fnEntry.uri) || fnEntry.uri;
+      const details = [`Declared in \`${fileName}\` at line ${fnEntry.range.start.line + 1}`];
+      const refPath = includeGraph?.getFilerefPath(cursor.name, params.textDocument.uri);
+      if (refPath) {
+        details.unshift(`Path: \`${refPath}\``);
+      }
+      return buildHover(
+        cursor.range,
+        renderUserSymbolHover(`FILENAME ${fnEntry.name}`, "file reference", details),
+      );
+    }
+
+    case SYMBOL_KINDS.IML_MODULE: {
+      const modEntry = symbolIndex
+        .lookup(cursor.name)
+        .find(e => e.kind === SYMBOL_KINDS.IML_MODULE);
+      if (!modEntry) return null;
+      const fileName = path.basename(modEntry.uri) || modEntry.uri;
+      return buildHover(
+        cursor.range,
+        renderUserSymbolHover(`START ${modEntry.name}`, "PROC IML module", [
+          `Defined in \`${fileName}\` at line ${modEntry.range.start.line + 1}`,
+        ]),
+      );
     }
 
     case SYMBOL_KINDS.TEMPLATE: {
@@ -651,6 +700,21 @@ export function handleHover(
     }
 
     case SYMBOL_KINDS.FORMAT: {
+      const stem = cursor.name.trim().toLowerCase().replace(/\d*(?:\.\d*)?\.?$/, "");
+      const userFmt = symbolIndex
+        .lookup(stem)
+        .find(e => e.kind === SYMBOL_KINDS.FORMAT);
+      if (userFmt) {
+        const fileName = path.basename(userFmt.uri) || userFmt.uri;
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(
+            `${userFmt.name}.`,
+            `custom PROC FORMAT ${userFmt.scope}`,
+            [`Defined in \`${fileName}\` at line ${userFmt.range.start.line + 1}`],
+          ),
+        );
+      }
       const hit = lookupFormatDoc(cursor.name, data);
       if (!hit) return null;
       return buildHover(
@@ -867,53 +931,78 @@ export function handleHover(
 
     case SYMBOL_KINDS.DATA_VARIABLE: {
       const info = resolveDataStepVariable(cursorNode, cursor.name);
-      if (!info) return null;
-      const details: string[] = [];
-      if (info.isFcmpParam) {
-        details.push(`Parameter of \`${info.stepLabel}\``);
-      }
-      if (info.isArray && info.arrayDecl) {
-        details.push(`Array: \`${info.arrayDecl}\``);
-      }
-      if (info.varType || info.length) {
-        const typeStr = info.varType ?? "";
-        const lenStr = info.length ? ` (\`${info.length}\`)` : "";
-        details.push(`Type: ${typeStr}${lenStr}`.trim());
-      }
-      if (info.format) {
-        details.push(`Format: \`${info.format}\``);
-      }
-      if (info.informat) {
-        details.push(`Informat: \`${info.informat}\``);
-      }
-      if (info.label) {
-        details.push(`Label: ${info.label}`);
-      }
-      if (info.retained) {
-        details.push(
-          `Retained${info.retainInitial ? ` (initial: \`${info.retainInitial}\`)` : ""}`,
+      if (info) {
+        const details: string[] = [];
+        if (info.isFcmpParam) {
+          details.push(`Parameter of \`${info.stepLabel}\``);
+        }
+        if (info.isArray && info.arrayDecl) {
+          details.push(`Array: \`${info.arrayDecl}\``);
+        }
+        if (info.varType || info.length) {
+          const typeStr = info.varType ?? "";
+          const lenStr = info.length ? ` (\`${info.length}\`)` : "";
+          details.push(`Type: ${typeStr}${lenStr}`.trim());
+        }
+        if (info.format) {
+          details.push(`Format: \`${info.format}\``);
+        }
+        if (info.informat) {
+          details.push(`Informat: \`${info.informat}\``);
+        }
+        if (info.label) {
+          details.push(`Label: ${info.label}`);
+        }
+        if (info.retained) {
+          details.push(
+            `Retained${info.retainInitial ? ` (initial: \`${info.retainInitial}\`)` : ""}`,
+          );
+        }
+        if (info.assignedLine !== undefined) {
+          const exprPart = info.assignedExpr ? `: \`${info.assignedExpr}\`` : "";
+          details.push(`Assigned at line ${info.assignedLine + 1} in \`${info.stepLabel}\`${exprPart}`);
+        } else if (info.declaredLine !== undefined) {
+          details.push(`Declared at line ${info.declaredLine + 1} in \`${info.stepLabel}\``);
+        }
+        const subtitle = info.isArray
+          ? "DATA step array"
+          : info.isFcmpParam
+            ? "FCMP parameter"
+            : "DATA step variable";
+        return buildHover(
+          cursor.range,
+          renderUserSymbolHover(info.name, subtitle, details),
         );
       }
-      if (info.assignedLine !== undefined) {
-        const exprPart = info.assignedExpr ? `: \`${info.assignedExpr}\`` : "";
-        details.push(`Assigned at line ${info.assignedLine + 1} in \`${info.stepLabel}\`${exprPart}`);
-      } else if (info.declaredLine !== undefined) {
-        details.push(`Declared at line ${info.declaredLine + 1} in \`${info.stepLabel}\``);
+
+      if (datasetSchemaIndex) {
+        const activeDs = datasetSchemaIndex.resolveActiveDatasetForNode(tree.rootNode, cursorNode);
+        const col = activeDs
+          ? datasetSchemaIndex.getColumn(activeDs.dataset, cursor.name, activeDs.library)
+          : undefined;
+        if (col) {
+          const details: string[] = [];
+          if (col.type || col.length) {
+            details.push(`Type: ${col.type ?? ""}${col.length ? ` (\`${col.length}\`)` : ""}`.trim());
+          }
+          if (col.format) details.push(`Format: \`${col.format}\``);
+          if (col.informat) details.push(`Informat: \`${col.informat}\``);
+          if (col.label) details.push(`Label: ${col.label}`);
+          const fileName = path.basename(col.uri) || col.uri;
+          details.push(`From dataset \`${col.datasetKey}\` (\`${fileName}\`:${col.range.start.line + 1})`);
+          return buildHover(
+            cursor.range,
+            renderUserSymbolHover(col.name, "dataset column", details),
+          );
+        }
       }
-      const subtitle = info.isArray
-        ? "DATA step array"
-        : info.isFcmpParam
-          ? "FCMP parameter"
-          : "DATA step variable";
-      return buildHover(
-        cursor.range,
-        renderUserSymbolHover(info.name, subtitle, details),
-      );
+      return null;
     }
 
     default:
       return null;
   }
+  });
 }
 
 function renderCustomMacroHover(

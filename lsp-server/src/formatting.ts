@@ -5,13 +5,16 @@
 import type {
   DocumentFormattingParams,
   DocumentRangeFormattingParams,
+  FormattingOptions,
   TextEdit,
   TextDocuments,
   TextDocument,
 } from "vscode-languageserver/node.js";
-import type { Parser, Node as SyntaxNode } from "web-tree-sitter";
+import type { Node as SyntaxNode } from "web-tree-sitter";
 import { NODE_TYPES } from "./analysis/node-types.js";
 import { findNodesByType } from "./analysis/ast-helpers.js";
+import { withDocTree, type ParseSource } from "./document-store.js";
+import { configManager } from "./config.js";
 
 /** Node types that trigger block indentation (matching indents.scm). */
 const BLOCK_NODE_TYPES: ReadonlySet<string> = new Set([
@@ -164,21 +167,119 @@ function setLineDepth(ctx: IndentContext, line: number, depth: number): void {
   }
 }
 
+function buildIndentUnit(tabSize: number, insertSpaces: boolean): string {
+  return insertSpaces ? " ".repeat(tabSize) : "\t";
+}
+
+function applyKeywordCaseEdits(
+  rootNode: SyntaxNode,
+  lines: string[],
+  verbatimRanges: Set<number>,
+  keywordCase: "preserve" | "upper" | "lower",
+): TextEdit[] {
+  if (keywordCase === "preserve") return [];
+  const edits: TextEdit[] = [];
+  const seen = new Set<string>();
+  const transform = (s: string) =>
+    keywordCase === "upper" ? s.toUpperCase() : s.toLowerCase();
+
+  function walk(node: SyntaxNode): void {
+    if (node.type === "ERROR" || COMMENT_NODE_TYPES.has(node.type)) return;
+    if (node.type === "single_quoted_string" || node.type === "double_quoted_string") return;
+    if (verbatimRanges.has(node.startPosition.row)) return;
+
+    const isKeywordToken =
+      (!node.isNamed && /^[a-zA-Z%][a-zA-Z0-9_]*$/.test(node.type)) ||
+      node.type === NODE_TYPES.proc_statement_keyword ||
+      node.type === NODE_TYPES.global_statement_keyword;
+
+    if (isKeywordToken && node.startPosition.row === node.endPosition.row) {
+      const orig = node.text;
+      const target = transform(orig);
+      if (orig !== target) {
+        const line = node.startPosition.row;
+        const startChar = node.startPosition.column;
+        const endChar = node.endPosition.column;
+        const key = `${line}:${startChar}:${endChar}`;
+        if (!seen.has(key) && lines[line]?.slice(startChar, endChar) === orig) {
+          seen.add(key);
+          edits.push({
+            range: {
+              start: { line, character: startChar },
+              end: { line, character: endChar },
+            },
+            newText: target,
+          });
+        }
+      }
+      return;
+    }
+
+    for (const ch of node.children) walk(ch);
+  }
+
+  walk(rootNode);
+  return edits;
+}
+
 /**
- * Compute full-document formatting edits (indentation + alignment).
+ * Compute full-document formatting edits (indentation, alignment, whitespace, final newline, keyword case).
  */
 function formatDocumentAllEdits(
   doc: TextDocument,
-  parser: Parser,
-  tabSizeOpt?: number,
+  parseSource: ParseSource,
+  options?: Partial<FormattingOptions>,
 ): TextEdit[] | null {
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
+  const fmtCfg = configManager.get().formatting;
+  const tabSize = clampTabSize(options?.tabSize);
+  const insertSpaces = options?.insertSpaces !== false;
 
-  const tabSize = clampTabSize(tabSizeOpt);
-  const indentEdits = computeIndentEdits(tree.rootNode, text, tabSize);
-  return computeAlignmentEdits(tree.rootNode, text, indentEdits, tabSize);
+  return withDocTree(doc, parseSource, (tree) => {
+    const indentEdits = computeIndentEdits(tree.rootNode, text, tabSize, insertSpaces);
+    let edits =
+      insertSpaces && fmtCfg.alignEquals
+        ? computeAlignmentEdits(tree.rootNode, text, indentEdits, tabSize)
+        : indentEdits;
+
+    const lines = text.split(/\r?\n/);
+    const verbatimRanges = collectVerbatimRanges(tree.rootNode);
+
+    if (fmtCfg.keywordCase !== "preserve") {
+      const kwEdits = applyKeywordCaseEdits(tree.rootNode, lines, verbatimRanges, fmtCfg.keywordCase);
+      edits = [...edits, ...kwEdits];
+    }
+
+    if (options?.trimTrailingWhitespace) {
+      for (let i = 0; i < lines.length; i++) {
+        if (verbatimRanges.has(i)) continue;
+        const line = lines[i];
+        const trimmed = line.replace(/[ \t]+$/, "");
+        if (trimmed.length < line.length) {
+          edits.push({
+            range: {
+              start: { line: i, character: trimmed.length },
+              end: { line: i, character: line.length },
+            },
+            newText: "",
+          });
+        }
+      }
+    }
+
+    if (options?.insertFinalNewline && text.length > 0 && !text.endsWith("\n")) {
+      const lastLine = lines.length - 1;
+      edits.push({
+        range: {
+          start: { line: lastLine, character: lines[lastLine].length },
+          end: { line: lastLine, character: lines[lastLine].length },
+        },
+        newText: "\n",
+      });
+    }
+
+    return edits;
+  });
 }
 
 /**
@@ -187,11 +288,11 @@ function formatDocumentAllEdits(
 export function handleFormat(
   params: DocumentFormattingParams,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
 ): TextEdit[] | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
-  return formatDocumentAllEdits(doc, parser, params.options?.tabSize);
+  return formatDocumentAllEdits(doc, parseSource, params.options);
 }
 
 /**
@@ -201,11 +302,11 @@ export function handleFormat(
 export function handleRangeFormat(
   params: DocumentRangeFormattingParams,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
 ): TextEdit[] | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
-  const allEdits = formatDocumentAllEdits(doc, parser, params.options?.tabSize);
+  const allEdits = formatDocumentAllEdits(doc, parseSource, params.options);
   if (!allEdits) return null;
 
   const startLine = params.range.start.line;
@@ -260,8 +361,10 @@ export function computeIndentEdits(
   rootNode: SyntaxNode,
   text: string,
   tabSize: number,
+  insertSpaces = true,
 ): TextEdit[] {
   tabSize = clampTabSize(tabSize);
+  const indentUnit = buildIndentUnit(tabSize, insertSpaces);
   const lines = text.split(/\r?\n/);
   const ctx: IndentContext = {
     lines,
@@ -295,7 +398,9 @@ export function computeIndentEdits(
 
       const origVisual = visualWidth(origWs, tabSize);
       const targetSpaces = Math.max(0, origVisual + delta);
-      const targetText = " ".repeat(targetSpaces);
+      const targetText = insertSpaces
+        ? " ".repeat(targetSpaces)
+        : "\t".repeat(Math.floor(targetSpaces / tabSize)) + " ".repeat(targetSpaces % tabSize);
       if (origWs !== targetText) {
         edits.push({
           range: {
@@ -309,8 +414,7 @@ export function computeIndentEdits(
     }
 
     const depth = ctx.indentMap.get(lineIdx) ?? 0;
-    const targetSpaces = depth * tabSize;
-    const targetText = " ".repeat(targetSpaces);
+    const targetText = indentUnit.repeat(depth);
 
     if (origWs !== targetText) {
       edits.push({

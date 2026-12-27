@@ -3,9 +3,13 @@ import {
   CompletionItem,
   CompletionItemKind,
   CompletionTriggerKind,
+  InsertTextFormat,
+  MarkupKind,
+  type CompletionList,
 } from "vscode-languageserver/node.js";
-import type { Parser } from "web-tree-sitter";
 import type { TextDocuments, TextDocument } from "vscode-languageserver/node.js";
+import fs from "node:fs";
+import path from "node:path";
 import { SymbolIndex } from "./symbol-index.js";
 import { NODE_TYPES, SYMBOL_KINDS } from "./analysis/node-types.js";
 import {
@@ -22,8 +26,12 @@ import {
   getProcStatementOptions,
   getGlobalStatementOptions,
 } from "./catalog-provider.js";
-import { getAncestorsForCompletion } from "./analysis/ast-helpers.js";
-import { collectDataStepVariables } from "./analysis/local-symbols.js";
+import { findNodeAtPosition, getAncestorsForCompletion } from "./analysis/ast-helpers.js";
+import {
+  collectDataStepVariables,
+  collectLocalMacroVariablesInScope,
+} from "./analysis/local-symbols.js";
+import type { DatasetSchemaIndex } from "./analysis/dataset-schema.js";
 import {
   classifyZone,
   enclosingStatementInfo,
@@ -31,6 +39,15 @@ import {
   type Zone,
 } from "./analysis/cursor-symbol.js";
 import { customMacroRegistry } from "./custom-macros.js";
+import { withDocTree, type ParseSource } from "./document-store.js";
+import { lspPosToTsPoint } from "./utils/position.js";
+import { uriToFsPath } from "./utils/uri.js";
+
+export interface CompletionOptions {
+  datasetSchemaIndex?: DatasetSchemaIndex;
+  snippetSupport?: boolean;
+  workspaceRoots?: string[];
+}
 
 function withTier(item: CompletionItem, tier: 0 | 1 | 2 | 3): CompletionItem {
   if (!item.sortText) {
@@ -45,34 +62,154 @@ const MACRO_DIRECTIVE_COMPLETIONS = [
   "if", "then", "else", "goto", "return", "abort", "symdel", "include",
 ];
 
+const COMMENT_SUPPRESS_TYPES: ReadonlySet<string> = new Set([
+  NODE_TYPES.block_comment,
+  NODE_TYPES.line_comment,
+  NODE_TYPES.macro_comment,
+]);
+
+/** Suggest relative `.sas` files and subdirectories inside `%INCLUDE "..."` or `FILENAME "..."`. */
+function getIncludePathCompletions(
+  doc: TextDocument,
+  position: { line: number; character: number },
+  workspaceRoots: string[],
+): CompletionItem[] | null {
+  const linePrefix = getLineText(doc, position).slice(0, position.character);
+  const m = linePrefix.match(/(?:^|[\s;])(?:%include|%inc|filename\s+[a-zA-Z_][a-zA-Z0-9_]*)\s+['"]([^'"]*)$/i);
+  if (!m) return null;
+
+  const typed = m[1];
+  const fsPath = uriToFsPath(doc.uri);
+  const baseDirs: string[] = [];
+  if (fsPath) baseDirs.push(path.dirname(fsPath));
+  for (const r of workspaceRoots) {
+    const rf = r.startsWith("file:") ? uriToFsPath(r) : r;
+    if (rf && !baseDirs.includes(rf)) baseDirs.push(rf);
+  }
+
+  const slashIdx = Math.max(typed.lastIndexOf("/"), typed.lastIndexOf("\\"));
+  const subDir = slashIdx >= 0 ? typed.slice(0, slashIdx + 1) : "";
+  const items: CompletionItem[] = [];
+  const seen = new Set<string>();
+
+  for (const base of baseDirs) {
+    const targetDir = path.resolve(base, subDir || ".");
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(targetDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith(".")) continue;
+      if (entry.isDirectory()) {
+        const label = `${entry.name}/`;
+        if (seen.has(label.toLowerCase())) continue;
+        seen.add(label.toLowerCase());
+        items.push(
+          withTier(
+            {
+              label,
+              kind: CompletionItemKind.Folder,
+              detail: "directory",
+              data: { type: "path", name: label },
+            },
+            0,
+          ),
+        );
+      } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".sas")) {
+        if (seen.has(entry.name.toLowerCase())) continue;
+        seen.add(entry.name.toLowerCase());
+        items.push(
+          withTier(
+            {
+              label: entry.name,
+              kind: CompletionItemKind.File,
+              detail: "SAS source file",
+              data: { type: "path", name: entry.name },
+            },
+            0,
+          ),
+        );
+      }
+    }
+  }
+  return items;
+}
+
+/**
+ * Return an LSP 3.17 CompletionList (preferred by `server.ts`).
+ */
+export function handleCompletionList(
+  params: CompletionParams,
+  symbolIndex: SymbolIndex,
+  documents: TextDocuments<TextDocument>,
+  parseSource: ParseSource,
+  options?: CompletionOptions,
+): CompletionList | null {
+  const items = handleCompletion(params, symbolIndex, documents, parseSource, options);
+  if (!items) return null;
+  return { isIncomplete: false, items };
+}
+
 /**
  * Completion handler routing by trigger character:
- * `&` -> macro vars, `%` -> user macros + directives + macro functions,
- * `.` -> datasets, `(` -> null (defer to signature help), default -> zone-filtered.
+ * `&` -> scope-aware macro vars, `%` -> user macros + directives + macro functions,
+ * `.` -> datasets/tagsets/hash methods, `(` -> null (defer to signature help),
+ * default -> zone-filtered (suppressed inside comments & single-quoted strings).
  */
 export function handleCompletion(
   params: CompletionParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
+  options?: CompletionOptions,
 ): CompletionItem[] | null {
   const triggerKind = params.context?.triggerKind;
   const triggerChar = params.context?.triggerCharacter;
+  const doc = documents.get(params.textDocument.uri);
 
   if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === "(") {
     return null;
   }
 
+  // Path completion inside %INCLUDE "..." / FILENAME ... "..."
+  if (doc) {
+    const pathItems = getIncludePathCompletions(
+      doc,
+      params.position,
+      options?.workspaceRoots ?? [],
+    );
+    if (pathItems && pathItems.length > 0) {
+      return pathItems;
+    }
+
+    // Suppress completions inside comments or single-quoted strings (unless explicit &/% trigger in tests).
+    const isExplicitMacroTrigger =
+      triggerKind === CompletionTriggerKind.TriggerCharacter &&
+      (triggerChar === "&" || triggerChar === "%");
+    if (!isExplicitMacroTrigger) {
+      const suppressed = withDocTree(doc, parseSource, (tree) => {
+        const pt = lspPosToTsPoint(params.position, doc.getText());
+        const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+        if (!node) return false;
+        if (COMMENT_SUPPRESS_TYPES.has(node.type)) return true;
+        if (node.type === NODE_TYPES.single_quoted_string) return true;
+        return false;
+      });
+      if (suppressed) return null;
+    }
+  }
+
   if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === "&") {
-    return getMacroVariableCompletions(symbolIndex);
+    return getMacroVariableCompletions(symbolIndex, doc, params.position, parseSource);
   }
 
   if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === "%") {
-    return getMacroCompletions(symbolIndex);
+    return getMacroCompletions(symbolIndex, options?.snippetSupport);
   }
 
   if (triggerKind === CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
-    const doc = documents.get(params.textDocument.uri);
     if (!doc) return null;
     const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
     if (/\bods\s+tagsets\.$/i.test(linePrefix)) {
@@ -83,14 +220,13 @@ export function handleCompletion(
     return getDatasetCompletions(doc, params.position, symbolIndex);
   }
 
-  const doc = documents.get(params.textDocument.uri);
   if (doc) {
     const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
     if (/(?:^|;)\s*proc\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
       return getProcNameCompletions();
     }
     if (/\b(?:call|%syscall)\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
-      const ctx = computeZoneAndProc(documents, params, parser);
+      const ctx = computeZoneAndProc(documents, params, parseSource, options?.datasetSchemaIndex);
       return getCallRoutineCompletions(ctx.procName?.toUpperCase() === "IML");
     }
     if (/^\s*ods\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
@@ -108,7 +244,8 @@ export function handleCompletion(
     styleContext,
     isDataSetOptionContext,
     localDataVars,
-  } = computeZoneAndProc(documents, params, parser);
+    datasetColumns,
+  } = computeZoneAndProc(documents, params, parseSource, options?.datasetSchemaIndex);
   return getDefaultCompletions(
     zone,
     procName,
@@ -122,6 +259,8 @@ export function handleCompletion(
     params.position,
     symbolIndex,
     localDataVars,
+    datasetColumns,
+    options?.snippetSupport,
   );
 }
 
@@ -170,7 +309,8 @@ type StyleContext = "location" | "attribute" | "element" | null;
 function computeZoneAndProc(
   documents: TextDocuments<TextDocument>,
   params: CompletionParams,
-  parser: Parser,
+  parseSource: ParseSource,
+  datasetSchemaIndex?: DatasetSchemaIndex,
 ): {
   zone: Zone;
   procName?: string;
@@ -181,26 +321,33 @@ function computeZoneAndProc(
   styleContext?: StyleContext;
   isDataSetOptionContext?: boolean;
   localDataVars?: string[];
+  datasetColumns?: Array<{ name: string; type?: string; format?: string; label?: string; datasetKey: string }>;
 } {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return { zone: "global" };
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return { zone: "global" };
-  const ancestors = getAncestorsForCompletion(
-    tree.rootNode,
-    params.position.line,
-    params.position.character,
-    text,
-  );
-  const zone = classifyZone(ancestors);
-  const enclosingStep = ancestors.find(
-    n =>
-      n.type === NODE_TYPES.data_step ||
-      n.type === NODE_TYPES.fcmp_function_block ||
-      n.type === NODE_TYPES.fcmp_subroutine_block,
-  );
-  const localDataVars = enclosingStep ? collectDataStepVariables(enclosingStep) : [];
+  return (
+    withDocTree(doc, parseSource, (tree) => {
+      const ancestors = getAncestorsForCompletion(
+        tree.rootNode,
+        params.position.line,
+        params.position.character,
+        text,
+      );
+      const zone = classifyZone(ancestors);
+      const enclosingStep = ancestors.find(
+        n =>
+          n.type === NODE_TYPES.data_step ||
+          n.type === NODE_TYPES.fcmp_function_block ||
+          n.type === NODE_TYPES.fcmp_subroutine_block,
+      );
+      const localDataVars = enclosingStep ? collectDataStepVariables(enclosingStep) : [];
+      const datasetColumns = (() => {
+        if (!datasetSchemaIndex || ancestors.length === 0) return [];
+        const activeDs = datasetSchemaIndex.resolveActiveDatasetForNode(tree.rootNode, ancestors[0]);
+        if (!activeDs) return [];
+        return datasetSchemaIndex.getColumns(activeDs.dataset, activeDs.library);
+      })();
   let procName: string | undefined;
   if (zone === "proc") {
     if (ancestors.some(n => n.type === NODE_TYPES.gtl_define_block)) {
@@ -298,7 +445,10 @@ function computeZoneAndProc(
     styleContext,
     isDataSetOptionContext,
     localDataVars,
+    datasetColumns,
   };
+    }) ?? { zone: "global" }
+  );
 }
 
 export function handleResolve(item: CompletionItem): CompletionItem {
@@ -313,12 +463,54 @@ export function handleResolve(item: CompletionItem): CompletionItem {
     const entry = FUNCTION_CATALOG[data.name.toUpperCase()];
     if (entry) {
       item.detail = cleanDocText(entry.description);
-      item.documentation = formatFunctionDoc(entry);
+      item.documentation = { kind: MarkupKind.Markdown, value: formatFunctionDoc(entry) };
     }
   } else if (data?.type === "proc" && data.name) {
     const entry = PROC_CATALOG[data.name.toUpperCase()];
     if (entry) {
       item.detail = cleanDocText(entry.description);
+      item.documentation = { kind: MarkupKind.Markdown, value: cleanDocText(entry.description) };
+    }
+  } else if (data?.type === "iml_function" && data.name) {
+    const info = loadCatalogData().imlFunctions.get(data.name.toUpperCase());
+    if (info) {
+      item.detail = info.syntax;
+      item.documentation = {
+        kind: MarkupKind.Markdown,
+        value: `\`\`\`\n${info.syntax}\n\`\`\`\n\n${cleanDocText(info.description)}`,
+      };
+    }
+  } else if (data?.type === "iml_call_routine" && data.name) {
+    const info = loadCatalogData().imlCallRoutines.get(data.name.toUpperCase());
+    if (info) {
+      item.detail = info.syntax;
+      item.documentation = {
+        kind: MarkupKind.Markdown,
+        value: `\`\`\`\n${info.syntax}\n\`\`\`\n\n${cleanDocText(info.description)}`,
+      };
+    }
+  } else if (data?.type === "iml_statement" && data.name) {
+    const desc = loadCatalogData().imlStatements.get(data.name.toUpperCase());
+    if (desc) {
+      item.detail = desc;
+      item.documentation = { kind: MarkupKind.Markdown, value: cleanDocText(desc) };
+    }
+  } else if (data?.type === "javaobj_method" && data.name) {
+    const info = loadCatalogData().javaobjMethods.get(data.name.toUpperCase());
+    if (info) {
+      item.detail = info.syntax;
+      item.documentation = {
+        kind: MarkupKind.Markdown,
+        value: `\`\`\`\n${info.syntax}\n\`\`\`\n\n${cleanDocText(info.description)}`,
+      };
+    }
+  } else if (data?.type === "ods_suboption" && data.name) {
+    const dest = (data.stmtName ?? "").replace(/^ODS\s+/i, "").toUpperCase();
+    const list = loadCatalogData().odsOptionsSuboptions.get(dest);
+    const hit = list?.find(o => o.name.replace(/=+$/, "").toUpperCase() === data.name!.replace(/=+$/, "").toUpperCase());
+    if (hit) {
+      item.detail = hit.description;
+      item.documentation = { kind: MarkupKind.Markdown, value: cleanDocText(hit.description) };
     }
   } else if (data?.type === "macro_function" && data.name) {
     const catalogData = loadCatalogData();
@@ -327,9 +519,12 @@ export function handleResolve(item: CompletionItem): CompletionItem {
     const help = catalogData.macroFunctions.get(key) ?? catalogData.macroFunctions.get(`%${key}`);
     if (pub?.description || help) {
       item.detail = cleanDocText(pub?.description ?? help ?? "");
-      item.documentation = pub?.syntax?.help
-        ? cleanSyntaxHelp(pub.syntax.help)
-        : cleanDocText(help ?? "");
+      item.documentation = {
+        kind: MarkupKind.Markdown,
+        value: pub?.syntax?.help
+          ? `\`\`\`\n${cleanSyntaxHelp(pub.syntax.help)}\n\`\`\`\n\n${cleanDocText(pub.description ?? "")}`
+          : cleanDocText(help ?? ""),
+      };
     }
   } else if (data?.type === "statement" && data.name) {
     const catalogData = loadCatalogData();
@@ -342,9 +537,12 @@ export function handleResolve(item: CompletionItem): CompletionItem {
       catalogData.macroStatements.get(key);
     if (pubStmt?.description || flat) {
       item.detail = cleanDocText(pubStmt?.description ?? flat ?? "");
-      item.documentation = pubStmt?.help
-        ? cleanSyntaxHelp(pubStmt.help)
-        : cleanDocText(flat ?? "");
+      item.documentation = {
+        kind: MarkupKind.Markdown,
+        value: pubStmt?.help
+          ? `\`\`\`\n${cleanSyntaxHelp(pubStmt.help)}\n\`\`\`\n\n${cleanDocText(pubStmt.description ?? "")}`
+          : cleanDocText(flat ?? ""),
+      };
     }
   } else if (data?.type === "option" && data.name) {
     const catalogData = loadCatalogData();
@@ -537,10 +735,13 @@ export function handleResolve(item: CompletionItem): CompletionItem {
     }
   }
 
+  if (item.documentation && typeof item.documentation === "string") {
+    item.documentation = { kind: MarkupKind.Markdown, value: item.documentation };
+  }
   return item;
 }
 
-function getMacroCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
+function getMacroCompletions(symbolIndex: SymbolIndex, snippetSupport = false): CompletionItem[] {
   const items: CompletionItem[] = [];
   const seen = new Set<string>();
   const data = loadCatalogData();
@@ -550,15 +751,26 @@ function getMacroCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
     const lower = entry.name.toLowerCase();
     if (seen.has(lower)) continue;
     seen.add(lower);
-    const sig = (entry.params ?? [])
+    const params = entry.params ?? [];
+    const sig = params
       .map(p => (p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name))
       .join(", ");
-    items.push(withTier({
+    const item: CompletionItem = {
       label: entry.name,
+      labelDetails: {
+        detail: params.length > 0 ? `(${sig})` : undefined,
+        description: `macro · ${path.basename(entry.uri)}`,
+      },
       kind: CompletionItemKind.Function,
       detail: `%${entry.name}(${sig}) — ${entry.uri}:${entry.range.start.line + 1}`,
       data: { type: "macro", name: entry.name },
-    }, 1));
+    };
+    if (snippetSupport && params.length > 0) {
+      const snipArgs = params.map((p, idx) => `\${${idx + 1}:${p.name}}`).join(", ");
+      item.insertText = `${entry.name}(${snipArgs})`;
+      item.insertTextFormat = InsertTextFormat.Snippet;
+    }
+    items.push(withTier(item, 1));
   }
 
   // 1b. Configured custom macros (sas/setCustomMacros / initializationOptions.customMacros)
@@ -566,15 +778,26 @@ function getMacroCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
     const lower = cm.name.toLowerCase();
     if (seen.has(lower)) continue;
     seen.add(lower);
-    const sig = (cm.parameters ?? [])
+    const params = cm.parameters ?? [];
+    const sig = params
       .map(p => (p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name))
       .join(", ");
-    items.push(withTier({
+    const item: CompletionItem = {
       label: cm.name,
+      labelDetails: {
+        detail: params.length > 0 ? `(${sig})` : undefined,
+        description: "custom macro",
+      },
       kind: CompletionItemKind.Function,
       detail: `%${cm.name}(${sig})${cm.description ? ` — ${cm.description}` : ""}`,
       data: { type: "custom_macro", name: cm.name },
-    }, 1));
+    };
+    if (snippetSupport && params.length > 0) {
+      const snipArgs = params.map((p, idx) => `\${${idx + 1}:${p.name}}`).join(", ");
+      item.insertText = `${cm.name}(${snipArgs})`;
+      item.insertTextFormat = InsertTextFormat.Snippet;
+    }
+    items.push(withTier(item, 1));
   }
 
   // 2. Macro directives (%macro, %let, %do, ...)
@@ -756,35 +979,134 @@ function getOdsDestinationCompletions(): CompletionItem[] {
   return items;
 }
 
-function getMacroVariableCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
+function getMacroVariableCompletions(
+  symbolIndex: SymbolIndex,
+  doc?: TextDocument,
+  position?: { line: number; character: number },
+  parseSource?: ParseSource,
+): CompletionItem[] {
   const items: CompletionItem[] = [];
   const seen = new Set<string>();
 
-  for (const varEntry of [
-    ...symbolIndex.getSymbolsByKind(SYMBOL_KINDS.VARIABLE),
-    ...symbolIndex.getSymbolsByKind(SYMBOL_KINDS.PARAMETER),
-  ]) {
+  // Tier 0: Enclosing %MACRO scope parameters and local variables (no cross-macro leaks!)
+  if (doc && position && parseSource) {
+    const text = doc.getText();
+    const locals = withDocTree(doc, parseSource, (tree) => {
+      const pt = lspPosToTsPoint(position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      return collectLocalMacroVariablesInScope(tree.rootNode, node);
+    }) ?? [];
+
+    // Fallback when cursor sits inside an incomplete/ERROR `%macro ...` block
+    if (locals.length === 0) {
+      const lines = text.split(/\r?\n/);
+      let openMacroLine = -1;
+      let macroName = "";
+      let paramList = "";
+      for (let l = position.line; l >= 0; l--) {
+        const line = lines[l] ?? "";
+        if (l < position.line && /^\s*%mend\b/i.test(line)) break;
+        const mm = line.match(/^\s*%macro\s+([a-zA-Z_][a-zA-Z0-9_]*)(?:\s*\(([^)]*)\))?/i);
+        if (mm) {
+          openMacroLine = l;
+          macroName = mm[1];
+          paramList = mm[2] ?? "";
+          break;
+        }
+      }
+      if (openMacroLine >= 0) {
+        const seenFallback = new Set<string>();
+        for (const rawP of paramList.split(",")) {
+          const pm = rawP.trim().match(/^([a-zA-Z_][a-zA-Z0-9_]*)(?:\s*=\s*(.*))?$/);
+          if (pm && !seenFallback.has(pm[1].toLowerCase())) {
+            seenFallback.add(pm[1].toLowerCase());
+            locals.push({
+              name: pm[1],
+              kind: "parameter",
+              scopeName: macroName,
+              line: openMacroLine,
+              ...(pm[2]?.trim() ? { defaultValue: pm[2].trim() } : {}),
+            });
+          }
+        }
+        for (let l = openMacroLine + 1; l <= position.line; l++) {
+          const line = lines[l] ?? "";
+          const locMatch = line.match(/^\s*%local\s+([^;]+)/i);
+          if (locMatch) {
+            for (const tok of locMatch[1].split(/\s+/)) {
+              if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(tok) && !seenFallback.has(tok.toLowerCase())) {
+                seenFallback.add(tok.toLowerCase());
+                locals.push({ name: tok, kind: "local", scopeName: macroName, line: l });
+              }
+            }
+          }
+          const letMatch = line.match(/^\s*%let\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=/i);
+          if (letMatch && !seenFallback.has(letMatch[1].toLowerCase())) {
+            seenFallback.add(letMatch[1].toLowerCase());
+            locals.push({ name: letMatch[1], kind: "local", scopeName: macroName, line: l });
+          }
+        }
+      }
+    }
+
+    for (const lv of locals) {
+      const lower = lv.name.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      items.push(
+        withTier(
+          {
+            label: lv.name,
+            labelDetails: {
+              detail: lv.defaultValue ? `=${lv.defaultValue}` : lv.value ? `=${lv.value}` : undefined,
+              description: `${lv.kind} · %${lv.scopeName}`,
+            },
+            kind: CompletionItemKind.Variable,
+            detail: `${lv.kind} in %${lv.scopeName} (line ${lv.line + 1})`,
+            data: { type: "variable", name: lv.name },
+          },
+          0,
+        ),
+      );
+    }
+  }
+
+  // Tier 1: Workspace global macro variables (never leaking private parameters of unrelated macros!)
+  for (const varEntry of symbolIndex.getSymbolsByKind(SYMBOL_KINDS.VARIABLE)) {
+    if (varEntry.scope !== "global") continue;
     const lower = varEntry.name.toLowerCase();
     if (seen.has(lower)) continue;
     seen.add(lower);
-    const detail = `${varEntry.uri}:${varEntry.range.start.line + 1}`;
-    items.push({
-      label: varEntry.name,
-      kind: CompletionItemKind.Variable,
-      detail,
-      data: { type: "variable", name: varEntry.name },
-    });
+    items.push(
+      withTier(
+        {
+          label: varEntry.name,
+          labelDetails: { description: `global · ${path.basename(varEntry.uri)}` },
+          kind: CompletionItemKind.Variable,
+          detail: `${varEntry.uri}:${varEntry.range.start.line + 1}`,
+          data: { type: "variable", name: varEntry.name },
+        },
+        1,
+      ),
+    );
   }
 
+  // Tier 2: Built-in automatic macro variables
   for (const autoVar of AUTO_MACRO_VARS) {
     if (seen.has(autoVar.name.toLowerCase())) continue;
     seen.add(autoVar.name.toLowerCase());
-    items.push({
-      label: autoVar.name,
-      kind: CompletionItemKind.Variable,
-      detail: "(automatic)",
-      data: { type: "variable", name: autoVar.name },
-    });
+    items.push(
+      withTier(
+        {
+          label: autoVar.name,
+          labelDetails: { description: "automatic" },
+          kind: CompletionItemKind.Variable,
+          detail: "(automatic)",
+          data: { type: "variable", name: autoVar.name },
+        },
+        2,
+      ),
+    );
   }
 
   return items;
@@ -846,8 +1168,44 @@ function getDefaultCompletions(
   position?: { line: number; character: number },
   symbolIndex?: SymbolIndex,
   localDataVars?: string[],
+  datasetColumns?: Array<{ name: string; type?: string; format?: string; label?: string; datasetKey: string }>,
+  snippetSupport = false,
 ): CompletionItem[] {
   const items: CompletionItem[] = [];
+  const isNarrowContext = Boolean(
+    formatContext ||
+    styleContext ||
+    isDataSetOptionContext ||
+    isMacroDefOptions ||
+    stmtInfo?.afterEquals ||
+    stmtInfo?.insideParensOfOption,
+  );
+
+  // Dataset columns from upstream DATA/PROC SQL steps (Tier 0)
+  if (datasetColumns && datasetColumns.length > 0 && !formatContext && !styleContext && !isMacroDefOptions) {
+    const seenCols = new Set<string>();
+    for (const col of datasetColumns) {
+      const low = col.name.toLowerCase();
+      if (seenCols.has(low)) continue;
+      seenCols.add(low);
+      const meta = [col.type, col.format].filter(Boolean).join(", ");
+      items.push(
+        withTier(
+          {
+            label: col.name,
+            labelDetails: {
+              detail: meta ? ` ${meta}` : undefined,
+              description: col.datasetKey,
+            },
+            kind: CompletionItemKind.Field,
+            detail: col.label ? `${col.datasetKey} — ${col.label}` : `Column of ${col.datasetKey}`,
+            data: { type: "column", name: col.name },
+          },
+          0,
+        ),
+      );
+    }
+  }
 
   // Stage 13: local DATA step variables, LIBNAME/built-in libraries, user FCMP functions
   if (localDataVars && localDataVars.length > 0) {
@@ -899,48 +1257,58 @@ function getDefaultCompletions(
     }
     for (const fn of symbolIndex.getSymbolsByKind(SYMBOL_KINDS.FCMP_FUNCTION)) {
       const sig = (fn.params ?? []).map(p => p.name).join(", ");
-      items.push(
-        withTier(
-          {
-            label: fn.name,
-            kind: CompletionItemKind.Function,
-            detail: `User FCMP ${fn.scope}: ${fn.name}(${sig})`,
-            data: { type: "fcmp_function", name: fn.name },
-          },
-          0,
-        ),
-      );
+      const item: CompletionItem = {
+        label: fn.name,
+        labelDetails: { detail: `(${sig})`, description: `FCMP ${fn.scope}` },
+        kind: CompletionItemKind.Function,
+        detail: `User FCMP ${fn.scope}: ${fn.name}(${sig})`,
+        data: { type: "fcmp_function", name: fn.name },
+      };
+      if (snippetSupport && (fn.params?.length ?? 0) > 0) {
+        item.insertText = `${fn.name}(${(fn.params ?? []).map((p, i) => `\${${i + 1}:${p.name}}`).join(", ")})`;
+        item.insertTextFormat = InsertTextFormat.Snippet;
+      }
+      items.push(withTier(item, 0));
     }
   }
 
-  if (zone === "global" || zone === "data" || zone === "proc") {
-    for (const kw of SAS_KEYWORDS) {
-      items.push(withTier({
-        label: kw,
-        kind: CompletionItemKind.Keyword,
-        data: { type: "keyword", name: kw },
-      }, 3));
+  // Narrow specialized contexts suppress the 1,100-item global keyword/function dump.
+  if (!isNarrowContext) {
+    if (zone === "global" || zone === "data" || zone === "proc") {
+      for (const kw of SAS_KEYWORDS) {
+        items.push(withTier({
+          label: kw,
+          kind: CompletionItemKind.Keyword,
+          data: { type: "keyword", name: kw },
+        }, 3));
+      }
     }
-  }
 
-  if (zone === "global" || zone === "macro") {
-    for (const [name] of Object.entries(PROC_CATALOG)) {
-      items.push(withTier({
+    if (zone === "global" || zone === "macro") {
+      for (const [name] of Object.entries(PROC_CATALOG)) {
+        items.push(withTier({
+          label: name,
+          kind: CompletionItemKind.Class,
+          data: { type: "proc", name },
+        }, 3));
+      }
+    }
+
+    for (const [name, entry] of Object.entries(FUNCTION_CATALOG)) {
+      const paramPreview = entry.params.map(p => p.name).join(", ");
+      const item: CompletionItem = {
         label: name,
-        kind: CompletionItemKind.Class,
-        data: { type: "proc", name },
-      }, 3));
+        labelDetails: { detail: `(${paramPreview})`, description: entry.returnType },
+        kind: CompletionItemKind.Function,
+        detail: `${name}(${paramPreview})`,
+        data: { type: "function", name },
+      };
+      if (snippetSupport && entry.params.length > 0) {
+        item.insertText = `${name}(${entry.params.map((p, i) => `\${${i + 1}:${p.name}}`).join(", ")})`;
+        item.insertTextFormat = InsertTextFormat.Snippet;
+      }
+      items.push(withTier(item, 3));
     }
-  }
-
-  for (const [name, entry] of Object.entries(FUNCTION_CATALOG)) {
-    const paramPreview = entry.params.map(p => p.name).join(", ");
-    items.push(withTier({
-      label: name,
-      kind: CompletionItemKind.Function,
-      detail: `${name}(${paramPreview})`,
-      data: { type: "function", name },
-    }, 3));
   }
 
   appendZoneStatements(

@@ -16,15 +16,25 @@ import {
   Range,
   TextEdit,
 } from "vscode-languageserver/node.js";
-import type { Node as SyntaxNode, Parser } from "web-tree-sitter";
+import type { Node as SyntaxNode } from "web-tree-sitter";
 import type { TextDocuments, TextDocument } from "vscode-languageserver/node.js";
 import fs from "node:fs";
-import { URI } from "vscode-uri";
 import { SymbolIndex } from "./symbol-index.js";
 import { NODE_TYPES, SYMBOL_KINDS } from "./analysis/node-types.js";
 import { findNodesByType, findNodeAtPosition } from "./analysis/ast-helpers.js";
 import { nodeToRange, lspPosToTsPoint } from "./utils/position.js";
+import { normalizeUri, uriToFsPath } from "./utils/uri.js";
 import { identifyNavigationSymbol } from "./analysis/cursor-symbol.js";
+import {
+  resolveMacroVarInScope,
+  findMacroVarOccurrencesInScope,
+} from "./analysis/local-symbols.js";
+import {
+  isDocumentStore,
+  withDocTree,
+  type ParseSource,
+} from "./document-store.js";
+import type { DatasetSchemaIndex } from "./analysis/dataset-schema.js";
 
 /**
  * Read a document's text from open TextDocuments first, falling back to disk
@@ -33,16 +43,58 @@ import { identifyNavigationSymbol } from "./analysis/cursor-symbol.js";
 function readDocumentText(
   uri: string,
   documents: TextDocuments<TextDocument>,
+  parseSource?: ParseSource,
 ): string | undefined {
-  const open = documents.get(uri);
+  const key = normalizeUri(uri);
+  const open = documents.get(uri) ?? documents.get(key);
   if (open) return open.getText();
-  if (!uri.startsWith("file:")) return undefined;
+  if (parseSource && isDocumentStore(parseSource)) {
+    const openText = parseSource.getOpenText(key);
+    if (openText !== undefined) return openText;
+    const disk = parseSource.getDiskTree(key);
+    if (disk) return disk.text;
+  }
+  const fsPath = uriToFsPath(key);
+  if (!fsPath) return undefined;
   try {
-    const fsPath = URI.parse(uri).fsPath;
     return fs.readFileSync(fsPath, "utf8");
   } catch {
     return undefined;
   }
+}
+
+/** Build a `withTree` callback backed by `DocumentStore` (cached/disposed) or raw `Parser` (disposed). */
+function makeWithTree(
+  documents: TextDocuments<TextDocument>,
+  parseSource: ParseSource,
+): (uri: string, text: string, fn: (root: SyntaxNode) => void) => void {
+  return (uri: string, text: string, fn: (root: SyntaxNode) => void) => {
+    const key = normalizeUri(uri);
+    if (isDocumentStore(parseSource)) {
+      const openDoc = documents.get(uri) ?? documents.get(key);
+      if (openDoc) {
+        const tree = parseSource.getTree(key, openDoc);
+        if (tree) fn(tree.rootNode);
+        return;
+      }
+      const disk = parseSource.getDiskTree(key);
+      if (disk && disk.text === text) {
+        fn(disk.tree.rootNode);
+        return;
+      }
+      parseSource.withTempTree(text, (tree) => {
+        fn(tree.rootNode);
+      });
+      return;
+    }
+    const tree = parseSource.parse(text);
+    if (!tree) return;
+    try {
+      fn(tree.rootNode);
+    } finally {
+      tree.delete();
+    }
+  };
 }
 
 /**
@@ -223,35 +275,79 @@ export function handleDefinition(
   params: DefinitionParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
+  datasetSchemaIndex?: DatasetSchemaIndex,
 ): Location[] | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
+  return withDocTree(doc, parseSource, (tree) => {
+    const cursor = identifyNavigationSymbol(
+      params.position,
+      doc,
+      tree.rootNode,
+      symbolIndex,
+      datasetSchemaIndex,
+    );
+    if (!cursor) return null;
 
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
-  if (!cursor) return null;
+    if (cursor.kind === SYMBOL_KINDS.VARIABLE || cursor.kind === SYMBOL_KINDS.PARAMETER) {
+      const pt = lspPosToTsPoint(params.position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      const resolved = resolveMacroVarInScope(tree.rootNode, node, cursor.name, text);
+      if (resolved && (resolved.scopeType === "local" || resolved.scopeType === "parameter")) {
+        if (sameRange(resolved.range, cursor.range)) return null;
+        return [{ uri: normalizeUri(params.textDocument.uri), range: resolved.range }];
+      }
+      const defs = symbolIndex.lookup(cursor.name).filter(
+        e => e.kind === SYMBOL_KINDS.VARIABLE && e.scope === "global",
+      );
+      if (defs.length > 0) return defs.map(d => ({ uri: d.uri, range: d.range }));
+      if (resolved && !sameRange(resolved.range, cursor.range)) {
+        return [{ uri: normalizeUri(params.textDocument.uri), range: resolved.range }];
+      }
+      return null;
+    }
 
-  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
-    const pt = lspPosToTsPoint(params.position, text);
-    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
-    const step = findEnclosingDataOrFcmpStep(node);
-    if (!step) return null;
-    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
-    const defOcc = occs.find(o => o.isWrite) ?? occs[0];
-    if (!defOcc || sameRange(defOcc.range, cursor.range)) return null;
-    return [{ uri: params.textDocument.uri, range: defOcc.range }];
-  }
+    if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+      const pt = lspPosToTsPoint(params.position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      const step = findEnclosingDataOrFcmpStep(node);
+      if (step) {
+        const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+        const defOcc = occs.find(o => o.isWrite);
+        if (defOcc && !sameRange(defOcc.range, cursor.range)) {
+          return [{ uri: normalizeUri(params.textDocument.uri), range: defOcc.range }];
+        }
+      }
+      // Fall back to DatasetSchemaIndex (inherited via SET/MERGE or used in PROC step).
+      if (datasetSchemaIndex) {
+        const activeDs = datasetSchemaIndex.resolveActiveDatasetForNode(tree.rootNode, node);
+        if (activeDs) {
+          const col = datasetSchemaIndex.getColumn(activeDs.dataset, cursor.name, activeDs.library);
+          if (col && !sameRange(col.range, cursor.range)) {
+            return [{ uri: col.uri, range: col.range }];
+          }
+        }
+      }
+      if (step) {
+        const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+        const first = occs[0];
+        if (first && !sameRange(first.range, cursor.range)) {
+          return [{ uri: normalizeUri(params.textDocument.uri), range: first.range }];
+        }
+      }
+      return null;
+    }
 
-  const definitions = symbolIndex.lookup(cursor.name).filter(
-    e => e.kind === cursor.kind,
-  );
+    const definitions = symbolIndex.lookup(cursor.name).filter(
+      e => e.kind === cursor.kind,
+    );
 
-  if (definitions.length === 0) return null;
-  return definitions.map(d => ({ uri: d.uri, range: d.range }));
+    if (definitions.length === 0) return null;
+    return definitions.map(d => ({ uri: d.uri, range: d.range }));
+  });
 }
 
 /**
@@ -261,35 +357,54 @@ export function handleReferences(
   params: ReferenceParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
+  datasetSchemaIndex?: DatasetSchemaIndex,
 ): Location[] | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
+  const docUri = normalizeUri(params.textDocument.uri);
+  return withDocTree(doc, parseSource, (tree) => {
+    const cursor = identifyNavigationSymbol(
+      params.position,
+      doc,
+      tree.rootNode,
+      symbolIndex,
+      datasetSchemaIndex,
+    );
+    if (!cursor) return null;
 
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
-  if (!cursor) return null;
+    if (cursor.kind === SYMBOL_KINDS.VARIABLE || cursor.kind === SYMBOL_KINDS.PARAMETER) {
+      const pt = lspPosToTsPoint(params.position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      const resolved = resolveMacroVarInScope(tree.rootNode, node, cursor.name, text);
+      if (resolved && (resolved.scopeType === "local" || resolved.scopeType === "parameter")) {
+        const occs = findMacroVarOccurrencesInScope(resolved.scopeNode, cursor.name, text, true);
+        const filtered = params.context.includeDeclaration ? occs : occs.filter(o => !o.isWrite);
+        return filtered.length > 0 ? filtered.map(o => ({ uri: docUri, range: o.range })) : null;
+      }
+    }
 
-  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
-    const pt = lspPosToTsPoint(params.position, text);
-    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
-    const step = findEnclosingDataOrFcmpStep(node);
-    if (!step) return null;
-    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
-    const filtered = params.context.includeDeclaration ? occs : occs.filter(o => !o.isWrite);
-    return filtered.length > 0
-      ? filtered.map(o => ({ uri: params.textDocument.uri, range: o.range }))
-      : null;
-  }
+    if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+      const pt = lspPosToTsPoint(params.position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      const step = findEnclosingDataOrFcmpStep(node);
+      if (!step) return null;
+      const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+      const filtered = params.context.includeDeclaration ? occs : occs.filter(o => !o.isWrite);
+      return filtered.length > 0
+        ? filtered.map(o => ({ uri: docUri, range: o.range }))
+        : null;
+    }
 
-  const getText = (uri: string) => readDocumentText(uri, documents);
-  const parseText = (t: string) => parser.parse(t)?.rootNode ?? null;
+    const getText = (uri: string) => readDocumentText(uri, documents, parseSource);
+    const withTree = makeWithTree(documents, parseSource);
+    const parseText = () => null;
 
-  const refs = symbolIndex.findReferences(cursor.name, cursor.kind, getText, parseText);
-  return refs.length > 0 ? refs : null;
+    const refs = symbolIndex.findReferences(cursor.name, cursor.kind, getText, parseText, withTree);
+    return refs.length > 0 ? refs : null;
+  });
 }
 
 /**
@@ -299,89 +414,108 @@ export function handleRename(
   params: RenameParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
+  datasetSchemaIndex?: DatasetSchemaIndex,
 ): WorkspaceEdit | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
+  const docUri = normalizeUri(params.textDocument.uri);
+  return withDocTree(doc, parseSource, (tree) => {
+    const cursor = identifyNavigationSymbol(
+      params.position,
+      doc,
+      tree.rootNode,
+      symbolIndex,
+      datasetSchemaIndex,
+    );
+    if (!cursor) return null;
 
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
-  if (!cursor) return null;
+    const newName = params.newName;
+    const changesByUri: Record<string, TextEdit[]> = {};
+    const seenEdits = new Set<string>();
 
-  const newName = params.newName;
-  const changesByUri: Record<string, TextEdit[]> = {};
-  const seenEdits = new Set<string>();
+    const pushEdit = (uri: string, edit: TextEdit): void => {
+      const norm = normalizeUri(uri);
+      const key = `${norm}:${edit.range.start.line}:${edit.range.start.character}:${edit.range.end.line}:${edit.range.end.character}`;
+      if (seenEdits.has(key)) return;
+      seenEdits.add(key);
+      if (!changesByUri[norm]) changesByUri[norm] = [];
+      changesByUri[norm].push(edit);
+    };
 
-  const pushEdit = (uri: string, edit: TextEdit): void => {
-    const key = `${uri}:${edit.range.start.line}:${edit.range.start.character}:${edit.range.end.line}:${edit.range.end.character}`;
-    if (seenEdits.has(key)) return;
-    seenEdits.add(key);
-    if (!changesByUri[uri]) changesByUri[uri] = [];
-    changesByUri[uri].push(edit);
-  };
-
-  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
-    const pt = lspPosToTsPoint(params.position, text);
-    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
-    const step = findEnclosingDataOrFcmpStep(node);
-    if (!step) return null;
-    for (const occ of findDataVariableOccurrencesInStep(step, cursor.name, text)) {
-      pushEdit(params.textDocument.uri, { range: occ.range, newText: newName });
-    }
-    return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
-  }
-
-  const getText = (uri: string) => readDocumentText(uri, documents);
-  const parseText = (t: string) => parser.parse(t)?.rootNode ?? null;
-  const locations = symbolIndex.findReferences(cursor.name, cursor.kind, getText, parseText);
-
-  for (const loc of locations) {
-    const targetText = getText(loc.uri);
-    const cleanRange = stripSigilsFromRange(loc.range, targetText);
-    pushEdit(loc.uri, {
-      range: cleanRange,
-      newText: newName,
-    });
-  }
-
-  // For macros, also rename the closing %MEND <label> identifier
-  if (cursor.kind === SYMBOL_KINDS.MACRO) {
-    const definitions = symbolIndex.lookup(cursor.name).filter(e => e.kind === SYMBOL_KINDS.MACRO);
-    for (const def of definitions) {
-      const defText = getText(def.uri);
-      if (defText === undefined) continue;
-      const defTree = parser.parse(defText);
-      if (!defTree) continue;
-
-      const macros = findNodesByType(defTree.rootNode, NODE_TYPES.macro_definition);
-      for (const macro of macros) {
-        const nameNode = macro.childForFieldName("name");
-        if (nameNode && nameNode.text.toLowerCase() === cursor.name.toLowerCase()) {
-          for (let i = 0; i < macro.childCount; i++) {
-            const child = macro.child(i);
-            if (child?.type === "%mend") {
-              for (let j = i + 1; j < macro.childCount; j++) {
-                const sibling = macro.child(j);
-                if (sibling?.type === NODE_TYPES.identifier) {
-                  pushEdit(def.uri, {
-                    range: nodeToRange(sibling, defText),
-                    newText: newName,
-                  });
-                }
-                if (sibling?.type === ";") break;
-              }
-              break;
-            }
-          }
+    if (cursor.kind === SYMBOL_KINDS.VARIABLE || cursor.kind === SYMBOL_KINDS.PARAMETER) {
+      const pt = lspPosToTsPoint(params.position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      const resolved = resolveMacroVarInScope(tree.rootNode, node, cursor.name, text);
+      if (resolved && (resolved.scopeType === "local" || resolved.scopeType === "parameter")) {
+        for (const occ of findMacroVarOccurrencesInScope(resolved.scopeNode, cursor.name, text, true)) {
+          pushEdit(docUri, { range: stripSigilsFromRange(occ.range, text), newText: newName });
         }
+        return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
       }
     }
-  }
 
-  return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
+    if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+      const pt = lspPosToTsPoint(params.position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      const step = findEnclosingDataOrFcmpStep(node);
+      if (!step) return null;
+      for (const occ of findDataVariableOccurrencesInStep(step, cursor.name, text)) {
+        pushEdit(docUri, { range: occ.range, newText: newName });
+      }
+      return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
+    }
+
+    const getText = (uri: string) => readDocumentText(uri, documents, parseSource);
+    const withTree = makeWithTree(documents, parseSource);
+    const locations = symbolIndex.findReferences(cursor.name, cursor.kind, getText, () => null, withTree);
+
+    for (const loc of locations) {
+      const targetText = getText(loc.uri);
+      const cleanRange = stripSigilsFromRange(loc.range, targetText);
+      pushEdit(loc.uri, {
+        range: cleanRange,
+        newText: newName,
+      });
+    }
+
+    // For macros, also rename the closing %MEND <label> identifier
+    if (cursor.kind === SYMBOL_KINDS.MACRO) {
+      const definitions = symbolIndex.lookup(cursor.name).filter(e => e.kind === SYMBOL_KINDS.MACRO);
+      for (const def of definitions) {
+        const defText = getText(def.uri);
+        if (defText === undefined) continue;
+        withTree(def.uri, defText, (defRoot) => {
+          const macros = findNodesByType(defRoot, NODE_TYPES.macro_definition);
+          for (const macro of macros) {
+            const nameNode = macro.childForFieldName("name");
+            if (nameNode && nameNode.text.toLowerCase() === cursor.name.toLowerCase()) {
+              for (let i = 0; i < macro.childCount; i++) {
+                const child = macro.child(i);
+                if (child?.type === "%mend") {
+                  for (let j = i + 1; j < macro.childCount; j++) {
+                    const sibling = macro.child(j);
+                    if (sibling?.type === NODE_TYPES.identifier) {
+                      pushEdit(def.uri, {
+                        range: nodeToRange(sibling, defText),
+                        newText: newName,
+                      });
+                    }
+                    if (sibling?.type === ";") break;
+                  }
+                  break;
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    return Object.keys(changesByUri).length > 0 ? { changes: changesByUri } : null;
+  });
 }
 
 /**
@@ -391,32 +525,38 @@ export function handlePrepareRename(
   params: PrepareRenameParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
+  datasetSchemaIndex?: DatasetSchemaIndex,
 ): { range: Range; placeholder: string } | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
+  return withDocTree(doc, parseSource, (tree) => {
+    const cursor = identifyNavigationSymbol(
+      params.position,
+      doc,
+      tree.rootNode,
+      symbolIndex,
+      datasetSchemaIndex,
+    );
+    if (!cursor) return null;
 
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
-  if (!cursor) return null;
+    if (cursor.name.toLowerCase().startsWith("sys")) {
+      const entries = symbolIndex.lookup(cursor.name);
+      const isAuto = entries.length === 0 || entries.every(e => e.scope === "builtin");
+      if (isAuto) return null;
+    }
 
-  if (cursor.name.toLowerCase().startsWith("sys")) {
-    const entries = symbolIndex.lookup(cursor.name);
-    const isAuto = entries.length === 0 || entries.every(e => e.scope === "builtin");
-    if (isAuto) return null;
-  }
+    if (cursor.kind === SYMBOL_KINDS.LIBRARY && BUILTIN_LIBRARIES.has(cursor.name.toUpperCase())) {
+      return null;
+    }
 
-  if (cursor.kind === SYMBOL_KINDS.LIBRARY && BUILTIN_LIBRARIES.has(cursor.name.toUpperCase())) {
-    return null;
-  }
-
-  return {
-    range: stripSigilsFromRange(cursor.range, text),
-    placeholder: cursor.name,
-  };
+    return {
+      range: stripSigilsFromRange(cursor.range, text),
+      placeholder: cursor.name,
+    };
+  });
 }
 
 /**
@@ -427,51 +567,73 @@ export function handleDocumentHighlight(
   params: DocumentHighlightParams,
   symbolIndex: SymbolIndex,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
+  datasetSchemaIndex?: DatasetSchemaIndex,
 ): DocumentHighlight[] | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
+  const uri = normalizeUri(params.textDocument.uri);
+  return withDocTree(doc, parseSource, (tree) => {
+    const cursor = identifyNavigationSymbol(
+      params.position,
+      doc,
+      tree.rootNode,
+      symbolIndex,
+      datasetSchemaIndex,
+    );
+    if (!cursor) return null;
 
-  const cursor = identifyNavigationSymbol(params.position, doc, tree.rootNode, symbolIndex);
-  if (!cursor) return null;
+    if (cursor.kind === SYMBOL_KINDS.VARIABLE || cursor.kind === SYMBOL_KINDS.PARAMETER) {
+      const pt = lspPosToTsPoint(params.position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      const resolved = resolveMacroVarInScope(tree.rootNode, node, cursor.name, text);
+      if (resolved && (resolved.scopeType === "local" || resolved.scopeType === "parameter")) {
+        const occs = findMacroVarOccurrencesInScope(resolved.scopeNode, cursor.name, text, true);
+        return occs.length > 0
+          ? occs.map(o => ({
+              range: o.range,
+              kind: o.isWrite ? DocumentHighlightKind.Write : DocumentHighlightKind.Read,
+            }))
+          : null;
+      }
+    }
 
-  if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
-    const pt = lspPosToTsPoint(params.position, text);
-    const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
-    const step = findEnclosingDataOrFcmpStep(node);
-    if (!step) return null;
-    const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
-    return occs.length > 0
-      ? occs.map(o => ({
-          range: o.range,
-          kind: o.isWrite ? DocumentHighlightKind.Write : DocumentHighlightKind.Read,
-        }))
-      : null;
-  }
+    if (cursor.kind === SYMBOL_KINDS.DATA_VARIABLE) {
+      const pt = lspPosToTsPoint(params.position, text);
+      const node = findNodeAtPosition(tree.rootNode, pt.row, pt.column);
+      const step = findEnclosingDataOrFcmpStep(node);
+      if (!step) return null;
+      const occs = findDataVariableOccurrencesInStep(step, cursor.name, text);
+      return occs.length > 0
+        ? occs.map(o => ({
+            range: o.range,
+            kind: o.isWrite ? DocumentHighlightKind.Write : DocumentHighlightKind.Read,
+          }))
+        : null;
+    }
 
-  const uri = params.textDocument.uri;
-  const defs = symbolIndex
-    .lookup(cursor.name)
-    .filter(e => e.kind === cursor.kind && e.uri === uri);
-  const refs = symbolIndex.findReferences(
-    cursor.name,
-    cursor.kind,
-    u => (u === uri ? text : undefined),
-    t => parser.parse(t)?.rootNode ?? null,
-  );
-  const inFile = refs.filter(r => r.uri === uri);
-  if (inFile.length === 0) return null;
+    const defs = symbolIndex
+      .lookup(cursor.name)
+      .filter(e => e.kind === cursor.kind && e.uri === uri);
+    const refs = symbolIndex.findReferences(
+      cursor.name,
+      cursor.kind,
+      u => (normalizeUri(u) === uri ? text : undefined),
+      () => null,
+      (_u, _t, fn) => fn(tree.rootNode),
+    );
+    const inFile = refs.filter(r => normalizeUri(r.uri) === uri);
+    if (inFile.length === 0) return null;
 
-  return inFile.map(loc => {
-    const isDef = defs.some(d => sameRange(d.range, loc.range));
-    return {
-      range: loc.range,
-      kind: isDef ? DocumentHighlightKind.Write : DocumentHighlightKind.Read,
-    };
+    return inFile.map(loc => {
+      const isDef = defs.some(d => sameRange(d.range, loc.range));
+      return {
+        range: loc.range,
+        kind: isDef ? DocumentHighlightKind.Write : DocumentHighlightKind.Read,
+      };
+    });
   });
 }
 
@@ -702,16 +864,15 @@ function collectDocumentSymbols(
 export function handleDocumentSymbols(
   params: DocumentSymbolParams,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
 ): DocumentSymbol[] | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
 
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
-
-  return collectDocumentSymbols(tree.rootNode, text, false);
+  return withDocTree(doc, parseSource, (tree) =>
+    collectDocumentSymbols(tree.rootNode, text, false),
+  );
 }
 
 /**
@@ -728,9 +889,31 @@ export function handleWorkspaceSymbols(
   for (const entry of all) {
     if (query && !entry.name.toLowerCase().includes(query)) continue;
     let kind: LspSymbolKind = LspSymbolKind.Variable;
-    if (entry.kind === SYMBOL_KINDS.MACRO) kind = LspSymbolKind.Function;
-    else if (entry.kind === SYMBOL_KINDS.DATASET) kind = LspSymbolKind.Struct;
-    else if (entry.kind === SYMBOL_KINDS.LIBRARY) kind = LspSymbolKind.Namespace;
+    switch (entry.kind) {
+      case SYMBOL_KINDS.MACRO:
+      case SYMBOL_KINDS.FCMP_FUNCTION:
+        kind = LspSymbolKind.Function;
+        break;
+      case SYMBOL_KINDS.DATASET:
+      case SYMBOL_KINDS.TEMPLATE:
+        kind = LspSymbolKind.Struct;
+        break;
+      case SYMBOL_KINDS.LIBRARY:
+        kind = LspSymbolKind.Namespace;
+        break;
+      case SYMBOL_KINDS.FILENAME:
+        kind = LspSymbolKind.File;
+        break;
+      case SYMBOL_KINDS.FORMAT:
+        kind = LspSymbolKind.TypeParameter;
+        break;
+      case SYMBOL_KINDS.IML_MODULE:
+        kind = LspSymbolKind.Method;
+        break;
+      default:
+        kind = LspSymbolKind.Variable;
+        break;
+    }
 
     results.push({
       name: entry.name,
