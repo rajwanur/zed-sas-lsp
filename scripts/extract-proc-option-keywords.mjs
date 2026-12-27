@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PROC_DIR = join(__dirname, "..", "lsp-server", "src", "data", "pubsdata", "Procedures", "en");
+const OVERLAY_FILE = join(__dirname, "..", "lsp-server", "src", "data", "procedures-overlay.json");
 const OUT = join(__dirname, "..", "lsp-server", "src", "data", "proc-options.generated.json");
 
 /**
@@ -32,14 +33,12 @@ function normalizeArgName(raw) {
 const perProc = {};
 const unionSet = new Set();
 
-for (const entry of readdirSync(PROC_DIR)) {
-  if (!entry.endsWith(".json")) continue;
-  const doc = JSON.parse(readFileSync(join(PROC_DIR, entry), "utf8"));
+function ingestProcDoc(doc) {
   const procName = (doc.name || "").toUpperCase();
-  if (!procName) continue;
+  if (!procName) return;
   const stmt = (doc.statements || []).find(s => /PROC/.test((s.name || "").toUpperCase()));
   const args = (stmt && stmt.arguments) || [];
-  const keys = new Set();
+  const keys = new Set(perProc[procName] || []);
   for (const arg of args) {
     // Primary name
     const primary = normalizeArgName(arg.name);
@@ -53,8 +52,17 @@ for (const entry of readdirSync(PROC_DIR)) {
   perProc[procName] = Array.from(keys).sort();
 }
 
+for (const entry of readdirSync(PROC_DIR)) {
+  if (!entry.endsWith(".json")) continue;
+  ingestProcDoc(JSON.parse(readFileSync(join(PROC_DIR, entry), "utf8")));
+}
+
+for (const doc of JSON.parse(readFileSync(OVERLAY_FILE, "utf8"))) {
+  ingestProcDoc(doc);
+}
+
 const union = Array.from(unionSet).sort();
-const output = { generatedFrom: "pubsdata/Procedures/en", union, perProc };
+const output = { generatedFrom: "pubsdata/Procedures/en + procedures-overlay.json", union, perProc };
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(output, null, 2) + "\n");
 console.error(`Wrote ${OUT}: ${Object.keys(perProc).length} PROCs, ${union.length} union keywords.`);

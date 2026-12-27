@@ -9611,11 +9611,16 @@ var NODE_TYPES = {
   gtl_layout_block: "gtl_layout_block",
   gtl_attrmap_block: "gtl_attrmap_block",
   gtl_container_block: "gtl_container_block",
+  gtl_block_keyword: "gtl_block_keyword",
+  gtl_end_keyword: "gtl_end_keyword",
   template_define_block: "template_define_block",
   ds2_block: "ds2_block",
   ds2_dcl_statement: "ds2_dcl_statement",
   iml_module_block: "iml_module_block",
-  iml_matrix_literal: "iml_matrix_literal",
+  iml_expression: "iml_expression",
+  new_expression: "new_expression",
+  calculated_expression: "calculated_expression",
+  statement_label: "statement_label",
   submit_block: "submit_block",
   embedded_code: "embedded_code",
   report_compute_statement: "report_compute_statement",
@@ -9653,13 +9658,8 @@ var NODE_TYPES = {
   signon_statement: "signon_statement",
   signoff_statement: "signoff_statement",
   rsubmit_block: "rsubmit_block",
-  rget_statement: "rget_statement",
-  rdisplay_statement: "rdisplay_statement",
-  systask_statement: "systask_statement",
-  waitfor_statement: "waitfor_statement",
-  listtask_statement: "listtask_statement",
-  killtask_statement: "killtask_statement",
-  lock_statement: "lock_statement",
+  misc_global_statement: "misc_global_statement",
+  global_statement_keyword: "global_statement_keyword",
   // Comments
   line_comment: "line_comment",
   block_comment: "block_comment",
@@ -9977,7 +9977,7 @@ function getAncestorsForCompletion(rootNode, row, column, docText) {
 
 // src/data/proc-options.generated.json
 var proc_options_generated_default = {
-  generatedFrom: "pubsdata/Procedures/en",
+  generatedFrom: "pubsdata/Procedures/en + procedures-overlay.json",
   union: [
     "_data_",
     "_last_",
@@ -10008,6 +10008,7 @@ var proc_options_generated_default = {
     "accel",
     "accepttol",
     "aclag",
+    "across",
     "actdata",
     "activity",
     "adaptivefdr",
@@ -10024,6 +10025,7 @@ var proc_options_generated_default = {
     "addressvar",
     "addresszipvar",
     "addtrees",
+    "adj_matrix",
     "adjacent",
     "adjmean",
     "adjsev",
@@ -10096,6 +10098,7 @@ var proc_options_generated_default = {
     "apr",
     "aprefix",
     "arcdata",
+    "arcout",
     "armax",
     "asc",
     "ascii",
@@ -10158,6 +10161,8 @@ var proc_options_generated_default = {
     "beta",
     "betaboundary",
     "betaoverlap",
+    "between",
+    "bfd",
     "bias",
     "biasadj",
     "biascorrection",
@@ -10173,6 +10178,7 @@ var proc_options_generated_default = {
     "block",
     "blocksize",
     "blup",
+    "bmdp",
     "bon",
     "bonferroni",
     "boot",
@@ -10270,6 +10276,7 @@ var proc_options_generated_default = {
     "ciprobex",
     "ciquantdf",
     "ciquantnormal",
+    "circuit",
     "citype",
     "ciu",
     "ciuprefix",
@@ -10352,6 +10359,7 @@ var proc_options_generated_default = {
     "config",
     "conflictsearch",
     "conftype",
+    "conout",
     "conover",
     "consequentlist",
     "constdatetime",
@@ -10359,6 +10367,7 @@ var proc_options_generated_default = {
     "contam",
     "contamination",
     "contents",
+    "context",
     "conv",
     "converge",
     "convergeobj",
@@ -10404,6 +10413,7 @@ var proc_options_generated_default = {
     "cprefix",
     "cqc",
     "cr",
+    "create",
     "create_id_",
     "credentialsprofile",
     "crit",
@@ -10428,6 +10438,7 @@ var proc_options_generated_default = {
     "csymbole",
     "ct",
     "ctext",
+    "cube",
     "cutclique",
     "cutflowcover",
     "cutflowpath",
@@ -10463,6 +10474,7 @@ var proc_options_generated_default = {
     "dapproximations",
     "dasilva",
     "data",
+    "data_adj_matrix",
     "data_links",
     "data_matrix",
     "data_nodes",
@@ -10480,6 +10492,10 @@ var proc_options_generated_default = {
     "dattrmap",
     "daylength",
     "daystart",
+    "db2",
+    "db3",
+    "db4",
+    "db5",
     "dbcslang",
     "dblang",
     "dbms",
@@ -10532,6 +10548,7 @@ var proc_options_generated_default = {
     "dev",
     "deviation",
     "devloc",
+    "devmap",
     "df",
     "dfbw",
     "dfdr",
@@ -10590,12 +10607,14 @@ var proc_options_generated_default = {
     "document",
     "documentid",
     "documentidtype",
+    "documentlinks",
     "documenttable",
     "documenttypes",
     "dom",
     "domain",
     "double",
     "dout",
+    "down",
     "downpayment",
     "downpaypct",
     "dp",
@@ -10742,7 +10761,9 @@ var proc_options_generated_default = {
     "fic",
     "file",
     "fileclose",
+    "fileref",
     "filetype",
+    "fill",
     "fillchar",
     "filled",
     "filter_subgraph",
@@ -10884,6 +10905,7 @@ var proc_options_generated_default = {
     "hashfunction",
     "haxis",
     "hc",
+    "header",
     "headerin",
     "headerout",
     "headerout_overwrite",
@@ -10931,6 +10953,7 @@ var proc_options_generated_default = {
     "hougaard",
     "hp",
     "hpages",
+    "hpercent",
     "hprob",
     "hs",
     "hsymbol",
@@ -10974,6 +10997,7 @@ var proc_options_generated_default = {
     "include",
     "include_selflink",
     "includeborder",
+    "includeselflink",
     "incomplete",
     "ind",
     "indbom",
@@ -11083,6 +11107,7 @@ var proc_options_generated_default = {
     "kernel",
     "key",
     "keyid",
+    "keymap",
     "keys",
     "keysonly",
     "kill",
@@ -11212,6 +11237,7 @@ var proc_options_generated_default = {
     "lmlprefix",
     "lmu",
     "lmuprefix",
+    "load",
     "loadings",
     "local",
     "locale",
@@ -11251,6 +11277,7 @@ var proc_options_generated_default = {
     "lookupzipvar",
     "loops",
     "lp",
+    "lpi",
     "lpr",
     "lprefix",
     "lrecl",
@@ -11296,12 +11323,14 @@ var proc_options_generated_default = {
     "maxeigen",
     "maxerror",
     "maxerrors",
+    "maxeval",
     "maxfu",
     "maxfunc",
     "maxgap",
     "maxgen",
     "maxh",
     "maxheight",
+    "maximize",
     "maximum",
     "maxindexprint",
     "maxinfo",
@@ -11434,6 +11463,7 @@ var proc_options_generated_default = {
     "models",
     "modes",
     "modification",
+    "modify",
     "momentreps",
     "mon",
     "monitor",
@@ -11473,6 +11503,7 @@ var proc_options_generated_default = {
     "n3",
     "n4",
     "n5",
+    "nabsfconv",
     "nacts",
     "nadj",
     "name",
@@ -11536,6 +11567,7 @@ var proc_options_generated_default = {
     "nmin",
     "nmiss",
     "nnodes",
+    "no4kleaprule",
     "no_cluster_blanks",
     "no_conn_cache",
     "no_cookies",
@@ -11550,6 +11582,7 @@ var proc_options_generated_default = {
     "noasis",
     "noautocommit",
     "noautolegend",
+    "nobfd",
     "noborder",
     "nobound",
     "nobs",
@@ -11559,6 +11592,7 @@ var proc_options_generated_default = {
     "nobyplot",
     "nobyvar",
     "noc",
+    "nocc",
     "nocenter",
     "nocheck",
     "nocity",
@@ -11566,6 +11600,7 @@ var proc_options_generated_default = {
     "noclean",
     "noclone",
     "noclprint",
+    "nocluster_blanks",
     "nocode",
     "nocolumn",
     "nocomp",
@@ -11584,6 +11619,7 @@ var proc_options_generated_default = {
     "nodedata",
     "nodeg",
     "nodelimiter",
+    "nodeout",
     "nodes",
     "nodes_sub",
     "nodesel",
@@ -11767,6 +11803,7 @@ var proc_options_generated_default = {
     "nozeroconstant",
     "nozeros",
     "nozip",
+    "nparallel",
     "nparts",
     "npc",
     "npcmax",
@@ -11813,6 +11850,7 @@ var proc_options_generated_default = {
     "nvars",
     "nway",
     "nwidth",
+    "o",
     "oauth_bearer",
     "object",
     "objective",
@@ -11824,6 +11862,7 @@ var proc_options_generated_default = {
     "oconfig",
     "ocrit",
     "oddsratio",
+    "odsout",
     "offset",
     "oiter",
     "ols",
@@ -11855,6 +11894,7 @@ var proc_options_generated_default = {
     "orderspec",
     "ordersplit",
     "os",
+    "osiris",
     "otrans",
     "out",
     "out2",
@@ -11898,6 +11938,8 @@ var proc_options_generated_default = {
     "outdist",
     "outdistance",
     "outdocmatch",
+    "outdocpro",
+    "outdocumentlinks",
     "outdraw",
     "oute",
     "outedge",
@@ -12112,6 +12154,7 @@ var proc_options_generated_default = {
     "percentiletolerance",
     "periodogram",
     "perm",
+    "permcode",
     "permutation",
     "perplexity",
     "pes",
@@ -12127,6 +12170,7 @@ var proc_options_generated_default = {
     "phistory",
     "phistparms",
     "pi0",
+    "pic",
     "pin",
     "pinavdata",
     "pineigval",
@@ -12244,6 +12288,7 @@ var proc_options_generated_default = {
     "processname",
     "processvalue",
     "profile",
+    "program",
     "project",
     "projectname",
     "projectsummary",
@@ -12256,6 +12301,7 @@ var proc_options_generated_default = {
     "proportionvariance",
     "propvar",
     "propvariance",
+    "provider",
     "proxy_auth_basic",
     "proxy_auth_negotiate",
     "proxyhost",
@@ -12454,6 +12500,7 @@ var proc_options_generated_default = {
     "samprate",
     "sampsize",
     "sas",
+    "sasautos",
     "sasjar",
     "sastags",
     "savage",
@@ -12484,6 +12531,7 @@ var proc_options_generated_default = {
     "scoreseed",
     "scoring",
     "scree",
+    "screen",
     "script",
     "sdata",
     "sdiag",
@@ -12511,6 +12559,7 @@ var proc_options_generated_default = {
     "sep",
     "separator",
     "separators",
+    "server",
     "serverauthdomain",
     "service",
     "serviceinfo",
@@ -12526,10 +12575,12 @@ var proc_options_generated_default = {
     "severitystore",
     "sevstore",
     "sganno",
+    "sgd",
     "sgio",
     "shape",
     "sho",
     "short",
+    "show_comment",
     "showall",
     "showprogress",
     "showroman",
@@ -12547,6 +12598,7 @@ var proc_options_generated_default = {
     "sigsq",
     "sim",
     "similar",
+    "simmethod",
     "simple",
     "simpletol",
     "simreport",
@@ -12569,6 +12621,7 @@ var proc_options_generated_default = {
     "size",
     "skew",
     "skewness",
+    "skip",
     "skip_seq_rows",
     "sle",
     "slentry",
@@ -12585,6 +12638,7 @@ var proc_options_generated_default = {
     "smoothoptions",
     "smsg",
     "snorm",
+    "soapaction",
     "socket",
     "sol",
     "solve",
@@ -12605,6 +12659,7 @@ var proc_options_generated_default = {
     "span",
     "spanrows",
     "sparse",
+    "sparsedata",
     "spcorr",
     "spearman",
     "spec",
@@ -12620,6 +12675,7 @@ var proc_options_generated_default = {
     "splitonce",
     "splitsize",
     "sprecision",
+    "spss",
     "sqpcorr",
     "sqspcorr",
     "sr",
@@ -12709,6 +12765,7 @@ var proc_options_generated_default = {
     "sur",
     "sv",
     "svddocpro",
+    "svds",
     "svdu",
     "swedish",
     "symbc",
@@ -12803,6 +12860,7 @@ var proc_options_generated_default = {
     "trantab",
     "trap",
     "treechar",
+    "trend",
     "trim",
     "trimblanks",
     "trimmed",
@@ -12847,6 +12905,7 @@ var proc_options_generated_default = {
     "upcaseall",
     "upd",
     "update",
+    "update_display_names",
     "url",
     "usecondatavars",
     "useconstantcolumn",
@@ -12898,6 +12957,7 @@ var proc_options_generated_default = {
     "vname",
     "vote",
     "vpages",
+    "vpercent",
     "vprefix",
     "vreg",
     "vsing",
@@ -13130,6 +13190,7 @@ var proc_options_generated_default = {
       "method",
       "missingbinstats",
       "missingevalnonevent",
+      "nthreads",
       "numbin",
       "percentilemaxiterations",
       "percentiletolerance",
@@ -14613,11 +14674,14 @@ var proc_options_generated_default = {
       "locale",
       "matchcode",
       "no_cluster_blanks",
+      "nocluster_blanks",
       "nodelimiter",
       "out"
     ],
     DQSCHEME: [
+      "bfd",
       "data",
+      "nobfd",
       "noqkb",
       "out",
       "qkb"
@@ -14852,11 +14916,15 @@ var proc_options_generated_default = {
       "documenttable",
       "documenttypes",
       "entitytypes",
-      "level"
+      "level",
+      "nthreads",
+      "outdocumentlinks"
     ],
     ERUPSERT: [
       "commitmethod",
       "documentid",
+      "documentlinks",
+      "nthreads",
       "outexcludedcompounds",
       "pagecachelimit",
       "recordid",
@@ -16794,6 +16862,32 @@ var proc_options_generated_default = {
       "webpassword",
       "webusername"
     ],
+    HYPERTUNE: [
+      "absfconv",
+      "algorithm",
+      "cachein",
+      "cachemax",
+      "cacheout",
+      "cachetol",
+      "feastol",
+      "firstgen",
+      "lastgen",
+      "logfreq",
+      "loglevel",
+      "maxfunc",
+      "maxiter",
+      "maxtime",
+      "nabsfconv",
+      "nglobal",
+      "nlocal",
+      "nparallel",
+      "paretomax",
+      "popsize",
+      "primalin",
+      "primalout",
+      "printlevel",
+      "seed"
+    ],
     ICA: [
       "data",
       "eigenthreshold",
@@ -17848,6 +17942,7 @@ var proc_options_generated_default = {
       "direction",
       "distributed",
       "graph",
+      "includeselflink",
       "indexoffset",
       "links",
       "linksquery",
@@ -18132,6 +18227,8 @@ var proc_options_generated_default = {
       "status"
     ],
     OPTGRAPH: [
+      "adj_matrix",
+      "data_adj_matrix",
       "data_links",
       "data_matrix",
       "data_nodes",
@@ -18354,6 +18451,7 @@ var proc_options_generated_default = {
       "direction",
       "distributed",
       "graph",
+      "includeselflink",
       "indexoffset",
       "links",
       "logfreqtime",
@@ -18792,6 +18890,7 @@ var proc_options_generated_default = {
       "l",
       "label",
       "n",
+      "no4kleaprule",
       "noobs",
       "nosumlabel",
       "obs",
@@ -18903,6 +19002,14 @@ var proc_options_generated_default = {
       "printall",
       "seed"
     ],
+    QRUN: [
+      "circuit",
+      "data",
+      "noise",
+      "nthreads",
+      "provider",
+      "simmethod"
+    ],
     QTRSELECT: [
       "alpha",
       "cov",
@@ -18947,6 +19054,11 @@ var proc_options_generated_default = {
       "seed",
       "testdata",
       "valdata"
+    ],
+    R: [
+      "infile",
+      "restart",
+      "terminate"
     ],
     RANK: [
       "data",
@@ -19354,10 +19466,12 @@ var proc_options_generated_default = {
       "annotate2",
       "box",
       "data",
+      "formchar",
       "gout",
       "hist",
       "history",
       "limits",
+      "lineprinter",
       "table",
       "testhtml",
       "testurls"
@@ -20778,6 +20892,227 @@ var proc_options_generated_default = {
       "out",
       "xsl",
       "xslt"
+    ],
+    GPRINT: [
+      "ctext",
+      "description",
+      "fileref",
+      "gout",
+      "name",
+      "nocc",
+      "o"
+    ],
+    GKEYMAP: [
+      "catalog",
+      "data",
+      "devmap",
+      "keymap",
+      "out"
+    ],
+    GTESTIT: [
+      "gout",
+      "pic"
+    ],
+    GAREABAR: [
+      "annotate",
+      "data",
+      "gout"
+    ],
+    GIMPORT: [
+      "fileref",
+      "filetype",
+      "format",
+      "gout",
+      "map"
+    ],
+    SGDESIGN: [
+      "data",
+      "description",
+      "nocycleattrs",
+      "sgd"
+    ],
+    PLOT: [
+      "data",
+      "formchar",
+      "hpercent",
+      "nolegend",
+      "uniform",
+      "vpercent"
+    ],
+    CHART: [
+      "data",
+      "formchar",
+      "lpi"
+    ],
+    TIMEPLOT: [
+      "data",
+      "maxdec",
+      "uniform"
+    ],
+    CALENDAR: [
+      "data",
+      "fill",
+      "holidata",
+      "legend",
+      "missing",
+      "schedule"
+    ],
+    FORMS: [
+      "across",
+      "between",
+      "data",
+      "down",
+      "file",
+      "lines",
+      "skip",
+      "width"
+    ],
+    EXPLODE: [],
+    CONVERT: [
+      "bmdp",
+      "osiris",
+      "out",
+      "spss"
+    ],
+    DBF: [
+      "data",
+      "db2",
+      "db3",
+      "db4",
+      "db5",
+      "out"
+    ],
+    DBLOAD: [
+      "create",
+      "data",
+      "dbms",
+      "load"
+    ],
+    METADATA: [
+      "header",
+      "in",
+      "out",
+      "port",
+      "repository",
+      "server",
+      "verbose"
+    ],
+    OLAP: [
+      "cube",
+      "data",
+      "delete",
+      "path",
+      "update_display_names"
+    ],
+    SOAP: [
+      "in",
+      "out",
+      "soapaction",
+      "timeout",
+      "url",
+      "webpassword",
+      "webusername"
+    ],
+    STP: [
+      "context",
+      "odsout",
+      "program"
+    ],
+    PMENU: [
+      "catalog"
+    ],
+    FSBROWSE: [
+      "data",
+      "screen"
+    ],
+    FSEDIT: [
+      "data",
+      "new",
+      "screen"
+    ],
+    FSVIEW: [
+      "data",
+      "formula",
+      "modify"
+    ],
+    PRODUCT_STATUS: [
+      "detail"
+    ],
+    PRESENV: [
+      "permcode",
+      "sasautos",
+      "show_comment"
+    ],
+    FORECAST: [
+      "alpha",
+      "data",
+      "interval",
+      "lead",
+      "method",
+      "out",
+      "outest",
+      "seasons",
+      "trend"
+    ],
+    NLP: [
+      "cov",
+      "data",
+      "maxiter",
+      "outest",
+      "tech"
+    ],
+    NETFLOW: [
+      "arcdata",
+      "arcout",
+      "condata",
+      "maximize",
+      "nodedata",
+      "nodeout"
+    ],
+    LP: [
+      "data",
+      "dualout",
+      "maxit",
+      "primalout",
+      "sparsedata"
+    ],
+    INTPOINT: [
+      "arcdata",
+      "arcout",
+      "condata",
+      "conout",
+      "nodedata"
+    ],
+    ISHIKAWA: [
+      "data",
+      "gout",
+      "out"
+    ],
+    TCALIS: [
+      "data",
+      "method",
+      "outstat"
+    ],
+    HPLSO: [
+      "data",
+      "maxeval",
+      "maxtime"
+    ],
+    HPNLIN: [
+      "data",
+      "method",
+      "outest"
+    ],
+    HPTMINE: [
+      "data"
+    ],
+    HPTMSCORE: [
+      "config",
+      "data",
+      "outdocpro",
+      "svds",
+      "svdu",
+      "terms"
     ]
   }
 };
@@ -20930,6 +21265,51 @@ function loadCatalogData(dataRootOverride) {
       const doc = readJSON(path.join(procDir, entry));
       const name = doc.name?.toUpperCase();
       if (name) pubsdataProcedures.set(name, doc);
+    }
+  }
+  const overlayProcPath = path.join(root, "procedures-overlay.json");
+  if (fs.existsSync(overlayProcPath)) {
+    const overlayProcs = readJSON(overlayProcPath);
+    for (const doc of overlayProcs) {
+      const name = doc.name?.toUpperCase();
+      if (!name) continue;
+      const existing = pubsdataProcedures.get(name);
+      if (!existing) {
+        pubsdataProcedures.set(name, doc);
+      } else {
+        const mergedStmts = [...existing.statements ?? []];
+        const stmtMap = new Map(
+          mergedStmts.map((s) => [(s.name ?? "").toUpperCase(), s])
+        );
+        for (const s of doc.statements ?? []) {
+          const sk = (s.name ?? "").toUpperCase();
+          if (!sk) continue;
+          const curStmt = stmtMap.get(sk);
+          if (!curStmt) {
+            mergedStmts.push(s);
+            stmtMap.set(sk, s);
+          } else {
+            const existingArgs = new Set(
+              (curStmt.arguments ?? []).map((a) => (a.name ?? "").toUpperCase())
+            );
+            const mergedArgs = [...curStmt.arguments ?? []];
+            for (const a of s.arguments ?? []) {
+              const ak = (a.name ?? "").toUpperCase();
+              if (ak && !existingArgs.has(ak)) {
+                mergedArgs.push(a);
+                existingArgs.add(ak);
+              }
+            }
+            curStmt.arguments = mergedArgs;
+          }
+        }
+        pubsdataProcedures.set(name, {
+          ...existing,
+          interactive: existing.interactive || doc.interactive,
+          supportSiteInformation: existing.supportSiteInformation ?? doc.supportSiteInformation,
+          statements: mergedStmts
+        });
+      }
     }
   }
   const pubsdataStatements = /* @__PURE__ */ new Map();
@@ -26942,6 +27322,7 @@ var CLOSING_TOKENS = /* @__PURE__ */ new Set([
   "endcomp",
   "endgraph",
   "endlayout",
+  NODE_TYPES.gtl_end_keyword,
   "enddiscreteattrmap",
   "endrangeattrmap",
   "endcell",

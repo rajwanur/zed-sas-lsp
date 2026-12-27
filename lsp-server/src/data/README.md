@@ -9,9 +9,9 @@ completion and signature help (and, later, hover documentation).
 | Field | Value |
 |---|---|
 | **Upstream repo** | https://github.com/sassoftware/vscode-sas-extension |
-| **Tag adopted** | `v1.20.0` (verified catalog parity with `v1.22.0` in extension `v0.2.0`) |
-| **Commit hash** | `4d1928a88e9d7cacde87545d028738fd69ef9f6c` |
-| **Upstream commit date** | 2026-06-29 |
+| **Tag adopted** | `v1.20.0` base (`4d1928a`), selective `pubsdata` merge from `v1.22.0` (`fbb748e`) |
+| **Commit hash** | `4d1928a88e9d7cacde87545d028738fd69ef9f6c` / `fbb748e` |
+| **Upstream commit date** | 2026-06-29 (selective merge 2026-12-27) |
 | **Date adopted into MIC** | 2026-07-18 |
 | **License** | Apache License 2.0 (see `LICENSE.apache` in this directory) |
 
@@ -28,11 +28,23 @@ completion and signature help (and, later, hover documentation).
   `Statements/` subdirectory (per-option expansions of individual statements), and
   the `Procedures/` subdirectory (deeply detailed definitions for DATA, MACRO, ODS,
   DEFINE_EVENT, DEFINE_TAGSET, STATGRAPH).
-- `pubsdata/` — verbatim mirror of the upstream `server/pubsdata/` directory.
-  Contains `procedures.json` (an index of procedure names) plus the full published
-  documentation set: `Procedures/en/` (423 files), `Functions/en/`
-  (`base.json`, `macro.json`), and `Statements/en/` (`datastep.json`,
-  `global.json`, `macro.json`, `standalone.json`).
+- `pubsdata/` — adopted from upstream `server/pubsdata/` at `v1.20.0`, with a
+  selective merge from `v1.22.0` (`fbb748e`) that adds `HYPERTUNE.json`,
+  `QRUN.json`, `R.json`, `Functions/en/base.json` (`SUBSTR`), and net-new
+  statements/options across 24 existing procedure JSONs while preserving all
+  existing statements and `supportSiteInformation` Help Center links.
+  Contains `procedures.json` (426 procedure names) plus `Procedures/en/` (426
+  files), `Functions/en/` (`base.json` 703 entries, `macro.json` 42 entries),
+  and `Statements/en/` (`datastep.json`, `global.json`, `macro.json`,
+  `standalone.json`).
+- `procedures-overlay.json` — Stage 10 supplemental definitions for procedures
+  absent from upstream `pubsdata` (SAS/GRAPH `GPRINT`, `GKEYMAP`, `GTESTIT`,
+  `GAREABAR`, `GIMPORT`, `SGDESIGN`, `GDEVICE` interactive statements; Base and
+  utility `PLOT`, `CHART`, `TIMEPLOT`, `CALENDAR`, `FORMS`, `EXPLODE`,
+  `CONVERT`, `DBF`, `DBLOAD`, `METADATA`, `OLAP`, `SOAP`, `STP`, `PMENU`,
+  `FSBROWSE`, `FSEDIT`, `FSVIEW`, `PRODUCT_STATUS`, `PRESENV`; ETS/OR/QC/STAT
+  and Viya `FORECAST`, `NLP`, `NETFLOW`, `LP`, `INTPOINT`, `ISHIKAWA`,
+  `TCALIS`, `HPLSO`, `HPNLIN`, `HPTMINE`, `HPTMSCORE`).
 - `LICENSE.apache` — full text of the Apache License 2.0, copied verbatim from
   the upstream `LICENSE` file.
 
