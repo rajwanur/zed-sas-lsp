@@ -29,14 +29,7 @@
 "endcomp" @outdent
 "endgraph" @outdent
 "endlayout" @outdent
-"enddiscreteattrmap" @outdent
-"endrangeattrmap" @outdent
-"endcell" @outdent
-"endcellheader" @outdent
-"endsidebar" @outdent
-"endcolumnaxes" @outdent
-"endrowaxes" @outdent
-"endinnermargin" @outdent
+(gtl_end_keyword) @outdent
 "endrsubmit" @outdent
 "endsubmit" @outdent
 "enddata" @outdent

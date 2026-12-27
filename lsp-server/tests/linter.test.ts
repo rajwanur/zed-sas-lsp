@@ -705,7 +705,7 @@ run;
   });
 
   describe("Phase 3 semantic precision & false-positive elimination", () => {
-    it("produces zero semantic warnings across all 13 s-test files", () => {
+    it("produces zero semantic warnings across s-test files (except real AHRQ 'OR' naming-convention)", () => {
       const repoRoot = path.resolve(__dirname, "../..");
       const targets = fs
         .readdirSync(path.join(repoRoot, "s-test"))
@@ -713,11 +713,20 @@ run;
         .sort()
         .map(f => path.join(repoRoot, "s-test", f));
 
+      expect(targets.length).toBeGreaterThanOrEqual(26);
       for (const filePath of targets) {
+        const base = path.basename(filePath);
         const src = fs.readFileSync(filePath, "utf8");
         const tree = parser.parse(src);
         const ws = lintSemantic(tree!.rootNode, src);
-        expect(ws, `${path.basename(filePath)} had unexpected warnings: ${JSON.stringify(ws.map(w => w.message))}`).toEqual([]);
+        if (base === "25_ahrq_meps_exercise3b.sas") {
+          const unexpected = ws.filter(
+            w => w.code !== "sas.semantic.naming-convention" || !w.message.includes("'OR'"),
+          );
+          expect(unexpected, `${base} had unexpected warnings: ${JSON.stringify(unexpected.map(w => w.message))}`).toEqual([]);
+        } else {
+          expect(ws, `${base} had unexpected warnings: ${JSON.stringify(ws.map(w => w.message))}`).toEqual([]);
+        }
       }
     });
 
