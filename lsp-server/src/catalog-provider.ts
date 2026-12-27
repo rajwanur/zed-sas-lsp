@@ -116,6 +116,37 @@ interface ServerDataProcedureFile {
   };
 }
 
+export interface ContextPromptParam {
+  name: string;
+  description: string;
+}
+
+export interface ContextPromptEntry {
+  name: string;
+  definition: string;
+  parameters: ContextPromptParam[];
+}
+
+interface RawContextPromptFile {
+  ContextPrompt?: {
+    Function?: Array<Record<string, unknown>> | Record<string, unknown>;
+  };
+}
+
+interface ExtensionsOverlayFile {
+  hashMethods?: Array<{ name: string; syntax: string; description: string }>;
+  javaobjMethods?: Array<{ name: string; syntax: string; description: string }>;
+  ds2Functions?: Array<{ name: string; syntax: string; description: string }>;
+  ds2Keywords?: Array<{ name: string; description: string }>;
+  callRoutines?: Array<{ name: string; syntax: string; description: string }>;
+}
+
+interface ImlCatalogFile {
+  functions?: Array<{ name: string; syntax: string; description: string }>;
+  callRoutines?: Array<{ name: string; syntax: string; description: string }>;
+  statements?: Array<{ name: string; description: string }>;
+}
+
 /** Upstream SAS Help Center link metadata present in pubsdata JSON. */
 export interface SupportSiteInformation {
   docsetId?: string;
@@ -222,9 +253,16 @@ export interface LoadedCatalogData {
   sqlKeywords: Map<string, string>; // SQLKeywords.json
   globalProcedureStatements: Map<string, string>; // SASGlobalProcedureStatements.json
   statisticsKeywords: Map<string, string>; // StatisticsKeywords.json
-  hashPackageMethods: Map<string, string>; // HashPackageMethods.json
-  ds2Functions: Map<string, string>; // DS2Functions.json
-  ds2Keywords: Map<string, string>; // DS2Keywords.json
+  hashPackageMethods: Map<string, string>; // HashPackageMethods.json + overlay
+  hashMethodDocs: Map<string, { syntax: string; description: string }>;
+  javaobjMethods: Map<string, { syntax: string; description: string }>;
+  ds2Functions: Map<string, string>; // DS2Functions.json + overlay
+  ds2Keywords: Map<string, string>; // DS2Keywords.json + overlay
+  sasContextPrompts: Map<string, ContextPromptEntry[]>; // SASContextPrompt.json (970 entries)
+  ds2ContextPrompts: Map<string, ContextPromptEntry[]>; // DS2ContextPrompt.json (708 entries)
+  imlFunctions: Map<string, { syntax: string; description: string }>;
+  imlCallRoutines: Map<string, { syntax: string; description: string }>;
+  imlStatements: Map<string, string>;
   armMacros: Map<string, string>; // SASARMMacros.json
   macroDefOptions: Map<string, ServerOptionEntry>; // MacroDefinitionOptions.json
   odsTagsets: Map<string, string>; // ODS_Tagsets.json
@@ -552,6 +590,96 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     if (!dataStepOptions.has(k)) dataStepOptions.set(k, v);
   }
 
+  // Stage 11: ContextPrompt structured signatures (preserving *1/*2 overloads).
+  const loadContextPrompts = (rel: string): Map<string, ContextPromptEntry[]> => {
+    const map = new Map<string, ContextPromptEntry[]>();
+    const full = path.join(serverData, rel);
+    if (!fs.existsSync(full)) return map;
+    const raw = readJSON<RawContextPromptFile>(full);
+    const list = raw?.ContextPrompt?.Function;
+    const arr = !list ? [] : Array.isArray(list) ? list : [list];
+    for (const item of arr) {
+      const name = typeof item.Name === "string" ? item.Name.trim() : "";
+      if (!name) continue;
+      const key = name.toUpperCase();
+      const definition = typeof item.Definition === "string" ? item.Definition : "";
+      const parameters: ContextPromptParam[] = [];
+      for (let i = 1; i <= 25; i++) {
+        const pName = item[`Parameter${i}`];
+        if (typeof pName !== "string" || !pName.trim()) break;
+        const pDesc = item[`Description${i}`];
+        parameters.push({
+          name: pName.trim(),
+          description: typeof pDesc === "string" ? pDesc : "",
+        });
+      }
+      const bucket = map.get(key) ?? [];
+      bucket.push({ name, definition, parameters });
+      map.set(key, bucket);
+    }
+    return map;
+  };
+
+  const sasContextPrompts = loadContextPrompts("SASContextPrompt.json");
+  const ds2ContextPrompts = loadContextPrompts("DS2ContextPrompt.json");
+
+  const hashPackageMethods = indexServerData("HashPackageMethods.json");
+  const hashMethodDocs = new Map<string, { syntax: string; description: string }>();
+  const javaobjMethods = new Map<string, { syntax: string; description: string }>();
+  const ds2Functions = indexServerData("DS2Functions.json");
+  const ds2Keywords = indexServerData("DS2Keywords.json");
+  const callRoutines = indexServerData("SASCallRoutines.json");
+
+  // Stage 11: extensions-overlay.json (Hash/Hiter, JAVAOBJ, DS2, CALL routines).
+  const extOverlayPath = path.join(root, "extensions-overlay.json");
+  if (fs.existsSync(extOverlayPath)) {
+    const ext = readJSON<ExtensionsOverlayFile>(extOverlayPath);
+    for (const m of ext.hashMethods ?? []) {
+      const k = m.name.toUpperCase();
+      hashMethodDocs.set(k, { syntax: m.syntax, description: m.description });
+      if (!hashPackageMethods.has(k)) {
+        hashPackageMethods.set(k, `${m.description}\nSyntax: ${m.syntax}`);
+      }
+    }
+    for (const m of ext.javaobjMethods ?? []) {
+      javaobjMethods.set(m.name.toUpperCase(), { syntax: m.syntax, description: m.description });
+    }
+    for (const f of ext.ds2Functions ?? []) {
+      const k = f.name.toUpperCase();
+      if (!ds2Functions.has(k)) {
+        ds2Functions.set(k, `${f.description}\nSyntax: ${f.syntax}`);
+      }
+    }
+    for (const kw of ext.ds2Keywords ?? []) {
+      const k = kw.name.toUpperCase();
+      if (!ds2Keywords.has(k)) ds2Keywords.set(k, kw.description);
+    }
+    for (const cr of ext.callRoutines ?? []) {
+      const k = cr.name.toUpperCase();
+      if (!callRoutines.has(k)) {
+        callRoutines.set(k, `${cr.description}\nSyntax: ${cr.syntax}`);
+      }
+    }
+  }
+
+  // Stage 11: iml-catalog.json (167 functions, 147 CALL routines, 33 statements).
+  const imlFunctions = new Map<string, { syntax: string; description: string }>();
+  const imlCallRoutines = new Map<string, { syntax: string; description: string }>();
+  const imlStatements = new Map<string, string>();
+  const imlPath = path.join(root, "iml-catalog.json");
+  if (fs.existsSync(imlPath)) {
+    const iml = readJSON<ImlCatalogFile>(imlPath);
+    for (const f of iml.functions ?? []) {
+      imlFunctions.set(f.name.toUpperCase(), { syntax: f.syntax, description: f.description });
+    }
+    for (const c of iml.callRoutines ?? []) {
+      imlCallRoutines.set(c.name.toUpperCase(), { syntax: c.syntax, description: c.description });
+    }
+    for (const s of iml.statements ?? []) {
+      imlStatements.set(s.name.toUpperCase(), s.description);
+    }
+  }
+
   const loaded: LoadedCatalogData = {
     procedures: indexServerData("SASProcedures.json"),
     functions: indexServerData("SASFunctions.json"),
@@ -563,13 +691,20 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     macroStatements: indexServerData("SASMacroStatements.json"),
     autocallMacros: indexServerData("SASAutocallMacros.json"),
     autoVariables: indexServerData("SASAutoVariables.json"),
-    callRoutines: indexServerData("SASCallRoutines.json"),
+    callRoutines,
     sqlKeywords: indexServerData("SQLKeywords.json"),
     globalProcedureStatements: indexServerData("SASGlobalProcedureStatements.json"),
     statisticsKeywords: indexServerData("StatisticsKeywords.json"),
-    hashPackageMethods: indexServerData("HashPackageMethods.json"),
-    ds2Functions: indexServerData("DS2Functions.json"),
-    ds2Keywords: indexServerData("DS2Keywords.json"),
+    hashPackageMethods,
+    hashMethodDocs,
+    javaobjMethods,
+    ds2Functions,
+    ds2Keywords,
+    sasContextPrompts,
+    ds2ContextPrompts,
+    imlFunctions,
+    imlCallRoutines,
+    imlStatements,
     armMacros: indexServerData("SASARMMacros.json"),
     macroDefOptions,
     odsTagsets: indexServerData("ODS_Tagsets.json"),

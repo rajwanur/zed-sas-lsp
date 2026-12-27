@@ -21471,6 +21471,91 @@ function loadCatalogData(dataRootOverride) {
   for (const [k, v] of indexServerData("SASDataStepOptions2.json")) {
     if (!dataStepOptions.has(k)) dataStepOptions.set(k, v);
   }
+  const loadContextPrompts = (rel) => {
+    const map = /* @__PURE__ */ new Map();
+    const full = path.join(serverData, rel);
+    if (!fs.existsSync(full)) return map;
+    const raw = readJSON(full);
+    const list = raw?.ContextPrompt?.Function;
+    const arr = !list ? [] : Array.isArray(list) ? list : [list];
+    for (const item of arr) {
+      const name = typeof item.Name === "string" ? item.Name.trim() : "";
+      if (!name) continue;
+      const key = name.toUpperCase();
+      const definition = typeof item.Definition === "string" ? item.Definition : "";
+      const parameters = [];
+      for (let i = 1; i <= 25; i++) {
+        const pName = item[`Parameter${i}`];
+        if (typeof pName !== "string" || !pName.trim()) break;
+        const pDesc = item[`Description${i}`];
+        parameters.push({
+          name: pName.trim(),
+          description: typeof pDesc === "string" ? pDesc : ""
+        });
+      }
+      const bucket = map.get(key) ?? [];
+      bucket.push({ name, definition, parameters });
+      map.set(key, bucket);
+    }
+    return map;
+  };
+  const sasContextPrompts = loadContextPrompts("SASContextPrompt.json");
+  const ds2ContextPrompts = loadContextPrompts("DS2ContextPrompt.json");
+  const hashPackageMethods = indexServerData("HashPackageMethods.json");
+  const hashMethodDocs = /* @__PURE__ */ new Map();
+  const javaobjMethods = /* @__PURE__ */ new Map();
+  const ds2Functions = indexServerData("DS2Functions.json");
+  const ds2Keywords = indexServerData("DS2Keywords.json");
+  const callRoutines = indexServerData("SASCallRoutines.json");
+  const extOverlayPath = path.join(root, "extensions-overlay.json");
+  if (fs.existsSync(extOverlayPath)) {
+    const ext = readJSON(extOverlayPath);
+    for (const m of ext.hashMethods ?? []) {
+      const k = m.name.toUpperCase();
+      hashMethodDocs.set(k, { syntax: m.syntax, description: m.description });
+      if (!hashPackageMethods.has(k)) {
+        hashPackageMethods.set(k, `${m.description}
+Syntax: ${m.syntax}`);
+      }
+    }
+    for (const m of ext.javaobjMethods ?? []) {
+      javaobjMethods.set(m.name.toUpperCase(), { syntax: m.syntax, description: m.description });
+    }
+    for (const f of ext.ds2Functions ?? []) {
+      const k = f.name.toUpperCase();
+      if (!ds2Functions.has(k)) {
+        ds2Functions.set(k, `${f.description}
+Syntax: ${f.syntax}`);
+      }
+    }
+    for (const kw of ext.ds2Keywords ?? []) {
+      const k = kw.name.toUpperCase();
+      if (!ds2Keywords.has(k)) ds2Keywords.set(k, kw.description);
+    }
+    for (const cr of ext.callRoutines ?? []) {
+      const k = cr.name.toUpperCase();
+      if (!callRoutines.has(k)) {
+        callRoutines.set(k, `${cr.description}
+Syntax: ${cr.syntax}`);
+      }
+    }
+  }
+  const imlFunctions = /* @__PURE__ */ new Map();
+  const imlCallRoutines = /* @__PURE__ */ new Map();
+  const imlStatements = /* @__PURE__ */ new Map();
+  const imlPath = path.join(root, "iml-catalog.json");
+  if (fs.existsSync(imlPath)) {
+    const iml = readJSON(imlPath);
+    for (const f of iml.functions ?? []) {
+      imlFunctions.set(f.name.toUpperCase(), { syntax: f.syntax, description: f.description });
+    }
+    for (const c of iml.callRoutines ?? []) {
+      imlCallRoutines.set(c.name.toUpperCase(), { syntax: c.syntax, description: c.description });
+    }
+    for (const s of iml.statements ?? []) {
+      imlStatements.set(s.name.toUpperCase(), s.description);
+    }
+  }
   const loaded = {
     procedures: indexServerData("SASProcedures.json"),
     functions: indexServerData("SASFunctions.json"),
@@ -21482,13 +21567,20 @@ function loadCatalogData(dataRootOverride) {
     macroStatements: indexServerData("SASMacroStatements.json"),
     autocallMacros: indexServerData("SASAutocallMacros.json"),
     autoVariables: indexServerData("SASAutoVariables.json"),
-    callRoutines: indexServerData("SASCallRoutines.json"),
+    callRoutines,
     sqlKeywords: indexServerData("SQLKeywords.json"),
     globalProcedureStatements: indexServerData("SASGlobalProcedureStatements.json"),
     statisticsKeywords: indexServerData("StatisticsKeywords.json"),
-    hashPackageMethods: indexServerData("HashPackageMethods.json"),
-    ds2Functions: indexServerData("DS2Functions.json"),
-    ds2Keywords: indexServerData("DS2Keywords.json"),
+    hashPackageMethods,
+    hashMethodDocs,
+    javaobjMethods,
+    ds2Functions,
+    ds2Keywords,
+    sasContextPrompts,
+    ds2ContextPrompts,
+    imlFunctions,
+    imlCallRoutines,
+    imlStatements,
     armMacros: indexServerData("SASARMMacros.json"),
     macroDefOptions,
     odsTagsets: indexServerData("ODS_Tagsets.json"),
@@ -24594,6 +24686,14 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
       if (parent?.type === NODE_TYPES.function_call && parent.childForFieldName("name")?.startIndex === node.startIndex) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
+      if (parent?.type === NODE_TYPES.iml_expression && node.nextSibling?.type === "(") {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.FUNCTION,
+          range: nodeToRange(node, docText),
+          contextProc: procCtx ?? "IML"
+        };
+      }
       if (parent?.type === "method_call" && parent.childForFieldName("method")?.startIndex === node.startIndex) {
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
@@ -25888,7 +25988,8 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
   if (doc) {
     const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
     if (/\b(?:call|%syscall)\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
-      return getCallRoutineCompletions();
+      const ctx = computeZoneAndProc(documents2, params, parser3);
+      return getCallRoutineCompletions(ctx.procName?.toUpperCase() === "IML");
     }
     if (/^\s*ods\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
       return getOdsDestinationCompletions();
@@ -26301,10 +26402,28 @@ function getMacroCompletions(symbolIndex3) {
   }
   return items;
 }
-function getCallRoutineCompletions() {
+function getCallRoutineCompletions(isIml = false) {
   const data = loadCatalogData();
   const items = [];
+  const seen = /* @__PURE__ */ new Set();
+  if (isIml) {
+    for (const [name, info] of data.imlCallRoutines.entries()) {
+      seen.add(name);
+      items.push(
+        withTier(
+          {
+            label: name,
+            kind: import_node5.CompletionItemKind.Function,
+            detail: `${info.syntax} \u2014 ${info.description}`,
+            data: { type: "iml_call_routine", name }
+          },
+          0
+        )
+      );
+    }
+  }
   for (const [name, help] of data.callRoutines.entries()) {
+    if (seen.has(name)) continue;
     items.push({
       label: name,
       kind: import_node5.CompletionItemKind.Function,
@@ -26321,14 +26440,31 @@ function getHashMethodCompletions(doc, position) {
   if (!objRef) return null;
   const fullText = doc.getText();
   const escaped = objRef.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const declRe = new RegExp(`\\bdeclare\\s+(?:hash|hiter)\\s+${escaped}\\b`, "i");
-  if (!declRe.test(fullText)) return null;
+  const declRe = new RegExp(
+    `\\b(?:declare|dcl)\\s+(hash|hiter|javaobj)\\s+${escaped}\\b|\\b${escaped}\\s*=\\s*_new_\\s+(hash|hiter|javaobj)\\b`,
+    "i"
+  );
+  const m = fullText.match(declRe);
+  if (!m) return null;
+  const objType = (m[1] || m[2] || "").toLowerCase();
   const data = loadCatalogData();
   const items = [];
+  if (objType === "javaobj") {
+    for (const [name, info] of data.javaobjMethods.entries()) {
+      items.push({
+        label: name,
+        kind: import_node5.CompletionItemKind.Method,
+        detail: `${info.syntax} \u2014 ${info.description}`,
+        data: { type: "javaobj_method", name }
+      });
+    }
+    return items;
+  }
   for (const [name, help] of data.hashPackageMethods.entries()) {
+    const isAttr = name === "ITEM_SIZE" || name === "NUM_ITEMS";
     items.push({
       label: name,
-      kind: import_node5.CompletionItemKind.Method,
+      kind: isAttr ? import_node5.CompletionItemKind.Property : import_node5.CompletionItemKind.Method,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "Hash package method",
       data: { type: "hash_method", name }
     });
@@ -26624,6 +26760,32 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         });
       }
     }
+    if (procUpper === "IML") {
+      for (const [name, desc] of data.imlStatements.entries()) {
+        addItem({
+          label: name,
+          kind: import_node5.CompletionItemKind.Keyword,
+          detail: desc,
+          data: { type: "iml_statement", name }
+        }, 0);
+      }
+      for (const [name, info] of data.imlFunctions.entries()) {
+        addItem({
+          label: name,
+          kind: import_node5.CompletionItemKind.Function,
+          detail: `${info.syntax} \u2014 ${info.description}`,
+          data: { type: "iml_function", name }
+        }, 1);
+      }
+      for (const [name, info] of data.imlCallRoutines.entries()) {
+        addItem({
+          label: name,
+          kind: import_node5.CompletionItemKind.Function,
+          detail: `${info.syntax} \u2014 ${info.description}`,
+          data: { type: "iml_call_routine", name }
+        }, 2);
+      }
+    }
     if (procUpper === "STATGRAPH" || procUpper === "DEFINE_TAGSET" || procUpper === "DEFINE_EVENT") {
       const sdMap = data.serverDataProcedures.get(procUpper);
       if (sdMap) {
@@ -26878,12 +27040,43 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
     if (pubFn2) {
       return buildPubsdataSignatureHelp(`CALL ${upper}`, pubFn2, activeParam);
     }
+    const ctxEntries = data.sasContextPrompts.get(upper) ?? data.sasContextPrompts.get(`CALL ${upper}`);
+    if (ctxEntries && ctxEntries.length > 0) {
+      return buildContextPromptSignatureHelp(`CALL ${upper}`, ctxEntries, activeParam);
+    }
+    const imlCall = data.imlCallRoutines.get(upper);
+    if (imlCall) {
+      return buildInlineSyntaxSignatureHelp(
+        `CALL ${upper}`,
+        `${imlCall.description}
+Syntax: ${imlCall.syntax}`,
+        activeParam
+      );
+    }
     if (routineHelp) {
       return buildInlineSyntaxSignatureHelp(`CALL ${upper}`, routineHelp, activeParam);
     }
     return null;
   }
   if (isMethod) {
+    const hashDoc = data.hashMethodDocs.get(upper);
+    if (hashDoc) {
+      return buildInlineSyntaxSignatureHelp(
+        upper,
+        `${hashDoc.description}
+Syntax: ${hashDoc.syntax}`,
+        activeParam
+      );
+    }
+    const javaDoc = data.javaobjMethods.get(upper);
+    if (javaDoc) {
+      return buildInlineSyntaxSignatureHelp(
+        upper,
+        `${javaDoc.description}
+Syntax: ${javaDoc.syntax}`,
+        activeParam
+      );
+    }
     const hashHelp = data.hashPackageMethods.get(upper);
     if (hashHelp) {
       return buildInlineSyntaxSignatureHelp(upper, hashHelp, activeParam);
@@ -26985,11 +27178,80 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
   if (pubFn) {
     return buildPubsdataSignatureHelp(upper, pubFn, activeParam);
   }
+  const ds2Ctx = data.ds2ContextPrompts.get(upper);
+  const inDs2 = isInsideProc(lines, parenLine, "DS2");
+  if (inDs2 && ds2Ctx && ds2Ctx.length > 0) {
+    return buildContextPromptSignatureHelp(upper, ds2Ctx, activeParam);
+  }
+  const inIml = isInsideProc(lines, parenLine, "IML");
+  if (inIml) {
+    const imlFn = data.imlFunctions.get(upper);
+    if (imlFn) {
+      return buildInlineSyntaxSignatureHelp(
+        upper,
+        `${imlFn.description}
+Syntax: ${imlFn.syntax}`,
+        activeParam
+      );
+    }
+  }
+  const sasCtx = data.sasContextPrompts.get(upper);
+  if (sasCtx && sasCtx.length > 0) {
+    return buildContextPromptSignatureHelp(upper, sasCtx, activeParam);
+  }
+  if (ds2Ctx && ds2Ctx.length > 0) {
+    return buildContextPromptSignatureHelp(upper, ds2Ctx, activeParam);
+  }
   const ds2Help = data.ds2Functions.get(upper);
   if (ds2Help) {
     return buildInlineSyntaxSignatureHelp(upper, ds2Help, activeParam);
   }
+  const imlFnFallback = data.imlFunctions.get(upper);
+  if (imlFnFallback) {
+    return buildInlineSyntaxSignatureHelp(
+      upper,
+      `${imlFnFallback.description}
+Syntax: ${imlFnFallback.syntax}`,
+      activeParam
+    );
+  }
   return null;
+}
+function isInsideProc(lines, fromLine, targetProc) {
+  const procRe = /^\s*proc\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/i;
+  const endRe = /^\s*(?:quit|data)\b/i;
+  for (let l = fromLine; l >= 0; l--) {
+    const line = lines[l] || "";
+    const m = line.match(procRe);
+    if (m) return m[1].toUpperCase() === targetProc.toUpperCase();
+    if (l < fromLine && endRe.test(line)) return false;
+  }
+  return false;
+}
+function buildContextPromptSignatureHelp(displayName, entries, activeParam) {
+  const signatures = entries.map((entry) => {
+    const parameters = entry.parameters.map(
+      (p) => import_node6.ParameterInformation.create(
+        cleanDocText(p.name),
+        p.description ? cleanDocText(p.description) : void 0
+      )
+    );
+    const paramNames = parameters.map((p) => typeof p.label === "string" ? p.label : "");
+    return {
+      label: `${displayName}(${paramNames.join(", ")})`,
+      documentation: entry.definition ? cleanDocText(entry.definition) : void 0,
+      parameters
+    };
+  });
+  let activeSignature = 0;
+  const matchIdx = signatures.findIndex((s) => (s.parameters?.length ?? 0) > activeParam);
+  if (matchIdx >= 0) activeSignature = matchIdx;
+  const activeLen = signatures[activeSignature]?.parameters?.length ?? 0;
+  return {
+    signatures,
+    activeSignature,
+    activeParameter: activeLen > 0 ? Math.min(activeParam, activeLen - 1) : 0
+  };
 }
 function buildPubsdataSignatureHelp(displayName, pubFn, activeParam) {
   const args = pubFn.syntax?.arguments ?? [];
@@ -28567,6 +28829,30 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           )
         );
       }
+      const hashDoc = data.hashMethodDocs.get(upper);
+      if (hashDoc) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "number", description: `${hashDoc.description}
+Syntax: ${hashDoc.syntax}` },
+            void 0,
+            "hash package method"
+          )
+        );
+      }
+      const javaDoc = data.javaobjMethods.get(upper);
+      if (javaDoc) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "any", description: `${javaDoc.description}
+Syntax: ${javaDoc.syntax}` },
+            void 0,
+            "JAVAOBJ method"
+          )
+        );
+      }
       const hashHelp = data.hashPackageMethods.get(upper);
       if (hashHelp) {
         return buildHover(
@@ -28578,7 +28864,49 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           )
         );
       }
+      if (cursor.contextProc?.toUpperCase() === "IML") {
+        const imlFn = data.imlFunctions.get(upper);
+        if (imlFn) {
+          return buildHover(
+            cursor.range,
+            renderFunctionHover(
+              { name: upper, params: [], returnType: "matrix", description: `${imlFn.description}
+Syntax: ${imlFn.syntax}` },
+              void 0,
+              "IML function"
+            )
+          );
+        }
+        const imlCall = data.imlCallRoutines.get(upper);
+        if (imlCall) {
+          return buildHover(
+            cursor.range,
+            renderFunctionHover(
+              { name: upper, params: [], returnType: "void", description: `${imlCall.description}
+Syntax: ${imlCall.syntax}` },
+              void 0,
+              "IML CALL routine"
+            )
+          );
+        }
+      }
       if (cursor.contextProc?.toUpperCase() === "DS2") {
+        const ds2Ctx = data.ds2ContextPrompts.get(upper);
+        if (ds2Ctx?.[0]) {
+          return buildHover(
+            cursor.range,
+            renderFunctionHover(
+              {
+                name: upper,
+                params: ds2Ctx[0].parameters.map((p) => ({ name: p.name, type: "any", required: true })),
+                returnType: "any",
+                description: ds2Ctx[0].definition
+              },
+              void 0,
+              "DS2 function"
+            )
+          );
+        }
         const ds2Help = data.ds2Functions.get(upper);
         if (ds2Help) {
           return buildHover(
@@ -28590,6 +28918,33 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
             )
           );
         }
+      }
+      const sasCtx = data.sasContextPrompts.get(upper);
+      if (sasCtx?.[0]) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            {
+              name: upper,
+              params: sasCtx[0].parameters.map((p) => ({ name: p.name, type: "any", required: true })),
+              returnType: "any",
+              description: sasCtx[0].definition
+            },
+            void 0,
+            "SAS function"
+          )
+        );
+      }
+      const ds2HelpFallback = data.ds2Functions.get(upper);
+      if (ds2HelpFallback) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "any", description: ds2HelpFallback },
+            void 0,
+            "DS2 function"
+          )
+        );
       }
       const fcmpEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
       if (fcmpEntry) {
@@ -28933,6 +29288,15 @@ function handleHover(params, symbolIndex3, documents2, parser3) {
           cursor.range,
           renderStatementHover({ name: sdDataStmt.name, description: sdDataStmt.help })
         );
+      }
+      if (cursor.contextProc?.toUpperCase() === "IML") {
+        const imlStmt = data.imlStatements.get(upper);
+        if (imlStmt) {
+          return buildHover(
+            cursor.range,
+            renderStatementHover({ name: upper, description: imlStmt })
+          );
+        }
       }
       if (cursor.contextProc?.toUpperCase() === "DS2") {
         const ds2Kw = data.ds2Keywords.get(upper);

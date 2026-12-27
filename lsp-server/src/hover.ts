@@ -196,6 +196,28 @@ export function handleHover(
           ),
         );
       }
+      const hashDoc = data.hashMethodDocs.get(upper);
+      if (hashDoc) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "number", description: `${hashDoc.description}\nSyntax: ${hashDoc.syntax}` },
+            undefined,
+            "hash package method",
+          ),
+        );
+      }
+      const javaDoc = data.javaobjMethods.get(upper);
+      if (javaDoc) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "any", description: `${javaDoc.description}\nSyntax: ${javaDoc.syntax}` },
+            undefined,
+            "JAVAOBJ method",
+          ),
+        );
+      }
       const hashHelp = data.hashPackageMethods.get(upper);
       if (hashHelp) {
         return buildHover(
@@ -207,7 +229,47 @@ export function handleHover(
           ),
         );
       }
+      if (cursor.contextProc?.toUpperCase() === "IML") {
+        const imlFn = data.imlFunctions.get(upper);
+        if (imlFn) {
+          return buildHover(
+            cursor.range,
+            renderFunctionHover(
+              { name: upper, params: [], returnType: "matrix", description: `${imlFn.description}\nSyntax: ${imlFn.syntax}` },
+              undefined,
+              "IML function",
+            ),
+          );
+        }
+        const imlCall = data.imlCallRoutines.get(upper);
+        if (imlCall) {
+          return buildHover(
+            cursor.range,
+            renderFunctionHover(
+              { name: upper, params: [], returnType: "void", description: `${imlCall.description}\nSyntax: ${imlCall.syntax}` },
+              undefined,
+              "IML CALL routine",
+            ),
+          );
+        }
+      }
       if (cursor.contextProc?.toUpperCase() === "DS2") {
+        const ds2Ctx = data.ds2ContextPrompts.get(upper);
+        if (ds2Ctx?.[0]) {
+          return buildHover(
+            cursor.range,
+            renderFunctionHover(
+              {
+                name: upper,
+                params: ds2Ctx[0].parameters.map(p => ({ name: p.name, type: "any", required: true })),
+                returnType: "any",
+                description: ds2Ctx[0].definition,
+              },
+              undefined,
+              "DS2 function",
+            ),
+          );
+        }
         const ds2Help = data.ds2Functions.get(upper);
         if (ds2Help) {
           return buildHover(
@@ -219,6 +281,33 @@ export function handleHover(
             ),
           );
         }
+      }
+      const sasCtx = data.sasContextPrompts.get(upper);
+      if (sasCtx?.[0]) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            {
+              name: upper,
+              params: sasCtx[0].parameters.map(p => ({ name: p.name, type: "any", required: true })),
+              returnType: "any",
+              description: sasCtx[0].definition,
+            },
+            undefined,
+            "SAS function",
+          ),
+        );
+      }
+      const ds2HelpFallback = data.ds2Functions.get(upper);
+      if (ds2HelpFallback) {
+        return buildHover(
+          cursor.range,
+          renderFunctionHover(
+            { name: upper, params: [], returnType: "any", description: ds2HelpFallback },
+            undefined,
+            "DS2 function",
+          ),
+        );
       }
       const fcmpEntry = symbolIndex
         .lookup(cursor.name)
@@ -613,6 +702,15 @@ export function handleHover(
           cursor.range,
           renderStatementHover({ name: sdDataStmt.name, description: sdDataStmt.help }),
         );
+      }
+      if (cursor.contextProc?.toUpperCase() === "IML") {
+        const imlStmt = data.imlStatements.get(upper);
+        if (imlStmt) {
+          return buildHover(
+            cursor.range,
+            renderStatementHover({ name: upper, description: imlStmt }),
+          );
+        }
       }
       if (cursor.contextProc?.toUpperCase() === "DS2") {
         const ds2Kw = data.ds2Keywords.get(upper);

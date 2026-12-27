@@ -86,7 +86,8 @@ export function handleCompletion(
   if (doc) {
     const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
     if (/\b(?:call|%syscall)\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
-      return getCallRoutineCompletions();
+      const ctx = computeZoneAndProc(documents, params, parser);
+      return getCallRoutineCompletions(ctx.procName?.toUpperCase() === "IML");
     }
     if (/^\s*ods\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
       return getOdsDestinationCompletions();
@@ -574,10 +575,28 @@ function getMacroCompletions(symbolIndex: SymbolIndex): CompletionItem[] {
   return items;
 }
 
-function getCallRoutineCompletions(): CompletionItem[] {
+function getCallRoutineCompletions(isIml = false): CompletionItem[] {
   const data = loadCatalogData();
   const items: CompletionItem[] = [];
+  const seen = new Set<string>();
+  if (isIml) {
+    for (const [name, info] of data.imlCallRoutines.entries()) {
+      seen.add(name);
+      items.push(
+        withTier(
+          {
+            label: name,
+            kind: CompletionItemKind.Function,
+            detail: `${info.syntax} — ${info.description}`,
+            data: { type: "iml_call_routine", name },
+          },
+          0,
+        ),
+      );
+    }
+  }
   for (const [name, help] of data.callRoutines.entries()) {
+    if (seen.has(name)) continue;
     items.push({
       label: name,
       kind: CompletionItemKind.Function,
@@ -602,15 +621,33 @@ function getHashMethodCompletions(
 
   const fullText = doc.getText();
   const escaped = objRef.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const declRe = new RegExp(`\\bdeclare\\s+(?:hash|hiter)\\s+${escaped}\\b`, "i");
-  if (!declRe.test(fullText)) return null;
+  const declRe = new RegExp(
+    `\\b(?:declare|dcl)\\s+(hash|hiter|javaobj)\\s+${escaped}\\b|\\b${escaped}\\s*=\\s*_new_\\s+(hash|hiter|javaobj)\\b`,
+    "i",
+  );
+  const m = fullText.match(declRe);
+  if (!m) return null;
 
+  const objType = (m[1] || m[2] || "").toLowerCase();
   const data = loadCatalogData();
   const items: CompletionItem[] = [];
+  if (objType === "javaobj") {
+    for (const [name, info] of data.javaobjMethods.entries()) {
+      items.push({
+        label: name,
+        kind: CompletionItemKind.Method,
+        detail: `${info.syntax} — ${info.description}`,
+        data: { type: "javaobj_method", name },
+      });
+    }
+    return items;
+  }
+
   for (const [name, help] of data.hashPackageMethods.entries()) {
+    const isAttr = name === "ITEM_SIZE" || name === "NUM_ITEMS";
     items.push({
       label: name,
-      kind: CompletionItemKind.Method,
+      kind: isAttr ? CompletionItemKind.Property : CompletionItemKind.Method,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "Hash package method",
       data: { type: "hash_method", name },
     });
@@ -951,6 +988,32 @@ function appendZoneStatements(
           detail: help ? cleanDocText(help).split(/\r?\n/)[0] : undefined,
           data: { type: "ds2_keyword", name },
         });
+      }
+    }
+    if (procUpper === "IML") {
+      for (const [name, desc] of data.imlStatements.entries()) {
+        addItem({
+          label: name,
+          kind: CompletionItemKind.Keyword,
+          detail: desc,
+          data: { type: "iml_statement", name },
+        }, 0);
+      }
+      for (const [name, info] of data.imlFunctions.entries()) {
+        addItem({
+          label: name,
+          kind: CompletionItemKind.Function,
+          detail: `${info.syntax} — ${info.description}`,
+          data: { type: "iml_function", name },
+        }, 1);
+      }
+      for (const [name, info] of data.imlCallRoutines.entries()) {
+        addItem({
+          label: name,
+          kind: CompletionItemKind.Function,
+          detail: `${info.syntax} — ${info.description}`,
+          data: { type: "iml_call_routine", name },
+        }, 2);
       }
     }
     if (procUpper === "STATGRAPH" || procUpper === "DEFINE_TAGSET" || procUpper === "DEFINE_EVENT") {

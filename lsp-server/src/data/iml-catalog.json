@@ -1,0 +1,1710 @@
+{
+  "functions": [
+    {
+      "name": "ABS",
+      "syntax": "ABS(matrix)",
+      "description": "Computes element-wise absolute value."
+    },
+    {
+      "name": "ALL",
+      "syntax": "ALL(...)",
+      "description": "SAS/IML built-in matrix function ALL."
+    },
+    {
+      "name": "ALLCOMB",
+      "syntax": "ALLCOMB(...)",
+      "description": "SAS/IML built-in matrix function ALLCOMB."
+    },
+    {
+      "name": "ALLPERM",
+      "syntax": "ALLPERM(...)",
+      "description": "SAS/IML built-in matrix function ALLPERM."
+    },
+    {
+      "name": "ANY",
+      "syntax": "ANY(...)",
+      "description": "SAS/IML built-in matrix function ANY."
+    },
+    {
+      "name": "APPLY",
+      "syntax": "APPLY(...)",
+      "description": "SAS/IML built-in matrix function APPLY."
+    },
+    {
+      "name": "ARMASIM",
+      "syntax": "ARMASIM(...)",
+      "description": "SAS/IML built-in matrix function ARMASIM."
+    },
+    {
+      "name": "BIN",
+      "syntax": "BIN(...)",
+      "description": "SAS/IML built-in matrix function BIN."
+    },
+    {
+      "name": "BLANKSTR",
+      "syntax": "BLANKSTR(...)",
+      "description": "SAS/IML built-in matrix function BLANKSTR."
+    },
+    {
+      "name": "BLOCK",
+      "syntax": "BLOCK(m1 <, m2, ...>)",
+      "description": "Constructs a block-diagonal matrix."
+    },
+    {
+      "name": "BRANKS",
+      "syntax": "BRANKS(...)",
+      "description": "SAS/IML built-in matrix function BRANKS."
+    },
+    {
+      "name": "BSPLINE",
+      "syntax": "BSPLINE(...)",
+      "description": "SAS/IML built-in matrix function BSPLINE."
+    },
+    {
+      "name": "BTRAN",
+      "syntax": "BTRAN(...)",
+      "description": "SAS/IML built-in matrix function BTRAN."
+    },
+    {
+      "name": "BYTE",
+      "syntax": "BYTE(...)",
+      "description": "SAS/IML built-in matrix function BYTE."
+    },
+    {
+      "name": "CHAR",
+      "syntax": "CHAR(...)",
+      "description": "SAS/IML built-in matrix function CHAR."
+    },
+    {
+      "name": "CHOOSE",
+      "syntax": "CHOOSE(...)",
+      "description": "SAS/IML built-in matrix function CHOOSE."
+    },
+    {
+      "name": "COL",
+      "syntax": "COL(...)",
+      "description": "SAS/IML built-in matrix function COL."
+    },
+    {
+      "name": "COLVEC",
+      "syntax": "COLVEC(...)",
+      "description": "SAS/IML built-in matrix function COLVEC."
+    },
+    {
+      "name": "CONCAT",
+      "syntax": "CONCAT(...)",
+      "description": "SAS/IML built-in matrix function CONCAT."
+    },
+    {
+      "name": "CONTENTS",
+      "syntax": "CONTENTS(...)",
+      "description": "SAS/IML built-in matrix function CONTENTS."
+    },
+    {
+      "name": "CONVEXIT",
+      "syntax": "CONVEXIT(...)",
+      "description": "SAS/IML built-in matrix function CONVEXIT."
+    },
+    {
+      "name": "CORR",
+      "syntax": "CORR(matrix <, ex>)",
+      "description": "Computes sample correlation matrix."
+    },
+    {
+      "name": "CORR2COV",
+      "syntax": "CORR2COV(...)",
+      "description": "SAS/IML built-in matrix function CORR2COV."
+    },
+    {
+      "name": "COUNTMISS",
+      "syntax": "COUNTMISS(x <, how>)",
+      "description": "Counts missing values in a matrix."
+    },
+    {
+      "name": "COUNTN",
+      "syntax": "COUNTN(x <, how>)",
+      "description": "Counts non-missing values in a matrix."
+    },
+    {
+      "name": "COUNTUNIQUE",
+      "syntax": "COUNTUNIQUE(x <, how>)",
+      "description": "Counts unique values in a matrix."
+    },
+    {
+      "name": "COV",
+      "syntax": "COV(matrix <, ex>)",
+      "description": "Computes sample covariance matrix."
+    },
+    {
+      "name": "COV2CORR",
+      "syntax": "COV2CORR(...)",
+      "description": "SAS/IML built-in matrix function COV2CORR."
+    },
+    {
+      "name": "COVLAG",
+      "syntax": "COVLAG(...)",
+      "description": "SAS/IML built-in matrix function COVLAG."
+    },
+    {
+      "name": "CSHAPE",
+      "syntax": "CSHAPE(matrix, nrow <, ncol <, size <, pad>>>)",
+      "description": "Reshapes a character matrix."
+    },
+    {
+      "name": "CUPROD",
+      "syntax": "CUPROD(...)",
+      "description": "SAS/IML built-in matrix function CUPROD."
+    },
+    {
+      "name": "CUSUM",
+      "syntax": "CUSUM(...)",
+      "description": "SAS/IML built-in matrix function CUSUM."
+    },
+    {
+      "name": "CV",
+      "syntax": "CV(...)",
+      "description": "SAS/IML built-in matrix function CV."
+    },
+    {
+      "name": "CVEXHULL",
+      "syntax": "CVEXHULL(...)",
+      "description": "SAS/IML built-in matrix function CVEXHULL."
+    },
+    {
+      "name": "DATASETS",
+      "syntax": "DATASETS(...)",
+      "description": "SAS/IML built-in matrix function DATASETS."
+    },
+    {
+      "name": "DESIGN",
+      "syntax": "DESIGN(vector)",
+      "description": "Creates a full-rank/indicator design matrix from a column vector."
+    },
+    {
+      "name": "DESIGNF",
+      "syntax": "DESIGNF(...)",
+      "description": "SAS/IML built-in matrix function DESIGNF."
+    },
+    {
+      "name": "DET",
+      "syntax": "DET(matrix)",
+      "description": "Computes the determinant of a square matrix."
+    },
+    {
+      "name": "DIAG",
+      "syntax": "DIAG(matrix)",
+      "description": "Extracts the diagonal of a matrix or constructs a diagonal matrix from a vector."
+    },
+    {
+      "name": "DIF",
+      "syntax": "DIF(...)",
+      "description": "SAS/IML built-in matrix function DIF."
+    },
+    {
+      "name": "DIMENSION",
+      "syntax": "DIMENSION(...)",
+      "description": "SAS/IML built-in matrix function DIMENSION."
+    },
+    {
+      "name": "DISTANCE",
+      "syntax": "DISTANCE(x <, method>)",
+      "description": "Computes pairwise Euclidean or other distance matrix."
+    },
+    {
+      "name": "DO",
+      "syntax": "DO(start, stop, increment)",
+      "description": "Creates a row vector with evenly spaced values."
+    },
+    {
+      "name": "DURATION",
+      "syntax": "DURATION(...)",
+      "description": "SAS/IML built-in matrix function DURATION."
+    },
+    {
+      "name": "ECHELON",
+      "syntax": "ECHELON(...)",
+      "description": "SAS/IML built-in matrix function ECHELON."
+    },
+    {
+      "name": "EIGVAL",
+      "syntax": "EIGVAL(matrix)",
+      "description": "Returns eigenvalues of a symmetric matrix."
+    },
+    {
+      "name": "EIGVEC",
+      "syntax": "EIGVEC(matrix)",
+      "description": "Returns eigenvectors of a symmetric matrix."
+    },
+    {
+      "name": "ELEMENT",
+      "syntax": "ELEMENT(...)",
+      "description": "SAS/IML built-in matrix function ELEMENT."
+    },
+    {
+      "name": "EXP",
+      "syntax": "EXP(matrix)",
+      "description": "Computes element-wise exponential."
+    },
+    {
+      "name": "EXPANDGRID",
+      "syntax": "EXPANDGRID(v1 <, v2, ...>)",
+      "description": "Creates a matrix of all combinations of input vectors."
+    },
+    {
+      "name": "EXPMATRIX",
+      "syntax": "EXPMATRIX(...)",
+      "description": "SAS/IML built-in matrix function EXPMATRIX."
+    },
+    {
+      "name": "FFT",
+      "syntax": "FFT(...)",
+      "description": "SAS/IML built-in matrix function FFT."
+    },
+    {
+      "name": "FORWARD",
+      "syntax": "FORWARD(...)",
+      "description": "SAS/IML built-in matrix function FORWARD."
+    },
+    {
+      "name": "FROOT",
+      "syntax": "FROOT(...)",
+      "description": "SAS/IML built-in matrix function FROOT."
+    },
+    {
+      "name": "FULL",
+      "syntax": "FULL(...)",
+      "description": "SAS/IML built-in matrix function FULL."
+    },
+    {
+      "name": "GASETUP",
+      "syntax": "GASETUP(...)",
+      "description": "SAS/IML built-in matrix function GASETUP."
+    },
+    {
+      "name": "GEOMEAN",
+      "syntax": "GEOMEAN(...)",
+      "description": "SAS/IML built-in matrix function GEOMEAN."
+    },
+    {
+      "name": "GINV",
+      "syntax": "GINV(matrix <, sing>)",
+      "description": "Computes the Moore-Penrose generalized inverse of a matrix."
+    },
+    {
+      "name": "HADAMARD",
+      "syntax": "HADAMARD(...)",
+      "description": "SAS/IML built-in matrix function HADAMARD."
+    },
+    {
+      "name": "HALF",
+      "syntax": "HALF(...)",
+      "description": "SAS/IML built-in matrix function HALF."
+    },
+    {
+      "name": "HANKEL",
+      "syntax": "HANKEL(matrix)",
+      "description": "Generates a Hankel matrix."
+    },
+    {
+      "name": "HARMEAN",
+      "syntax": "HARMEAN(...)",
+      "description": "SAS/IML built-in matrix function HARMEAN."
+    },
+    {
+      "name": "HDIR",
+      "syntax": "HDIR(...)",
+      "description": "SAS/IML built-in matrix function HDIR."
+    },
+    {
+      "name": "HERMITE",
+      "syntax": "HERMITE(...)",
+      "description": "SAS/IML built-in matrix function HERMITE."
+    },
+    {
+      "name": "HOMOGEN",
+      "syntax": "HOMOGEN(...)",
+      "description": "SAS/IML built-in matrix function HOMOGEN."
+    },
+    {
+      "name": "I",
+      "syntax": "I(dim)",
+      "description": "Creates a dim x dim identity matrix."
+    },
+    {
+      "name": "IFFT",
+      "syntax": "IFFT(...)",
+      "description": "SAS/IML built-in matrix function IFFT."
+    },
+    {
+      "name": "INSERT",
+      "syntax": "INSERT(x, y, row <, col>)",
+      "description": "Inserts matrix y into matrix x at the specified position."
+    },
+    {
+      "name": "INT",
+      "syntax": "INT(...)",
+      "description": "SAS/IML built-in matrix function INT."
+    },
+    {
+      "name": "INV",
+      "syntax": "INV(matrix)",
+      "description": "Computes the inverse of a square nonsingular matrix."
+    },
+    {
+      "name": "INVUPDT",
+      "syntax": "INVUPDT(...)",
+      "description": "SAS/IML built-in matrix function INVUPDT."
+    },
+    {
+      "name": "ISEMPTY",
+      "syntax": "ISEMPTY(...)",
+      "description": "SAS/IML built-in matrix function ISEMPTY."
+    },
+    {
+      "name": "ISSKIPPED",
+      "syntax": "ISSKIPPED(...)",
+      "description": "SAS/IML built-in matrix function ISSKIPPED."
+    },
+    {
+      "name": "J",
+      "syntax": "J(nrow <, ncol <, value>>)",
+      "description": "Creates a matrix of dimension nrow x ncol filled with value (default 1)."
+    },
+    {
+      "name": "JROOT",
+      "syntax": "JROOT(...)",
+      "description": "SAS/IML built-in matrix function JROOT."
+    },
+    {
+      "name": "KURTOSIS",
+      "syntax": "KURTOSIS(...)",
+      "description": "SAS/IML built-in matrix function KURTOSIS."
+    },
+    {
+      "name": "LAG",
+      "syntax": "LAG(...)",
+      "description": "SAS/IML built-in matrix function LAG."
+    },
+    {
+      "name": "LENGTH",
+      "syntax": "LENGTH(...)",
+      "description": "SAS/IML built-in matrix function LENGTH."
+    },
+    {
+      "name": "LOC",
+      "syntax": "LOC(matrix <, 'ALL'>)",
+      "description": "Returns indices of nonzero elements in a matrix."
+    },
+    {
+      "name": "LOG",
+      "syntax": "LOG(matrix)",
+      "description": "Computes element-wise natural logarithm."
+    },
+    {
+      "name": "LOGABSDET",
+      "syntax": "LOGABSDET(...)",
+      "description": "SAS/IML built-in matrix function LOGABSDET."
+    },
+    {
+      "name": "MAD",
+      "syntax": "MAD(...)",
+      "description": "SAS/IML built-in matrix function MAD."
+    },
+    {
+      "name": "MAGIC",
+      "syntax": "MAGIC(...)",
+      "description": "SAS/IML built-in matrix function MAGIC."
+    },
+    {
+      "name": "MAHALANOBIS",
+      "syntax": "MAHALANOBIS(x, center, cov)",
+      "description": "Computes Mahalanobis distances."
+    },
+    {
+      "name": "MAX",
+      "syntax": "MAX(matrix)",
+      "description": "Returns the largest value in a matrix."
+    },
+    {
+      "name": "MEAN",
+      "syntax": "MEAN(matrix)",
+      "description": "Computes column means of a numeric matrix."
+    },
+    {
+      "name": "MEDIAN",
+      "syntax": "MEDIAN(matrix)",
+      "description": "Computes column medians of a matrix."
+    },
+    {
+      "name": "MIN",
+      "syntax": "MIN(matrix)",
+      "description": "Returns the smallest value in a matrix."
+    },
+    {
+      "name": "MOD",
+      "syntax": "MOD(...)",
+      "description": "SAS/IML built-in matrix function MOD."
+    },
+    {
+      "name": "MODULEIC",
+      "syntax": "MODULEIC(...)",
+      "description": "SAS/IML built-in matrix function MODULEIC."
+    },
+    {
+      "name": "MODULEIN",
+      "syntax": "MODULEIN(...)",
+      "description": "SAS/IML built-in matrix function MODULEIN."
+    },
+    {
+      "name": "NAME",
+      "syntax": "NAME(...)",
+      "description": "SAS/IML built-in matrix function NAME."
+    },
+    {
+      "name": "NCOL",
+      "syntax": "NCOL(matrix)",
+      "description": "Returns the number of columns in a matrix."
+    },
+    {
+      "name": "NDX2SUB",
+      "syntax": "NDX2SUB(...)",
+      "description": "SAS/IML built-in matrix function NDX2SUB."
+    },
+    {
+      "name": "NLENG",
+      "syntax": "NLENG(...)",
+      "description": "SAS/IML built-in matrix function NLENG."
+    },
+    {
+      "name": "NORM",
+      "syntax": "NORM(matrix <, p>)",
+      "description": "Computes the p-norm of a vector or matrix."
+    },
+    {
+      "name": "NORMAL",
+      "syntax": "NORMAL(...)",
+      "description": "SAS/IML built-in matrix function NORMAL."
+    },
+    {
+      "name": "NROW",
+      "syntax": "NROW(matrix)",
+      "description": "Returns the number of rows in a matrix."
+    },
+    {
+      "name": "NUM",
+      "syntax": "NUM(...)",
+      "description": "SAS/IML built-in matrix function NUM."
+    },
+    {
+      "name": "OPSCAL",
+      "syntax": "OPSCAL(...)",
+      "description": "SAS/IML built-in matrix function OPSCAL."
+    },
+    {
+      "name": "ORPOL",
+      "syntax": "ORPOL(...)",
+      "description": "SAS/IML built-in matrix function ORPOL."
+    },
+    {
+      "name": "PALETTE",
+      "syntax": "PALETTE(...)",
+      "description": "SAS/IML built-in matrix function PALETTE."
+    },
+    {
+      "name": "PARENTNAME",
+      "syntax": "PARENTNAME(...)",
+      "description": "SAS/IML built-in matrix function PARENTNAME."
+    },
+    {
+      "name": "POLYROOT",
+      "syntax": "POLYROOT(...)",
+      "description": "SAS/IML built-in matrix function POLYROOT."
+    },
+    {
+      "name": "PROD",
+      "syntax": "PROD(matrix)",
+      "description": "Returns the product of all elements in a numeric matrix."
+    },
+    {
+      "name": "PRODUCT",
+      "syntax": "PRODUCT(...)",
+      "description": "SAS/IML built-in matrix function PRODUCT."
+    },
+    {
+      "name": "PV",
+      "syntax": "PV(...)",
+      "description": "SAS/IML built-in matrix function PV."
+    },
+    {
+      "name": "QUARTILE",
+      "syntax": "QUARTILE(...)",
+      "description": "SAS/IML built-in matrix function QUARTILE."
+    },
+    {
+      "name": "RANCOMB",
+      "syntax": "RANCOMB(...)",
+      "description": "SAS/IML built-in matrix function RANCOMB."
+    },
+    {
+      "name": "RANDDIRICHLET",
+      "syntax": "RANDDIRICHLET(...)",
+      "description": "SAS/IML built-in matrix function RANDDIRICHLET."
+    },
+    {
+      "name": "RANDFUN",
+      "syntax": "RANDFUN(N, dist <, parm1, ...>)",
+      "description": "Generates random values from a specified probability distribution."
+    },
+    {
+      "name": "RANDMULTINOMIAL",
+      "syntax": "RANDMULTINOMIAL(...)",
+      "description": "SAS/IML built-in matrix function RANDMULTINOMIAL."
+    },
+    {
+      "name": "RANDMVT",
+      "syntax": "RANDMVT(...)",
+      "description": "SAS/IML built-in matrix function RANDMVT."
+    },
+    {
+      "name": "RANDNORMAL",
+      "syntax": "RANDNORMAL(N, mean, cov)",
+      "description": "Generates N observations from a multivariate normal distribution."
+    },
+    {
+      "name": "RANDWISHART",
+      "syntax": "RANDWISHART(...)",
+      "description": "SAS/IML built-in matrix function RANDWISHART."
+    },
+    {
+      "name": "RANGE",
+      "syntax": "RANGE(...)",
+      "description": "SAS/IML built-in matrix function RANGE."
+    },
+    {
+      "name": "RANK",
+      "syntax": "RANK(...)",
+      "description": "SAS/IML built-in matrix function RANK."
+    },
+    {
+      "name": "RANKTIE",
+      "syntax": "RANKTIE(...)",
+      "description": "SAS/IML built-in matrix function RANKTIE."
+    },
+    {
+      "name": "RANPERK",
+      "syntax": "RANPERK(...)",
+      "description": "SAS/IML built-in matrix function RANPERK."
+    },
+    {
+      "name": "RANPERM",
+      "syntax": "RANPERM(...)",
+      "description": "SAS/IML built-in matrix function RANPERM."
+    },
+    {
+      "name": "RATES",
+      "syntax": "RATES(...)",
+      "description": "SAS/IML built-in matrix function RATES."
+    },
+    {
+      "name": "RATIO",
+      "syntax": "RATIO(...)",
+      "description": "SAS/IML built-in matrix function RATIO."
+    },
+    {
+      "name": "REMOVE",
+      "syntax": "REMOVE(matrix, indices)",
+      "description": "Removes elements at the specified indices."
+    },
+    {
+      "name": "REPEAT",
+      "syntax": "REPEAT(matrix, nrow, ncol)",
+      "description": "Tiles a matrix nrow times vertically and ncol times horizontally."
+    },
+    {
+      "name": "ROOT",
+      "syntax": "ROOT(matrix <, eps>)",
+      "description": "Performs Cholesky decomposition (upper-triangular U with U'U = A)."
+    },
+    {
+      "name": "ROW",
+      "syntax": "ROW(...)",
+      "description": "SAS/IML built-in matrix function ROW."
+    },
+    {
+      "name": "ROWCAT",
+      "syntax": "ROWCAT(...)",
+      "description": "SAS/IML built-in matrix function ROWCAT."
+    },
+    {
+      "name": "ROWCATC",
+      "syntax": "ROWCATC(...)",
+      "description": "SAS/IML built-in matrix function ROWCATC."
+    },
+    {
+      "name": "ROWVEC",
+      "syntax": "ROWVEC(...)",
+      "description": "SAS/IML built-in matrix function ROWVEC."
+    },
+    {
+      "name": "RSUBSTR",
+      "syntax": "RSUBSTR(...)",
+      "description": "SAS/IML built-in matrix function RSUBSTR."
+    },
+    {
+      "name": "SAMPLE",
+      "syntax": "SAMPLE(x <, n <, method <, prob>>>)",
+      "description": "Draws a random sample from a matrix or index range."
+    },
+    {
+      "name": "SETDIF",
+      "syntax": "SETDIF(...)",
+      "description": "SAS/IML built-in matrix function SETDIF."
+    },
+    {
+      "name": "SHAPE",
+      "syntax": "SHAPE(matrix, nrow <, ncol <, pad>>)",
+      "description": "Reshapes a matrix into nrow x ncol dimensions."
+    },
+    {
+      "name": "SHAPECOL",
+      "syntax": "SHAPECOL(...)",
+      "description": "SAS/IML built-in matrix function SHAPECOL."
+    },
+    {
+      "name": "SKEWNESS",
+      "syntax": "SKEWNESS(...)",
+      "description": "SAS/IML built-in matrix function SKEWNESS."
+    },
+    {
+      "name": "SOLVE",
+      "syntax": "SOLVE(A, b)",
+      "description": "Solves the linear system A * X = b for X."
+    },
+    {
+      "name": "SPARSE",
+      "syntax": "SPARSE(...)",
+      "description": "SAS/IML built-in matrix function SPARSE."
+    },
+    {
+      "name": "SPLINEV",
+      "syntax": "SPLINEV(...)",
+      "description": "SAS/IML built-in matrix function SPLINEV."
+    },
+    {
+      "name": "SPOT",
+      "syntax": "SPOT(...)",
+      "description": "SAS/IML built-in matrix function SPOT."
+    },
+    {
+      "name": "SQRSYM",
+      "syntax": "SQRSYM(vector)",
+      "description": "Reconstructs a symmetric matrix from its lower-triangular vector."
+    },
+    {
+      "name": "SQRT",
+      "syntax": "SQRT(matrix)",
+      "description": "Computes element-wise square root."
+    },
+    {
+      "name": "SQRVECH",
+      "syntax": "SQRVECH(...)",
+      "description": "SAS/IML built-in matrix function SQRVECH."
+    },
+    {
+      "name": "SSQ",
+      "syntax": "SSQ(matrix)",
+      "description": "Returns the sum of squares of all elements."
+    },
+    {
+      "name": "STANDARD",
+      "syntax": "STANDARD(...)",
+      "description": "SAS/IML built-in matrix function STANDARD."
+    },
+    {
+      "name": "STD",
+      "syntax": "STD(matrix)",
+      "description": "Computes column standard deviations of a numeric matrix."
+    },
+    {
+      "name": "STORAGE",
+      "syntax": "STORAGE(...)",
+      "description": "SAS/IML built-in matrix function STORAGE."
+    },
+    {
+      "name": "SUB2NDX",
+      "syntax": "SUB2NDX(...)",
+      "description": "SAS/IML built-in matrix function SUB2NDX."
+    },
+    {
+      "name": "SUBSTR",
+      "syntax": "SUBSTR(...)",
+      "description": "SAS/IML built-in matrix function SUBSTR."
+    },
+    {
+      "name": "SUM",
+      "syntax": "SUM(matrix)",
+      "description": "Returns the sum of all elements in a numeric matrix."
+    },
+    {
+      "name": "SWEEP",
+      "syntax": "SWEEP(matrix, index <, sing>)",
+      "description": "Applies the sweep operator on specified rows/columns."
+    },
+    {
+      "name": "SYMSQR",
+      "syntax": "SYMSQR(...)",
+      "description": "SAS/IML built-in matrix function SYMSQR."
+    },
+    {
+      "name": "T",
+      "syntax": "T(matrix)",
+      "description": "Returns the transpose of a matrix."
+    },
+    {
+      "name": "TOEPLITZ",
+      "syntax": "TOEPLITZ(matrix)",
+      "description": "Generates a Toeplitz matrix from a vector or block matrix."
+    },
+    {
+      "name": "TRACE",
+      "syntax": "TRACE(matrix)",
+      "description": "Returns the sum of diagonal elements of a square matrix."
+    },
+    {
+      "name": "TRISOLV",
+      "syntax": "TRISOLV(...)",
+      "description": "SAS/IML built-in matrix function TRISOLV."
+    },
+    {
+      "name": "TYPE",
+      "syntax": "TYPE(...)",
+      "description": "SAS/IML built-in matrix function TYPE."
+    },
+    {
+      "name": "UNIFORM",
+      "syntax": "UNIFORM(...)",
+      "description": "SAS/IML built-in matrix function UNIFORM."
+    },
+    {
+      "name": "UNION",
+      "syntax": "UNION(...)",
+      "description": "SAS/IML built-in matrix function UNION."
+    },
+    {
+      "name": "UNIQUE",
+      "syntax": "UNIQUE(matrix)",
+      "description": "Returns sorted unique values in a matrix."
+    },
+    {
+      "name": "UNIQUEBY",
+      "syntax": "UNIQUEBY(...)",
+      "description": "SAS/IML built-in matrix function UNIQUEBY."
+    },
+    {
+      "name": "VALUE",
+      "syntax": "VALUE(...)",
+      "description": "SAS/IML built-in matrix function VALUE."
+    },
+    {
+      "name": "VAR",
+      "syntax": "VAR(...)",
+      "description": "SAS/IML built-in matrix function VAR."
+    },
+    {
+      "name": "VECDIAG",
+      "syntax": "VECDIAG(matrix)",
+      "description": "Extracts the main diagonal of a matrix as a column vector."
+    },
+    {
+      "name": "VECH",
+      "syntax": "VECH(matrix)",
+      "description": "Stacks the lower triangle of a symmetric matrix into a column vector."
+    },
+    {
+      "name": "XMULT",
+      "syntax": "XMULT(...)",
+      "description": "SAS/IML built-in matrix function XMULT."
+    },
+    {
+      "name": "XSECT",
+      "syntax": "XSECT(...)",
+      "description": "SAS/IML built-in matrix function XSECT."
+    },
+    {
+      "name": "YIELD",
+      "syntax": "YIELD(...)",
+      "description": "SAS/IML built-in matrix function YIELD."
+    }
+  ],
+  "callRoutines": [
+    {
+      "name": "APPCORT",
+      "syntax": "CALL APPCORT(...)",
+      "description": "SAS/IML built-in CALL subroutine APPCORT."
+    },
+    {
+      "name": "ARMACOV",
+      "syntax": "CALL ARMACOV(...)",
+      "description": "SAS/IML built-in CALL subroutine ARMACOV."
+    },
+    {
+      "name": "ARMALIK",
+      "syntax": "CALL ARMALIK(...)",
+      "description": "SAS/IML built-in CALL subroutine ARMALIK."
+    },
+    {
+      "name": "BAR",
+      "syntax": "CALL BAR(x <, opts>)",
+      "description": "Produces an ODS Graphics bar chart."
+    },
+    {
+      "name": "BOX",
+      "syntax": "CALL BOX(y <, opts>)",
+      "description": "Produces an ODS Graphics box plot."
+    },
+    {
+      "name": "CHANGE",
+      "syntax": "CALL CHANGE(...)",
+      "description": "SAS/IML built-in CALL subroutine CHANGE."
+    },
+    {
+      "name": "COMPORT",
+      "syntax": "CALL COMPORT(...)",
+      "description": "SAS/IML built-in CALL subroutine COMPORT."
+    },
+    {
+      "name": "DELETE",
+      "syntax": "CALL DELETE(...)",
+      "description": "SAS/IML built-in CALL subroutine DELETE."
+    },
+    {
+      "name": "EIGEN",
+      "syntax": "CALL EIGEN(eigenvalues, eigenvectors, A)",
+      "description": "Computes eigenvalues and eigenvectors of a real symmetric matrix."
+    },
+    {
+      "name": "EXECUTE",
+      "syntax": "CALL EXECUTE(statements)",
+      "description": "Executes SAS/IML statements passed in a character matrix."
+    },
+    {
+      "name": "EXPORTDATASETTOR",
+      "syntax": "CALL EXPORTDATASETTOR(sasDataSet <, rDataFrame>)",
+      "description": "Exports a SAS data set to an R data frame."
+    },
+    {
+      "name": "EXPORTMATRIXTOR",
+      "syntax": "CALL EXPORTMATRIXTOR(imlMatrix <, rMatrix>)",
+      "description": "Exports an IML matrix to an R matrix."
+    },
+    {
+      "name": "FARMACOV",
+      "syntax": "CALL FARMACOV(...)",
+      "description": "SAS/IML built-in CALL subroutine FARMACOV."
+    },
+    {
+      "name": "FARMAFIT",
+      "syntax": "CALL FARMAFIT(...)",
+      "description": "SAS/IML built-in CALL subroutine FARMAFIT."
+    },
+    {
+      "name": "FARMALIK",
+      "syntax": "CALL FARMALIK(...)",
+      "description": "SAS/IML built-in CALL subroutine FARMALIK."
+    },
+    {
+      "name": "FARMASIM",
+      "syntax": "CALL FARMASIM(...)",
+      "description": "SAS/IML built-in CALL subroutine FARMASIM."
+    },
+    {
+      "name": "FDIF",
+      "syntax": "CALL FDIF(...)",
+      "description": "SAS/IML built-in CALL subroutine FDIF."
+    },
+    {
+      "name": "GAEND",
+      "syntax": "CALL GAEND(...)",
+      "description": "SAS/IML built-in CALL subroutine GAEND."
+    },
+    {
+      "name": "GAGETMEM",
+      "syntax": "CALL GAGETMEM(...)",
+      "description": "SAS/IML built-in CALL subroutine GAGETMEM."
+    },
+    {
+      "name": "GAGETVAL",
+      "syntax": "CALL GAGETVAL(...)",
+      "description": "SAS/IML built-in CALL subroutine GAGETVAL."
+    },
+    {
+      "name": "GAINIT",
+      "syntax": "CALL GAINIT(...)",
+      "description": "SAS/IML built-in CALL subroutine GAINIT."
+    },
+    {
+      "name": "GAREEVAL",
+      "syntax": "CALL GAREEVAL(...)",
+      "description": "SAS/IML built-in CALL subroutine GAREEVAL."
+    },
+    {
+      "name": "GAREGEN",
+      "syntax": "CALL GAREGEN(...)",
+      "description": "SAS/IML built-in CALL subroutine GAREGEN."
+    },
+    {
+      "name": "GASETCRO",
+      "syntax": "CALL GASETCRO(...)",
+      "description": "SAS/IML built-in CALL subroutine GASETCRO."
+    },
+    {
+      "name": "GASETMUT",
+      "syntax": "CALL GASETMUT(...)",
+      "description": "SAS/IML built-in CALL subroutine GASETMUT."
+    },
+    {
+      "name": "GASETOBJ",
+      "syntax": "CALL GASETOBJ(...)",
+      "description": "SAS/IML built-in CALL subroutine GASETOBJ."
+    },
+    {
+      "name": "GASETSEL",
+      "syntax": "CALL GASETSEL(...)",
+      "description": "SAS/IML built-in CALL subroutine GASETSEL."
+    },
+    {
+      "name": "GBLKVP",
+      "syntax": "CALL GBLKVP(...)",
+      "description": "SAS/IML built-in CALL subroutine GBLKVP."
+    },
+    {
+      "name": "GBLKVPD",
+      "syntax": "CALL GBLKVPD(...)",
+      "description": "SAS/IML built-in CALL subroutine GBLKVPD."
+    },
+    {
+      "name": "GCLOSE",
+      "syntax": "CALL GCLOSE(...)",
+      "description": "SAS/IML built-in CALL subroutine GCLOSE."
+    },
+    {
+      "name": "GDELETE",
+      "syntax": "CALL GDELETE(...)",
+      "description": "SAS/IML built-in CALL subroutine GDELETE."
+    },
+    {
+      "name": "GDRAW",
+      "syntax": "CALL GDRAW(...)",
+      "description": "SAS/IML built-in CALL subroutine GDRAW."
+    },
+    {
+      "name": "GDRAWL",
+      "syntax": "CALL GDRAWL(...)",
+      "description": "SAS/IML built-in CALL subroutine GDRAWL."
+    },
+    {
+      "name": "GENEIG",
+      "syntax": "CALL GENEIG(...)",
+      "description": "SAS/IML built-in CALL subroutine GENEIG."
+    },
+    {
+      "name": "GGRID",
+      "syntax": "CALL GGRID(...)",
+      "description": "SAS/IML built-in CALL subroutine GGRID."
+    },
+    {
+      "name": "GINCLUDE",
+      "syntax": "CALL GINCLUDE(...)",
+      "description": "SAS/IML built-in CALL subroutine GINCLUDE."
+    },
+    {
+      "name": "GOPEN",
+      "syntax": "CALL GOPEN(...)",
+      "description": "SAS/IML built-in CALL subroutine GOPEN."
+    },
+    {
+      "name": "GPIE",
+      "syntax": "CALL GPIE(...)",
+      "description": "SAS/IML built-in CALL subroutine GPIE."
+    },
+    {
+      "name": "GPIEXY",
+      "syntax": "CALL GPIEXY(...)",
+      "description": "SAS/IML built-in CALL subroutine GPIEXY."
+    },
+    {
+      "name": "GPOINT",
+      "syntax": "CALL GPOINT(...)",
+      "description": "SAS/IML built-in CALL subroutine GPOINT."
+    },
+    {
+      "name": "GPOLY",
+      "syntax": "CALL GPOLY(...)",
+      "description": "SAS/IML built-in CALL subroutine GPOLY."
+    },
+    {
+      "name": "GPORT",
+      "syntax": "CALL GPORT(...)",
+      "description": "SAS/IML built-in CALL subroutine GPORT."
+    },
+    {
+      "name": "GPORTPOP",
+      "syntax": "CALL GPORTPOP(...)",
+      "description": "SAS/IML built-in CALL subroutine GPORTPOP."
+    },
+    {
+      "name": "GPORTSTK",
+      "syntax": "CALL GPORTSTK(...)",
+      "description": "SAS/IML built-in CALL subroutine GPORTSTK."
+    },
+    {
+      "name": "GSCALE",
+      "syntax": "CALL GSCALE(...)",
+      "description": "SAS/IML built-in CALL subroutine GSCALE."
+    },
+    {
+      "name": "GSCRIPT",
+      "syntax": "CALL GSCRIPT(...)",
+      "description": "SAS/IML built-in CALL subroutine GSCRIPT."
+    },
+    {
+      "name": "GSET",
+      "syntax": "CALL GSET(...)",
+      "description": "SAS/IML built-in CALL subroutine GSET."
+    },
+    {
+      "name": "GSHOW",
+      "syntax": "CALL GSHOW(...)",
+      "description": "SAS/IML built-in CALL subroutine GSHOW."
+    },
+    {
+      "name": "GSORTH",
+      "syntax": "CALL GSORTH(...)",
+      "description": "SAS/IML built-in CALL subroutine GSORTH."
+    },
+    {
+      "name": "GSTART",
+      "syntax": "CALL GSTART(...)",
+      "description": "SAS/IML built-in CALL subroutine GSTART."
+    },
+    {
+      "name": "GSTOP",
+      "syntax": "CALL GSTOP(...)",
+      "description": "SAS/IML built-in CALL subroutine GSTOP."
+    },
+    {
+      "name": "GSTRLEN",
+      "syntax": "CALL GSTRLEN(...)",
+      "description": "SAS/IML built-in CALL subroutine GSTRLEN."
+    },
+    {
+      "name": "GTEXT",
+      "syntax": "CALL GTEXT(...)",
+      "description": "SAS/IML built-in CALL subroutine GTEXT."
+    },
+    {
+      "name": "GVTEXT",
+      "syntax": "CALL GVTEXT(...)",
+      "description": "SAS/IML built-in CALL subroutine GVTEXT."
+    },
+    {
+      "name": "GWINDOW",
+      "syntax": "CALL GWINDOW(...)",
+      "description": "SAS/IML built-in CALL subroutine GWINDOW."
+    },
+    {
+      "name": "GXAXIS",
+      "syntax": "CALL GXAXIS(...)",
+      "description": "SAS/IML built-in CALL subroutine GXAXIS."
+    },
+    {
+      "name": "GYAXIS",
+      "syntax": "CALL GYAXIS(...)",
+      "description": "SAS/IML built-in CALL subroutine GYAXIS."
+    },
+    {
+      "name": "HEATMAPCONT",
+      "syntax": "CALL HEATMAPCONT(x <, opts>)",
+      "description": "Produces a continuous-color heat map."
+    },
+    {
+      "name": "HEATMAPDISC",
+      "syntax": "CALL HEATMAPDISC(x <, opts>)",
+      "description": "Produces a discrete-color heat map."
+    },
+    {
+      "name": "HISTOGRAM",
+      "syntax": "CALL HISTOGRAM(x <, opts>)",
+      "description": "Produces an ODS Graphics histogram from an IML vector."
+    },
+    {
+      "name": "IMPORTDATASETFROMR",
+      "syntax": "CALL IMPORTDATASETFROMR(sasDataSet <, rDataFrame>)",
+      "description": "Imports an R data frame into a SAS data set."
+    },
+    {
+      "name": "IMPORTMATRIXFROMR",
+      "syntax": "CALL IMPORTMATRIXFROMR(imlMatrix <, rMatrix>)",
+      "description": "Imports an R matrix into an IML matrix."
+    },
+    {
+      "name": "IPF",
+      "syntax": "CALL IPF(...)",
+      "description": "SAS/IML built-in CALL subroutine IPF."
+    },
+    {
+      "name": "ITSOLVER",
+      "syntax": "CALL ITSOLVER(...)",
+      "description": "SAS/IML built-in CALL subroutine ITSOLVER."
+    },
+    {
+      "name": "KALCVF",
+      "syntax": "CALL KALCVF(...)",
+      "description": "SAS/IML built-in CALL subroutine KALCVF."
+    },
+    {
+      "name": "KALCVS",
+      "syntax": "CALL KALCVS(...)",
+      "description": "SAS/IML built-in CALL subroutine KALCVS."
+    },
+    {
+      "name": "KALDFF",
+      "syntax": "CALL KALDFF(...)",
+      "description": "SAS/IML built-in CALL subroutine KALDFF."
+    },
+    {
+      "name": "KALDFS",
+      "syntax": "CALL KALDFS(...)",
+      "description": "SAS/IML built-in CALL subroutine KALDFS."
+    },
+    {
+      "name": "LAV",
+      "syntax": "CALL LAV(...)",
+      "description": "SAS/IML built-in CALL subroutine LAV."
+    },
+    {
+      "name": "LCP",
+      "syntax": "CALL LCP(...)",
+      "description": "SAS/IML built-in CALL subroutine LCP."
+    },
+    {
+      "name": "LMS",
+      "syntax": "CALL LMS(...)",
+      "description": "SAS/IML built-in CALL subroutine LMS."
+    },
+    {
+      "name": "LP",
+      "syntax": "CALL LP(...)",
+      "description": "SAS/IML built-in CALL subroutine LP."
+    },
+    {
+      "name": "LPSOLVE",
+      "syntax": "CALL LPSOLVE(rc, value, x, dual, reduced_cost, obj, A, b <, cntl, sense, lb, ub>)",
+      "description": "Solves a linear programming problem."
+    },
+    {
+      "name": "LTS",
+      "syntax": "CALL LTS(...)",
+      "description": "SAS/IML built-in CALL subroutine LTS."
+    },
+    {
+      "name": "LUPDT",
+      "syntax": "CALL LUPDT(...)",
+      "description": "SAS/IML built-in CALL subroutine LUPDT."
+    },
+    {
+      "name": "MARG",
+      "syntax": "CALL MARG(...)",
+      "description": "SAS/IML built-in CALL subroutine MARG."
+    },
+    {
+      "name": "MAXQFORM",
+      "syntax": "CALL MAXQFORM(...)",
+      "description": "SAS/IML built-in CALL subroutine MAXQFORM."
+    },
+    {
+      "name": "MCD",
+      "syntax": "CALL MCD(...)",
+      "description": "SAS/IML built-in CALL subroutine MCD."
+    },
+    {
+      "name": "MILPSOLVE",
+      "syntax": "CALL MILPSOLVE(rc, value, x, obj, A, b <, cntl, sense, lb, ub, int>)",
+      "description": "Solves a mixed-integer linear program."
+    },
+    {
+      "name": "MISSING",
+      "syntax": "CALL MISSING(...)",
+      "description": "SAS/IML built-in CALL subroutine MISSING."
+    },
+    {
+      "name": "MODULEI",
+      "syntax": "CALL MODULEI(...)",
+      "description": "SAS/IML built-in CALL subroutine MODULEI."
+    },
+    {
+      "name": "MVE",
+      "syntax": "CALL MVE(...)",
+      "description": "SAS/IML built-in CALL subroutine MVE."
+    },
+    {
+      "name": "NLPCG",
+      "syntax": "CALL NLPCG(rc, xres, 'fun', x0 <, opt, blc, tc>)",
+      "description": "Performs conjugate-gradient nonlinear optimization."
+    },
+    {
+      "name": "NLPDD",
+      "syntax": "CALL NLPDD(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPDD."
+    },
+    {
+      "name": "NLPFDD",
+      "syntax": "CALL NLPFDD(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPFDD."
+    },
+    {
+      "name": "NLPFEA",
+      "syntax": "CALL NLPFEA(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPFEA."
+    },
+    {
+      "name": "NLPHQN",
+      "syntax": "CALL NLPHQN(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPHQN."
+    },
+    {
+      "name": "NLPLM",
+      "syntax": "CALL NLPLM(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPLM."
+    },
+    {
+      "name": "NLPNMS",
+      "syntax": "CALL NLPNMS(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPNMS."
+    },
+    {
+      "name": "NLPNRA",
+      "syntax": "CALL NLPNRA(rc, xres, 'fun', x0 <, opt, blc, tc>)",
+      "description": "Performs Newton-Raphson nonlinear optimization."
+    },
+    {
+      "name": "NLPNRR",
+      "syntax": "CALL NLPNRR(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPNRR."
+    },
+    {
+      "name": "NLPQN",
+      "syntax": "CALL NLPQN(rc, xres, 'fun', x0 <, opt, blc, tc, par, pt, nlcs>)",
+      "description": "Performs quasi-Newton nonlinear optimization."
+    },
+    {
+      "name": "NLPQUA",
+      "syntax": "CALL NLPQUA(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPQUA."
+    },
+    {
+      "name": "NLPTR",
+      "syntax": "CALL NLPTR(...)",
+      "description": "SAS/IML built-in CALL subroutine NLPTR."
+    },
+    {
+      "name": "ODE",
+      "syntax": "CALL ODE(...)",
+      "description": "SAS/IML built-in CALL subroutine ODE."
+    },
+    {
+      "name": "ODSGRAPH",
+      "syntax": "CALL ODSGRAPH(...)",
+      "description": "SAS/IML built-in CALL subroutine ODSGRAPH."
+    },
+    {
+      "name": "ORTVEC",
+      "syntax": "CALL ORTVEC(...)",
+      "description": "SAS/IML built-in CALL subroutine ORTVEC."
+    },
+    {
+      "name": "PGRAF",
+      "syntax": "CALL PGRAF(...)",
+      "description": "SAS/IML built-in CALL subroutine PGRAF."
+    },
+    {
+      "name": "PUSH",
+      "syntax": "CALL PUSH(code)",
+      "description": "Pushes SAS statements onto the input queue to execute after the IML step."
+    },
+    {
+      "name": "QNTL",
+      "syntax": "CALL QNTL(q, x <, prob <, def>>)",
+      "description": "Computes sample quantiles of matrix columns."
+    },
+    {
+      "name": "QR",
+      "syntax": "CALL QR(Q, R, piv, lindep, A)",
+      "description": "Computes QR decomposition of a matrix."
+    },
+    {
+      "name": "QUAD",
+      "syntax": "CALL QUAD(...)",
+      "description": "SAS/IML built-in CALL subroutine QUAD."
+    },
+    {
+      "name": "QUEUE",
+      "syntax": "CALL QUEUE(code)",
+      "description": "Queues SAS statements to execute after the current IML queue empties."
+    },
+    {
+      "name": "RANDGEN",
+      "syntax": "CALL RANDGEN(result, dist <, parm1, ...>)",
+      "description": "Generates random numbers in place from a specified distribution."
+    },
+    {
+      "name": "RANDSEED",
+      "syntax": "CALL RANDSEED(seed <, reinit>)",
+      "description": "Initializes the SAS/IML random number stream."
+    },
+    {
+      "name": "RDODT",
+      "syntax": "CALL RDODT(...)",
+      "description": "SAS/IML built-in CALL subroutine RDODT."
+    },
+    {
+      "name": "RENAME",
+      "syntax": "CALL RENAME(...)",
+      "description": "SAS/IML built-in CALL subroutine RENAME."
+    },
+    {
+      "name": "RUPDT",
+      "syntax": "CALL RUPDT(...)",
+      "description": "SAS/IML built-in CALL subroutine RUPDT."
+    },
+    {
+      "name": "RZLIND",
+      "syntax": "CALL RZLIND(...)",
+      "description": "SAS/IML built-in CALL subroutine RZLIND."
+    },
+    {
+      "name": "SCATTER",
+      "syntax": "CALL SCATTER(x, y <, opts>)",
+      "description": "Produces an ODS Graphics scatter plot from IML vectors."
+    },
+    {
+      "name": "SEQ",
+      "syntax": "CALL SEQ(y, x <, n>)",
+      "description": "Generates sequences in place."
+    },
+    {
+      "name": "SEQSCALE",
+      "syntax": "CALL SEQSCALE(...)",
+      "description": "SAS/IML built-in CALL subroutine SEQSCALE."
+    },
+    {
+      "name": "SEQSHIFT",
+      "syntax": "CALL SEQSHIFT(...)",
+      "description": "SAS/IML built-in CALL subroutine SEQSHIFT."
+    },
+    {
+      "name": "SERIES",
+      "syntax": "CALL SERIES(x, y <, opts>)",
+      "description": "Produces an ODS Graphics series plot from IML vectors."
+    },
+    {
+      "name": "SOLVELIN",
+      "syntax": "CALL SOLVELIN(...)",
+      "description": "SAS/IML built-in CALL subroutine SOLVELIN."
+    },
+    {
+      "name": "SORT",
+      "syntax": "CALL SORT(matrix <, by <, descend>>)",
+      "description": "Sorts rows of a matrix in place by specified columns."
+    },
+    {
+      "name": "SORTNDX",
+      "syntax": "CALL SORTNDX(ndx, matrix <, by <, descend>>)",
+      "description": "Returns row indices that sort a matrix."
+    },
+    {
+      "name": "SOUND",
+      "syntax": "CALL SOUND(...)",
+      "description": "SAS/IML built-in CALL subroutine SOUND."
+    },
+    {
+      "name": "SPLINE",
+      "syntax": "CALL SPLINE(...)",
+      "description": "SAS/IML built-in CALL subroutine SPLINE."
+    },
+    {
+      "name": "SPLINEC",
+      "syntax": "CALL SPLINEC(...)",
+      "description": "SAS/IML built-in CALL subroutine SPLINEC."
+    },
+    {
+      "name": "SVD",
+      "syntax": "CALL SVD(U, Q, V, A)",
+      "description": "Computes singular value decomposition A = U * diag(Q) * V'."
+    },
+    {
+      "name": "SYMPUT",
+      "syntax": "CALL SYMPUT(macro-var, value)",
+      "description": "Assigns a value to a SAS macro variable."
+    },
+    {
+      "name": "SYMPUTX",
+      "syntax": "CALL SYMPUTX(macro-var, value <, symbol-table>)",
+      "description": "Assigns a trimmed value to a SAS macro variable."
+    },
+    {
+      "name": "TABULATE",
+      "syntax": "CALL TABULATE(...)",
+      "description": "SAS/IML built-in CALL subroutine TABULATE."
+    },
+    {
+      "name": "TPSPLINE",
+      "syntax": "CALL TPSPLINE(...)",
+      "description": "SAS/IML built-in CALL subroutine TPSPLINE."
+    },
+    {
+      "name": "TPSPLNEV",
+      "syntax": "CALL TPSPLNEV(...)",
+      "description": "SAS/IML built-in CALL subroutine TPSPLNEV."
+    },
+    {
+      "name": "TSBAYSEA",
+      "syntax": "CALL TSBAYSEA(...)",
+      "description": "SAS/IML built-in CALL subroutine TSBAYSEA."
+    },
+    {
+      "name": "TSDECOMP",
+      "syntax": "CALL TSDECOMP(...)",
+      "description": "SAS/IML built-in CALL subroutine TSDECOMP."
+    },
+    {
+      "name": "TSMLOCAR",
+      "syntax": "CALL TSMLOCAR(...)",
+      "description": "SAS/IML built-in CALL subroutine TSMLOCAR."
+    },
+    {
+      "name": "TSMLOMAR",
+      "syntax": "CALL TSMLOMAR(...)",
+      "description": "SAS/IML built-in CALL subroutine TSMLOMAR."
+    },
+    {
+      "name": "TSMULMAR",
+      "syntax": "CALL TSMULMAR(...)",
+      "description": "SAS/IML built-in CALL subroutine TSMULMAR."
+    },
+    {
+      "name": "TSPEARS",
+      "syntax": "CALL TSPEARS(...)",
+      "description": "SAS/IML built-in CALL subroutine TSPEARS."
+    },
+    {
+      "name": "TSPRED",
+      "syntax": "CALL TSPRED(...)",
+      "description": "SAS/IML built-in CALL subroutine TSPRED."
+    },
+    {
+      "name": "TSROOT",
+      "syntax": "CALL TSROOT(...)",
+      "description": "SAS/IML built-in CALL subroutine TSROOT."
+    },
+    {
+      "name": "TSTVCAR",
+      "syntax": "CALL TSTVCAR(...)",
+      "description": "SAS/IML built-in CALL subroutine TSTVCAR."
+    },
+    {
+      "name": "TSUNIMAR",
+      "syntax": "CALL TSUNIMAR(...)",
+      "description": "SAS/IML built-in CALL subroutine TSUNIMAR."
+    },
+    {
+      "name": "VALSET",
+      "syntax": "CALL VALSET(...)",
+      "description": "SAS/IML built-in CALL subroutine VALSET."
+    },
+    {
+      "name": "VARMACOV",
+      "syntax": "CALL VARMACOV(...)",
+      "description": "SAS/IML built-in CALL subroutine VARMACOV."
+    },
+    {
+      "name": "VARMALIK",
+      "syntax": "CALL VARMALIK(...)",
+      "description": "SAS/IML built-in CALL subroutine VARMALIK."
+    },
+    {
+      "name": "VARMASIM",
+      "syntax": "CALL VARMASIM(...)",
+      "description": "SAS/IML built-in CALL subroutine VARMASIM."
+    },
+    {
+      "name": "VNORMAL",
+      "syntax": "CALL VNORMAL(...)",
+      "description": "SAS/IML built-in CALL subroutine VNORMAL."
+    },
+    {
+      "name": "VTSROOT",
+      "syntax": "CALL VTSROOT(...)",
+      "description": "SAS/IML built-in CALL subroutine VTSROOT."
+    },
+    {
+      "name": "WAVFT",
+      "syntax": "CALL WAVFT(...)",
+      "description": "SAS/IML built-in CALL subroutine WAVFT."
+    },
+    {
+      "name": "WAVGET",
+      "syntax": "CALL WAVGET(...)",
+      "description": "SAS/IML built-in CALL subroutine WAVGET."
+    },
+    {
+      "name": "WAVIFT",
+      "syntax": "CALL WAVIFT(...)",
+      "description": "SAS/IML built-in CALL subroutine WAVIFT."
+    },
+    {
+      "name": "WAVPRINT",
+      "syntax": "CALL WAVPRINT(...)",
+      "description": "SAS/IML built-in CALL subroutine WAVPRINT."
+    },
+    {
+      "name": "WAVTHRSH",
+      "syntax": "CALL WAVTHRSH(...)",
+      "description": "SAS/IML built-in CALL subroutine WAVTHRSH."
+    }
+  ],
+  "statements": [
+    {
+      "name": "APPEND",
+      "description": "Appends rows from IML matrices to the current output SAS data set."
+    },
+    {
+      "name": "CALL",
+      "description": "Invokes a SAS/IML CALL subroutine or user-defined module."
+    },
+    {
+      "name": "CLOSE",
+      "description": "Closes one or more open SAS data sets."
+    },
+    {
+      "name": "CLOSEFILE",
+      "description": "Closes an open external file."
+    },
+    {
+      "name": "CREATE",
+      "description": "Creates a new SAS data set from IML matrices or vectors."
+    },
+    {
+      "name": "DELETE",
+      "description": "Marks observations for deletion in the current output data set."
+    },
+    {
+      "name": "DISPLAY",
+      "description": "Displays a window defined by the WINDOW statement."
+    },
+    {
+      "name": "EDIT",
+      "description": "Opens an existing SAS data set for both reading and updating."
+    },
+    {
+      "name": "FILE",
+      "description": "Opens an external file for output."
+    },
+    {
+      "name": "FIND",
+      "description": "Finds observation numbers satisfying a WHERE expression."
+    },
+    {
+      "name": "FORCE",
+      "description": "Forces an immediate commit of pending data set changes."
+    },
+    {
+      "name": "FREE",
+      "description": "Frees memory allocated to specified IML matrices."
+    },
+    {
+      "name": "INDEX",
+      "description": "Creates an index on a SAS data set variable."
+    },
+    {
+      "name": "INFILE",
+      "description": "Opens an external file for input."
+    },
+    {
+      "name": "INPUT",
+      "description": "Reads data from the current input file into matrices."
+    },
+    {
+      "name": "LIST",
+      "description": "Lists observations from the current input data set."
+    },
+    {
+      "name": "LOAD",
+      "description": "Loads saved IML matrices and modules from catalog storage."
+    },
+    {
+      "name": "MATTRIB",
+      "description": "Assigns default row names, column names, labels, and formats to matrices."
+    },
+    {
+      "name": "PRINT",
+      "description": "Displays matrices, expressions, or formatted tables in output."
+    },
+    {
+      "name": "PURGE",
+      "description": "Deletes stored matrices or modules from catalog storage."
+    },
+    {
+      "name": "READ",
+      "description": "Reads observations/variables from the current input data set into IML matrices."
+    },
+    {
+      "name": "REMOVE",
+      "description": "Removes observations marked for deletion."
+    },
+    {
+      "name": "REPLACE",
+      "description": "Replaces observations in the current output data set."
+    },
+    {
+      "name": "RESET",
+      "description": "Sets PROC IML execution options (LOG, PRINT, AUTONAME, STORAGE, etc.)."
+    },
+    {
+      "name": "SAVE",
+      "description": "Saves matrices and modules to storage."
+    },
+    {
+      "name": "SETIN",
+      "description": "Selects which open data set is the current input data set."
+    },
+    {
+      "name": "SETOUT",
+      "description": "Selects which open data set is the current output data set."
+    },
+    {
+      "name": "SHOW",
+      "description": "Displays active matrices, open data sets, modules, or options."
+    },
+    {
+      "name": "SORT",
+      "description": "Sorts a SAS data set in place or into a new data set."
+    },
+    {
+      "name": "STORE",
+      "description": "Saves IML matrices and modules to catalog storage."
+    },
+    {
+      "name": "SUMMARY",
+      "description": "Computes descriptive statistics across class variables."
+    },
+    {
+      "name": "USE",
+      "description": "Opens an existing SAS data set for reading in PROC IML."
+    },
+    {
+      "name": "WINDOW",
+      "description": "Defines a custom interactive window."
+    }
+  ]
+}
