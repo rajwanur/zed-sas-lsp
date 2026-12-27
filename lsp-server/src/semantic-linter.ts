@@ -6,6 +6,7 @@ import {
 } from "vscode-languageserver/node.js";
 import type { Node as SyntaxNode } from "web-tree-sitter";
 import { nodeToRange } from "./utils/position.js";
+import { normalizeUri } from "./utils/uri.js";
 import { NODE_TYPES, DIAGNOSTIC_CODES, SYMBOL_KINDS } from "./analysis/node-types.js";
 import {
   findNodesByType,
@@ -419,7 +420,7 @@ const missingMendLabelRule: LintRule = {
       const relatedInformation: DiagnosticRelatedInformation[] | undefined = options?.uri
         ? [
             {
-              location: { uri: options.uri, range: nodeToRange(macroNameNode, text) },
+              location: { uri: normalizeUri(options.uri), range: nodeToRange(macroNameNode, text) },
               message: `Opening %MACRO ${macroName} defined here`,
             },
           ]
@@ -920,7 +921,7 @@ const duplicateMacroRule: LintRule = {
   id: "duplicate-macro",
   run: (tree, text, symbolIndex, options) => {
     const diagnostics: Diagnostic[] = [];
-    const curUri = options?.uri;
+    const curUri = options?.uri ? normalizeUri(options.uri) : undefined;
     const localMacros = findNodesByType(tree, NODE_TYPES.macro_definition);
 
     for (const mac of localMacros) {
@@ -941,7 +942,7 @@ const duplicateMacroRule: LintRule = {
           .lookup(nameNode.text)
           .filter(e => e.kind === SYMBOL_KINDS.MACRO);
         const others = matches.filter(
-          e => !(e.uri === curUri && e.range.start.line === myRange.start.line),
+          e => !(normalizeUri(e.uri) === curUri && e.range.start.line === myRange.start.line),
         );
         if (others.length > 0) {
           const other = others[0];

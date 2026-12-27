@@ -9229,6 +9229,9 @@ var negotiatedEncoding = "utf-16";
 function setEncoding(encoding) {
   negotiatedEncoding = encoding;
 }
+function getEncoding() {
+  return negotiatedEncoding;
+}
 function utf16ColToUtf8(lineText, utf16Col) {
   if (utf16Col <= 0) return 0;
   const clamped = Math.min(utf16Col, lineText.length);
@@ -23229,7 +23232,7 @@ var missingMendLabelRule = {
       };
       const relatedInformation = options?.uri ? [
         {
-          location: { uri: options.uri, range: nodeToRange(macroNameNode, text) },
+          location: { uri: normalizeUri(options.uri), range: nodeToRange(macroNameNode, text) },
           message: `Opening %MACRO ${macroName} defined here`
         }
       ] : void 0;
@@ -23671,7 +23674,7 @@ var duplicateMacroRule = {
   id: "duplicate-macro",
   run: (tree, text, symbolIndex3, options) => {
     const diagnostics = [];
-    const curUri = options?.uri;
+    const curUri = options?.uri ? normalizeUri(options.uri) : void 0;
     const localMacros = findNodesByType(tree, NODE_TYPES.macro_definition);
     for (const mac of localMacros) {
       let p = mac.parent;
@@ -23690,7 +23693,7 @@ var duplicateMacroRule = {
       if (symbolIndex3) {
         const matches = symbolIndex3.lookup(nameNode.text).filter((e) => e.kind === SYMBOL_KINDS.MACRO);
         const others = matches.filter(
-          (e) => !(e.uri === curUri && e.range.start.line === myRange.start.line)
+          (e) => !(normalizeUri(e.uri) === curUri && e.range.start.line === myRange.start.line)
         );
         if (others.length > 0) {
           const other = others[0];
@@ -32833,6 +32836,13 @@ var CLOSING_TOKENS = /* @__PURE__ */ new Set([
 ]);
 var MAX_DEPTH = 50;
 var CLOSING_DELIM_ONLY_RE = /^\s*[\)\]\}]*;?\s*$/;
+var STANDALONE_TERMINATOR_RE = /^\s*(?:run|quit|cancel)\s*;\s*(?:\/\*.*\*\/\s*)?$/i;
+var STANDALONE_RUN_RE = /^\s*run\s*;\s*(?:\/\*.*\*\/\s*)?$/i;
+var STANDALONE_QUIT_RE = /^\s*quit\s*;\s*(?:\/\*.*\*\/\s*)?$/i;
+var COMMENT_ONLY_LINE_RE = /^\s*(?:\/\*.*\*\/|\*[^;]*;|%\*[^;]*;)\s*$/;
+function lspCharCol(lineText, utf16Col) {
+  return getEncoding() === "utf-8" ? utf16ColToUtf8(lineText, utf16Col) : utf16Col;
+}
 function clampTabSize(tabSize) {
   if (!tabSize || tabSize <= 0 || !Number.isFinite(tabSize)) return 2;
   return Math.min(Math.max(Math.round(tabSize), 1), 8);
@@ -33003,6 +33013,7 @@ function computeIndentEdits(rootNode, text, tabSize, insertSpaces = true) {
     commentShifts: /* @__PURE__ */ new Map()
   };
   formatNode(rootNode, 0, ctx);
+  alignRunQuitPairs(ctx);
   const edits = [];
   for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
     if (ctx.verbatimRanges.has(lineIdx)) continue;
@@ -33224,6 +33235,17 @@ function formatBlock(block, depth, ctx) {
       continue;
     }
     if (!child.isNamed && CLOSING_TOKENS.has(child.type.toLowerCase())) {
+      const row = child.startPosition.row;
+      if (!ctx.verbatimRanges.has(row) && !ctx.commentShifts.has(row)) {
+        if (child.startPosition.column === getLeadingWhitespaceLength(ctx.lines[row] ?? "")) {
+          ctx.indentMap.set(row, Math.min(depth, MAX_DEPTH));
+        } else {
+          setLineDepth(ctx, row, depth);
+        }
+      }
+      continue;
+    }
+    if (child.isNamed && child.startPosition.row === child.endPosition.row && (child.type === "run_statement" || child.type === "quit_statement" || STANDALONE_TERMINATOR_RE.test(ctx.lines[child.startPosition.row] ?? "")) && child.startPosition.column === getLeadingWhitespaceLength(ctx.lines[child.startPosition.row] ?? "")) {
       setLineDepth(ctx, child.startPosition.row, depth);
       continue;
     }
@@ -33318,8 +33340,35 @@ function walkStatementChildren(node, stmtStartLine, stmtDepth, ctx) {
     }
   }
 }
+function alignRunQuitPairs(ctx) {
+  for (let lineIdx = 0; lineIdx < ctx.lines.length; lineIdx++) {
+    if (ctx.verbatimRanges.has(lineIdx) || ctx.commentShifts.has(lineIdx)) continue;
+    if (!STANDALONE_RUN_RE.test(ctx.lines[lineIdx])) continue;
+    let nextIdx = lineIdx + 1;
+    while (nextIdx < ctx.lines.length) {
+      if (ctx.commentShifts.has(nextIdx)) {
+        nextIdx++;
+        continue;
+      }
+      const nextLine = ctx.lines[nextIdx];
+      if (nextLine.trim().length === 0 || COMMENT_ONLY_LINE_RE.test(nextLine)) {
+        nextIdx++;
+        continue;
+      }
+      break;
+    }
+    if (nextIdx < ctx.lines.length && !ctx.verbatimRanges.has(nextIdx) && STANDALONE_QUIT_RE.test(ctx.lines[nextIdx])) {
+      const runDepth = ctx.indentMap.get(lineIdx) ?? 0;
+      const quitDepth = ctx.indentMap.get(nextIdx) ?? 0;
+      const unified = Math.min(runDepth, quitDepth);
+      ctx.indentMap.set(lineIdx, unified);
+      ctx.indentMap.set(nextIdx, unified);
+    }
+  }
+}
 function computeAlignmentEdits(rootNode, text, indentEdits, _tabSize) {
   const lines = text.split(/\r?\n/);
+  const verbatimRanges = collectVerbatimRanges(rootNode);
   const indentAdjustments = /* @__PURE__ */ new Map();
   for (const edit of indentEdits) {
     indentAdjustments.set(edit.range.start.line, edit.newText.length);
@@ -33327,13 +33376,19 @@ function computeAlignmentEdits(rootNode, text, indentEdits, _tabSize) {
   const allAssignments = findNodesByType(rootNode, NODE_TYPES.assignment_statement);
   const dataStepAssignments = allAssignments.filter((node) => {
     if (isInsideMacroDefinition(node)) return false;
+    if (node.startPosition.row !== node.endPosition.row) return false;
+    if (verbatimRanges.has(node.startPosition.row)) return false;
     const lineText = lines[node.startPosition.row] ?? "";
-    if (node.startPosition.column !== getLeadingWhitespaceLength(lineText)) return false;
+    const origIndent = getLeadingWhitespaceLength(lineText);
+    if (node.startPosition.column !== origIndent) return false;
     const prev = node.previousNamedSibling;
     const next = node.nextNamedSibling;
     if (prev && prev.endPosition.row === node.startPosition.row && !COMMENT_NODE_TYPES.has(prev.type) || next && next.startPosition.row === node.endPosition.row && !COMMENT_NODE_TYPES.has(next.type)) {
       return false;
     }
+    let trailing = lineText.slice(node.endPosition.column).trim();
+    if (trailing.startsWith(";")) trailing = trailing.slice(1).trim();
+    if (trailing.length > 0 && !trailing.startsWith("/*")) return false;
     return true;
   });
   const groups = groupContiguousAssignments(dataStepAssignments);
@@ -33341,39 +33396,162 @@ function computeAlignmentEdits(rootNode, text, indentEdits, _tabSize) {
   const alignedLines = /* @__PURE__ */ new Set();
   for (const group of groups) {
     if (group.length < 2) continue;
-    const eqPositions = [];
+    const items = [];
     for (const node of group) {
       const eqToken = findEqualsToken(node);
-      if (!eqToken) continue;
+      if (!eqToken || eqToken.startPosition.row !== node.startPosition.row) continue;
       const line = eqToken.startPosition.row;
-      const origEqCol = eqToken.startPosition.column;
-      const indentAdj = indentAdjustments.get(line);
-      let adjustedEqCol = origEqCol;
-      if (indentAdj !== void 0) {
-        const origIndent = getLeadingWhitespaceLength(lines[line]);
-        adjustedEqCol = indentAdj + (origEqCol - origIndent);
-      }
-      eqPositions.push({ node, eqCol: adjustedEqCol, line });
+      const lineText = lines[line];
+      const origIndent = getLeadingWhitespaceLength(lineText);
+      const eqCol = eqToken.startPosition.column;
+      const rawLhs = lineText.slice(origIndent, eqCol);
+      const trimmedLhs = rawLhs.trimEnd();
+      const hadSpaceBeforeEq = rawLhs.length > trimmedLhs.length;
+      items.push({
+        line,
+        origIndent,
+        eqCol,
+        trimmedLhs,
+        lhsLen: trimmedLhs.length,
+        hadSpaceBeforeEq
+      });
     }
-    if (eqPositions.length < 2) continue;
-    const targetCol = Math.max(...eqPositions.map((p) => p.eqCol));
-    for (const pos of eqPositions) {
-      if (pos.eqCol < targetCol) {
-        const paddingNeeded = targetCol - pos.eqCol;
-        const eqToken = findEqualsToken(pos.node);
-        const eqLine = eqToken.startPosition.row;
-        const indentAdj = indentAdjustments.get(eqLine);
-        const origIndent = getLeadingWhitespaceLength(lines[eqLine]);
-        const finalIndent = indentAdj !== void 0 ? indentAdj : origIndent;
-        const eqCol = eqToken.startPosition.column;
+    if (items.length < 2) continue;
+    const maxLhsLen = Math.max(...items.map((i) => i.lhsLen));
+    const gap = items.some(
+      (i) => i.hadSpaceBeforeEq && (i.lhsLen === maxLhsLen || i.eqCol - i.origIndent !== maxLhsLen)
+    ) ? 1 : 0;
+    for (const item of items) {
+      const lineText = lines[item.line];
+      const finalIndent = indentAdjustments.get(item.line) ?? item.origIndent;
+      const expectedPrefix = " ".repeat(finalIndent) + item.trimmedLhs + " ".repeat(maxLhsLen - item.lhsLen + gap) + "=";
+      const existingPrefix = lineText.slice(0, item.eqCol + 1);
+      if (existingPrefix !== expectedPrefix) {
         alignmentEdits.push({
           range: {
-            start: { line: eqLine, character: 0 },
-            end: { line: eqLine, character: eqCol + 1 }
+            start: { line: item.line, character: 0 },
+            end: { line: item.line, character: lspCharCol(lineText, item.eqCol + 1) }
           },
-          newText: " ".repeat(finalIndent) + lines[eqLine].substring(origIndent, eqCol) + " ".repeat(paddingNeeded) + "="
+          newText: expectedPrefix
         });
-        alignedLines.add(eqLine);
+        alignedLines.add(item.line);
+      }
+    }
+  }
+  const macroCalls = findNodesByType(rootNode, NODE_TYPES.macro_call_statement);
+  for (const call of macroCalls) {
+    if (call.endPosition.row <= call.startPosition.row) continue;
+    const children = call.children;
+    const eqIndicesByRow = /* @__PURE__ */ new Map();
+    for (let i = 0; i < children.length; i++) {
+      const ch = children[i];
+      if (!ch.isNamed && ch.type === "=") {
+        const row = ch.startPosition.row;
+        if (row === call.startPosition.row) continue;
+        if (!eqIndicesByRow.has(row)) eqIndicesByRow.set(row, []);
+        eqIndicesByRow.get(row).push(i);
+      }
+    }
+    const eligible = [];
+    for (const [row, eqIndices] of eqIndicesByRow.entries()) {
+      if (eqIndices.length !== 1) continue;
+      if (verbatimRanges.has(row) || alignedLines.has(row)) continue;
+      const eqIdx = eqIndices[0];
+      const eqToken = children[eqIdx];
+      const lineText = lines[row] ?? "";
+      const origIndent = getLeadingWhitespaceLength(lineText);
+      let prevIdx = eqIdx - 1;
+      while (prevIdx >= 0 && COMMENT_NODE_TYPES.has(children[prevIdx].type)) {
+        prevIdx--;
+      }
+      if (prevIdx < 0) continue;
+      const idNode = children[prevIdx];
+      if (!idNode.isNamed || idNode.type !== NODE_TYPES.identifier || idNode.startPosition.row !== row || idNode.endPosition.row !== row || idNode.startPosition.column !== origIndent) {
+        continue;
+      }
+      const eqCol = eqToken.startPosition.column;
+      if (!/^[ \t]*$/.test(lineText.slice(idNode.endPosition.column, eqCol))) {
+        continue;
+      }
+      let seenComma = false;
+      let multiArg = false;
+      for (let j = eqIdx + 1; j < children.length; j++) {
+        const ch = children[j];
+        if (ch.startPosition.row > row) break;
+        if (ch.startPosition.row !== row) continue;
+        if (COMMENT_NODE_TYPES.has(ch.type)) continue;
+        if (!ch.isNamed && ch.type === ",") {
+          seenComma = true;
+          continue;
+        }
+        if (!ch.isNamed && (ch.type === ")" || ch.type === ";")) {
+          continue;
+        }
+        if (seenComma) {
+          multiArg = true;
+          break;
+        }
+      }
+      if (multiArg) continue;
+      const rawLhs = lineText.slice(origIndent, eqCol);
+      const trimmedLhs = rawLhs.trimEnd();
+      const hadSpaceBeforeEq = rawLhs.length > trimmedLhs.length;
+      const afterChar = lineText[eqCol + 1];
+      const hadSpaceAfterEq = afterChar === " " || afterChar === "	";
+      eligible.push({
+        line: row,
+        origIndent,
+        eqCol,
+        trimmedLhs,
+        hadSpaceBeforeEq,
+        afterChar,
+        hadSpaceAfterEq
+      });
+    }
+    if (eligible.length < 2) continue;
+    eligible.sort((a, b) => a.line - b.line);
+    const subGroups = [];
+    let current = [eligible[0]];
+    for (let i = 1; i < eligible.length; i++) {
+      const prev = eligible[i - 1];
+      const curr = eligible[i];
+      let hasBlankBetween = false;
+      for (let r = prev.line + 1; r < curr.line; r++) {
+        if ((lines[r] ?? "").trim().length === 0) {
+          hasBlankBetween = true;
+          break;
+        }
+      }
+      if (hasBlankBetween) {
+        if (current.length >= 2) subGroups.push(current);
+        current = [curr];
+      } else {
+        current.push(curr);
+      }
+    }
+    if (current.length >= 2) subGroups.push(current);
+    for (const subGroup of subGroups) {
+      const maxLhsLen = Math.max(...subGroup.map((i) => i.trimmedLhs.length));
+      const gapBefore = subGroup.some(
+        (i) => i.hadSpaceBeforeEq && (i.trimmedLhs.length === maxLhsLen || i.eqCol - i.origIndent !== maxLhsLen)
+      ) ? 1 : 0;
+      const groupHasSpaceAfter = subGroup.some((i) => i.hadSpaceAfterEq);
+      for (const item of subGroup) {
+        const lineText = lines[item.line];
+        const finalIndent = indentAdjustments.get(item.line) ?? item.origIndent;
+        const needsSpaceAfter = groupHasSpaceAfter && item.afterChar !== void 0 && !/[\s,);]/.test(item.afterChar);
+        const expectedPrefix = " ".repeat(finalIndent) + item.trimmedLhs + " ".repeat(maxLhsLen - item.trimmedLhs.length + gapBefore) + "=" + (needsSpaceAfter ? " " : "");
+        const existingPrefix = lineText.slice(0, item.eqCol + 1);
+        if (existingPrefix !== expectedPrefix) {
+          alignmentEdits.push({
+            range: {
+              start: { line: item.line, character: 0 },
+              end: { line: item.line, character: lspCharCol(lineText, item.eqCol + 1) }
+            },
+            newText: expectedPrefix
+          });
+          alignedLines.add(item.line);
+        }
       }
     }
   }
