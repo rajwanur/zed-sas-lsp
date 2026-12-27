@@ -533,6 +533,17 @@ export function identifyCursorSymbol(
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
       if (
+        parent?.type === NODE_TYPES.iml_expression &&
+        node.nextSibling?.type === "("
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.FUNCTION,
+          range: nodeToRange(node, docText),
+          contextProc: procCtx ?? "IML",
+        };
+      }
+      if (
         parent?.type === "method_call" &&
         parent.childForFieldName("method")?.startIndex === node.startIndex
       ) {

@@ -7,7 +7,7 @@ import {
 import type { Parser } from "web-tree-sitter";
 import type { TextDocuments, TextDocument } from "vscode-languageserver/node.js";
 import { FUNCTION_CATALOG } from "./catalogs.js";
-import { loadCatalogData } from "./catalog-provider.js";
+import { loadCatalogData, type ContextPromptEntry } from "./catalog-provider.js";
 import { SymbolIndex } from "./symbol-index.js";
 import { SYMBOL_KINDS } from "./analysis/node-types.js";
 import { cleanDocText, cleanSyntaxHelp, decodeHtmlEntities } from "./doc-renderer.js";
@@ -79,6 +79,18 @@ export function handleSignatureHelp(
     if (pubFn) {
       return buildPubsdataSignatureHelp(`CALL ${upper}`, pubFn, activeParam);
     }
+    const ctxEntries = data.sasContextPrompts.get(upper) ?? data.sasContextPrompts.get(`CALL ${upper}`);
+    if (ctxEntries && ctxEntries.length > 0) {
+      return buildContextPromptSignatureHelp(`CALL ${upper}`, ctxEntries, activeParam);
+    }
+    const imlCall = data.imlCallRoutines.get(upper);
+    if (imlCall) {
+      return buildInlineSyntaxSignatureHelp(
+        `CALL ${upper}`,
+        `${imlCall.description}\nSyntax: ${imlCall.syntax}`,
+        activeParam,
+      );
+    }
     if (routineHelp) {
       return buildInlineSyntaxSignatureHelp(`CALL ${upper}`, routineHelp, activeParam);
     }
@@ -86,6 +98,22 @@ export function handleSignatureHelp(
   }
 
   if (isMethod) {
+    const hashDoc = data.hashMethodDocs.get(upper);
+    if (hashDoc) {
+      return buildInlineSyntaxSignatureHelp(
+        upper,
+        `${hashDoc.description}\nSyntax: ${hashDoc.syntax}`,
+        activeParam,
+      );
+    }
+    const javaDoc = data.javaobjMethods.get(upper);
+    if (javaDoc) {
+      return buildInlineSyntaxSignatureHelp(
+        upper,
+        `${javaDoc.description}\nSyntax: ${javaDoc.syntax}`,
+        activeParam,
+      );
+    }
     const hashHelp = data.hashPackageMethods.get(upper);
     if (hashHelp) {
       return buildInlineSyntaxSignatureHelp(upper, hashHelp, activeParam);
@@ -202,12 +230,90 @@ export function handleSignatureHelp(
     return buildPubsdataSignatureHelp(upper, pubFn, activeParam);
   }
 
+  const ds2Ctx = data.ds2ContextPrompts.get(upper);
+  const inDs2 = isInsideProc(lines, parenLine, "DS2");
+  if (inDs2 && ds2Ctx && ds2Ctx.length > 0) {
+    return buildContextPromptSignatureHelp(upper, ds2Ctx, activeParam);
+  }
+
+  const inIml = isInsideProc(lines, parenLine, "IML");
+  if (inIml) {
+    const imlFn = data.imlFunctions.get(upper);
+    if (imlFn) {
+      return buildInlineSyntaxSignatureHelp(
+        upper,
+        `${imlFn.description}\nSyntax: ${imlFn.syntax}`,
+        activeParam,
+      );
+    }
+  }
+
+  const sasCtx = data.sasContextPrompts.get(upper);
+  if (sasCtx && sasCtx.length > 0) {
+    return buildContextPromptSignatureHelp(upper, sasCtx, activeParam);
+  }
+
+  if (ds2Ctx && ds2Ctx.length > 0) {
+    return buildContextPromptSignatureHelp(upper, ds2Ctx, activeParam);
+  }
+
   const ds2Help = data.ds2Functions.get(upper);
   if (ds2Help) {
     return buildInlineSyntaxSignatureHelp(upper, ds2Help, activeParam);
   }
 
+  const imlFnFallback = data.imlFunctions.get(upper);
+  if (imlFnFallback) {
+    return buildInlineSyntaxSignatureHelp(
+      upper,
+      `${imlFnFallback.description}\nSyntax: ${imlFnFallback.syntax}`,
+      activeParam,
+    );
+  }
+
   return null;
+}
+
+function isInsideProc(lines: string[], fromLine: number, targetProc: string): boolean {
+  const procRe = /^\s*proc\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/i;
+  const endRe = /^\s*(?:quit|data)\b/i;
+  for (let l = fromLine; l >= 0; l--) {
+    const line = lines[l] || "";
+    const m = line.match(procRe);
+    if (m) return m[1].toUpperCase() === targetProc.toUpperCase();
+    if (l < fromLine && endRe.test(line)) return false;
+  }
+  return false;
+}
+
+function buildContextPromptSignatureHelp(
+  displayName: string,
+  entries: ContextPromptEntry[],
+  activeParam: number,
+): SignatureHelp {
+  const signatures: SignatureInformation[] = entries.map(entry => {
+    const parameters = entry.parameters.map(p =>
+      ParameterInformation.create(
+        cleanDocText(p.name),
+        p.description ? cleanDocText(p.description) : undefined,
+      ),
+    );
+    const paramNames = parameters.map(p => (typeof p.label === "string" ? p.label : ""));
+    return {
+      label: `${displayName}(${paramNames.join(", ")})`,
+      documentation: entry.definition ? cleanDocText(entry.definition) : undefined,
+      parameters,
+    };
+  });
+  let activeSignature = 0;
+  const matchIdx = signatures.findIndex(s => (s.parameters?.length ?? 0) > activeParam);
+  if (matchIdx >= 0) activeSignature = matchIdx;
+  const activeLen = signatures[activeSignature]?.parameters?.length ?? 0;
+  return {
+    signatures,
+    activeSignature,
+    activeParameter: activeLen > 0 ? Math.min(activeParam, activeLen - 1) : 0,
+  };
 }
 
 function buildPubsdataSignatureHelp(
