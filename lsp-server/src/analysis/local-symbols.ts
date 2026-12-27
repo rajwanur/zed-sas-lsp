@@ -705,3 +705,73 @@ export function resolveDataStepVariable(
   walkStep(stepNode);
   return foundAny ? info : null;
 }
+
+/**
+ * Collect local variable names declared or assigned inside a DATA step (or FCMP block)
+ * for context-aware completion inside that step.
+ */
+export function collectDataStepVariables(stepNode: SyntaxNode): string[] {
+  const seen = new Map<string, string>();
+  const add = (raw: string): void => {
+    const clean = raw.trim();
+    if (!clean || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(clean)) return;
+    const low = clean.toLowerCase();
+    if (!seen.has(low)) seen.set(low, clean);
+  };
+
+  function walk(node: SyntaxNode): void {
+    switch (node.type) {
+      case NODE_TYPES.length_statement:
+      case NODE_TYPES.retain_statement:
+      case NODE_TYPES.keep_statement:
+      case NODE_TYPES.drop_statement:
+      case "input_statement": {
+        for (const ch of node.children) {
+          if (ch.type === NODE_TYPES.identifier) add(ch.text);
+        }
+        return;
+      }
+      case NODE_TYPES.attrib_statement: {
+        for (let i = 0; i < node.children.length; i++) {
+          const ch = node.children[i];
+          if (ch.type === NODE_TYPES.identifier && node.children[i + 1]?.type !== "=") {
+            const prev = node.children[i - 1];
+            if (prev?.type !== "=") add(ch.text);
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.array_statement: {
+        const firstId = node.children.find(c => c.type === NODE_TYPES.identifier);
+        if (firstId) add(firstId.text);
+        return;
+      }
+      case NODE_TYPES.assignment_statement:
+      case "sum_statement": {
+        const target =
+          node.childForFieldName("target") ??
+          node.children.find(c => c.type === NODE_TYPES.identifier);
+        if (target?.type === NODE_TYPES.identifier) add(target.text);
+        break;
+      }
+      case NODE_TYPES.do_block: {
+        if (
+          node.children.length >= 3 &&
+          !node.children[0].isNamed &&
+          node.children[0].text.toLowerCase() === "do" &&
+          node.children[1].type === NODE_TYPES.identifier &&
+          node.children[2].type === "="
+        ) {
+          add(node.children[1].text);
+        }
+        break;
+      }
+    }
+    for (const child of node.children) {
+      walk(child);
+    }
+  }
+
+  walk(stepNode);
+  return Array.from(seen.values());
+}

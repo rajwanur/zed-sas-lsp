@@ -23,6 +23,7 @@ import {
   getGlobalStatementOptions,
 } from "./catalog-provider.js";
 import { getAncestorsForCompletion } from "./analysis/ast-helpers.js";
+import { collectDataStepVariables } from "./analysis/local-symbols.js";
 import {
   classifyZone,
   enclosingStatementInfo,
@@ -85,6 +86,9 @@ export function handleCompletion(
   const doc = documents.get(params.textDocument.uri);
   if (doc) {
     const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
+    if (/(?:^|;)\s*proc\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
+      return getProcNameCompletions();
+    }
     if (/\b(?:call|%syscall)\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
       const ctx = computeZoneAndProc(documents, params, parser);
       return getCallRoutineCompletions(ctx.procName?.toUpperCase() === "IML");
@@ -103,6 +107,7 @@ export function handleCompletion(
     odsDest,
     styleContext,
     isDataSetOptionContext,
+    localDataVars,
   } = computeZoneAndProc(documents, params, parser);
   return getDefaultCompletions(
     zone,
@@ -115,7 +120,48 @@ export function handleCompletion(
     isDataSetOptionContext,
     doc,
     params.position,
+    symbolIndex,
+    localDataVars,
   );
+}
+
+function getProcNameCompletions(): CompletionItem[] {
+  const items: CompletionItem[] = [];
+  const seen = new Set<string>();
+  const data = loadCatalogData();
+  for (const [name, entry] of Object.entries(PROC_CATALOG)) {
+    const upper = name.toUpperCase();
+    if (seen.has(upper)) continue;
+    seen.add(upper);
+    items.push(
+      withTier(
+        {
+          label: name,
+          kind: CompletionItemKind.Class,
+          detail: entry.description ? cleanDocText(entry.description).split(/\r?\n/)[0] : undefined,
+          data: { type: "proc", name },
+        },
+        0,
+      ),
+    );
+  }
+  for (const [name, doc] of data.pubsdataProcedures.entries()) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const desc = doc.statements?.[0]?.description;
+    items.push(
+      withTier(
+        {
+          label: name,
+          kind: CompletionItemKind.Class,
+          detail: desc ? cleanDocText(desc).split(/\r?\n/)[0] : undefined,
+          data: { type: "proc", name },
+        },
+        0,
+      ),
+    );
+  }
+  return items;
 }
 
 type FormatContext = "format" | "informat" | null;
@@ -134,6 +180,7 @@ function computeZoneAndProc(
   odsDest?: string;
   styleContext?: StyleContext;
   isDataSetOptionContext?: boolean;
+  localDataVars?: string[];
 } {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return { zone: "global" };
@@ -147,6 +194,13 @@ function computeZoneAndProc(
     text,
   );
   const zone = classifyZone(ancestors);
+  const enclosingStep = ancestors.find(
+    n =>
+      n.type === NODE_TYPES.data_step ||
+      n.type === NODE_TYPES.fcmp_function_block ||
+      n.type === NODE_TYPES.fcmp_subroutine_block,
+  );
+  const localDataVars = enclosingStep ? collectDataStepVariables(enclosingStep) : [];
   let procName: string | undefined;
   if (zone === "proc") {
     if (ancestors.some(n => n.type === NODE_TYPES.gtl_define_block)) {
@@ -243,6 +297,7 @@ function computeZoneAndProc(
     odsDest,
     styleContext,
     isDataSetOptionContext,
+    localDataVars,
   };
 }
 
@@ -789,8 +844,74 @@ function getDefaultCompletions(
   isDataSetOptionContext?: boolean,
   doc?: TextDocument,
   position?: { line: number; character: number },
+  symbolIndex?: SymbolIndex,
+  localDataVars?: string[],
 ): CompletionItem[] {
   const items: CompletionItem[] = [];
+
+  // Stage 13: local DATA step variables, LIBNAME/built-in libraries, user FCMP functions
+  if (localDataVars && localDataVars.length > 0) {
+    for (const v of localDataVars) {
+      items.push(
+        withTier(
+          {
+            label: v,
+            kind: CompletionItemKind.Variable,
+            detail: "Local DATA step variable",
+            data: { type: "data_variable", name: v },
+          },
+          0,
+        ),
+      );
+    }
+  }
+  if (symbolIndex) {
+    const seenLibs = new Set<string>();
+    for (const builtIn of ["WORK", "SASHELP", "SASUSER"]) {
+      seenLibs.add(builtIn);
+      items.push(
+        withTier(
+          {
+            label: builtIn,
+            kind: CompletionItemKind.Module,
+            detail: "Built-in SAS library",
+            data: { type: "library", name: builtIn },
+          },
+          2,
+        ),
+      );
+    }
+    for (const lib of symbolIndex.getSymbolsByKind(SYMBOL_KINDS.LIBRARY)) {
+      const up = lib.name.toUpperCase();
+      if (seenLibs.has(up)) continue;
+      seenLibs.add(up);
+      items.push(
+        withTier(
+          {
+            label: lib.name,
+            kind: CompletionItemKind.Module,
+            detail: `LIBNAME library (${lib.range.start.line + 1})`,
+            data: { type: "library", name: lib.name },
+          },
+          1,
+        ),
+      );
+    }
+    for (const fn of symbolIndex.getSymbolsByKind(SYMBOL_KINDS.FCMP_FUNCTION)) {
+      const sig = (fn.params ?? []).map(p => p.name).join(", ");
+      items.push(
+        withTier(
+          {
+            label: fn.name,
+            kind: CompletionItemKind.Function,
+            detail: `User FCMP ${fn.scope}: ${fn.name}(${sig})`,
+            data: { type: "fcmp_function", name: fn.name },
+          },
+          0,
+        ),
+      );
+    }
+  }
 
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
@@ -834,6 +955,7 @@ function getDefaultCompletions(
     isDataSetOptionContext,
     doc,
     position,
+    symbolIndex,
   );
   return items;
 }
@@ -850,6 +972,7 @@ function appendZoneStatements(
   isDataSetOptionContext?: boolean,
   doc?: TextDocument,
   position?: { line: number; character: number },
+  symbolIndex?: SymbolIndex,
 ): void {
   const data = loadCatalogData();
   const byKey = new Map<string, CompletionItem>();
@@ -1172,6 +1295,16 @@ function appendZoneStatements(
   }
 
   if (formatContext === "format") {
+    if (symbolIndex) {
+      for (const fmt of symbolIndex.getSymbolsByKind(SYMBOL_KINDS.FORMAT)) {
+        addItem({
+          label: `${fmt.name}.`,
+          kind: CompletionItemKind.TypeParameter,
+          detail: `User PROC FORMAT (${fmt.scope})`,
+          data: { type: "format", name: fmt.name },
+        }, 0);
+      }
+    }
     for (const name of data.formats.keys()) {
       addItem({
         label: name,

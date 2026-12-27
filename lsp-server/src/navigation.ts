@@ -512,8 +512,7 @@ function collectDocumentSymbols(
     }
 
     if (child.type === NODE_TYPES.data_step) {
-      const dataNameNode = child.childForFieldName("name");
-      if (dataNameNode) {
+      for (const dataNameNode of child.childrenForFieldName("name")) {
         symbols.push({
           name: `DATA ${dataNameNode.text}`,
           kind: LspSymbolKind.Struct,
@@ -609,6 +608,43 @@ function collectDocumentSymbols(
         selectionRange: nodeToRange(child.children[0] ?? child, sourceText),
         ...(children.length > 0 ? { children } : {}),
       });
+      continue;
+    }
+
+    if (child.type === NODE_TYPES.iml_module_block) {
+      const nameNode = child.children.find(c => c.type === NODE_TYPES.identifier);
+      if (nameNode) {
+        symbols.push({
+          name: `START ${nameNode.text}`,
+          detail: "IML module",
+          kind: LspSymbolKind.Function,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText),
+        });
+      }
+      continue;
+    }
+
+    if (child.type === "format_value_statement") {
+      const kwText = child.children[0]?.text?.toUpperCase() ?? "VALUE";
+      let isChar = false;
+      for (let i = 1; i < child.children.length; i++) {
+        const ch = child.children[i];
+        if (ch.type === "$") {
+          isChar = true;
+          continue;
+        }
+        if (ch.type === NODE_TYPES.identifier) {
+          symbols.push({
+            name: `${kwText} ${isChar ? `$${ch.text}` : ch.text}`,
+            detail: "custom format",
+            kind: LspSymbolKind.TypeParameter,
+            range: nodeToRange(child, sourceText),
+            selectionRange: nodeToRange(ch, sourceText),
+          });
+          break;
+        }
+      }
       continue;
     }
 

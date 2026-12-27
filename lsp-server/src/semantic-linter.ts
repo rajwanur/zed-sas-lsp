@@ -360,22 +360,33 @@ const missingMendLabelRule: LintRule = {
       const macroNameNode = macro.childForFieldName("name");
       if (!macroNameNode) continue;
       const macroName = macroNameNode.text;
+      let mendNode: SyntaxNode | null = null;
+      let mendSemiNode: SyntaxNode | null = null;
       let mendNameNode: SyntaxNode | null = null;
       for (let i = 0; i < macro.childCount; i++) {
         const child = macro.child(i);
         if (child?.type === "%mend") {
+          mendNode = child;
           for (let j = i + 1; j < macro.childCount; j++) {
             const sibling = macro.child(j);
             if (sibling?.type === NODE_TYPES.identifier) mendNameNode = sibling;
-            if (sibling?.type === ";") break;
+            if (sibling?.type === ";") {
+              mendSemiNode = sibling;
+              break;
+            }
           }
           break;
         }
       }
+      if (!mendNode) continue;
+      const mendRange = {
+        start: nodeToRange(mendNode, text).start,
+        end: nodeToRange(mendSemiNode ?? mendNameNode ?? mendNode, text).end,
+      };
       if (!mendNameNode) {
         diagnostics.push({
           severity: WARNING,
-          range: nodeToRange(macroNameNode, text),
+          range: mendRange,
           message: `%MEND should include label '%MEND ${macroName};' to match %MACRO name`,
           source: "sas",
           code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
@@ -384,7 +395,7 @@ const missingMendLabelRule: LintRule = {
       } else if (mendNameNode.text.toLowerCase() !== macroName.toLowerCase()) {
         diagnostics.push({
           severity: WARNING,
-          range: nodeToRange(mendNameNode, text),
+          range: mendRange,
           message: `%MEND label '${mendNameNode.text}' does not match %MACRO name '${macroName}'`,
           source: "sas",
           code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,

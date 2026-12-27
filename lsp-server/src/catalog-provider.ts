@@ -609,8 +609,9 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     const list = raw?.ContextPrompt?.Function;
     const arr = !list ? [] : Array.isArray(list) ? list : [list];
     for (const item of arr) {
-      const name = typeof item.Name === "string" ? item.Name.trim() : "";
-      if (!name) continue;
+      const rawName = typeof item.Name === "string" ? item.Name.trim() : "";
+      if (!rawName) continue;
+      const name = rawName.replace(/\*\d+$/, "");
       const key = name.toUpperCase();
       const definition = typeof item.Definition === "string" ? item.Definition : "";
       const parameters: ContextPromptParam[] = [];

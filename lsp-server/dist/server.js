@@ -3088,7 +3088,7 @@ var require_main = __commonJS({
     exports.createMessageConnection = exports.createServerSocketTransport = exports.createClientSocketTransport = exports.createServerPipeTransport = exports.createClientPipeTransport = exports.generateRandomPipeName = exports.StreamMessageWriter = exports.StreamMessageReader = exports.SocketMessageWriter = exports.SocketMessageReader = exports.PortMessageWriter = exports.PortMessageReader = exports.IPCMessageWriter = exports.IPCMessageReader = void 0;
     var ril_1 = require_ril();
     ril_1.default.install();
-    var path4 = __require("path");
+    var path5 = __require("path");
     var os = __require("os");
     var crypto_1 = __require("crypto");
     var net_1 = __require("net");
@@ -3224,9 +3224,9 @@ var require_main = __commonJS({
       }
       let result;
       if (XDG_RUNTIME_DIR) {
-        result = path4.join(XDG_RUNTIME_DIR, `vscode-ipc-${randomSuffix}.sock`);
+        result = path5.join(XDG_RUNTIME_DIR, `vscode-ipc-${randomSuffix}.sock`);
       } else {
-        result = path4.join(os.tmpdir(), `vscode-${randomSuffix}.sock`);
+        result = path5.join(os.tmpdir(), `vscode-${randomSuffix}.sock`);
       }
       const limit = safeIpcPathLengths.get(process.platform);
       if (limit !== void 0 && result.length > limit) {
@@ -6812,7 +6812,7 @@ var require_semanticTokens = __commonJS({
       }
     };
     exports.SemanticTokensDiff = SemanticTokensDiff;
-    var SemanticTokensBuilder = class {
+    var SemanticTokensBuilder2 = class {
       constructor() {
         this._prevData = void 0;
         this.initialize();
@@ -6871,7 +6871,7 @@ var require_semanticTokens = __commonJS({
         }
       }
     };
-    exports.SemanticTokensBuilder = SemanticTokensBuilder;
+    exports.SemanticTokensBuilder = SemanticTokensBuilder2;
   }
 });
 
@@ -8316,8 +8316,8 @@ var require_files = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.resolveModulePath = exports.FileSystem = exports.resolveGlobalYarnPath = exports.resolveGlobalNodePath = exports.resolve = exports.uriToFilePath = void 0;
     var url = __require("url");
-    var path4 = __require("path");
-    var fs5 = __require("fs");
+    var path5 = __require("path");
+    var fs6 = __require("fs");
     var child_process_1 = __require("child_process");
     function uriToFilePath(uri) {
       let parsed = url.parse(uri);
@@ -8335,7 +8335,7 @@ var require_files = __commonJS({
           segments.shift();
         }
       }
-      return path4.normalize(segments.join("/"));
+      return path5.normalize(segments.join("/"));
     }
     exports.uriToFilePath = uriToFilePath;
     function isWindows() {
@@ -8364,9 +8364,9 @@ var require_files = __commonJS({
         let env = process.env;
         let newEnv = /* @__PURE__ */ Object.create(null);
         Object.keys(env).forEach((key) => newEnv[key] = env[key]);
-        if (nodePath && fs5.existsSync(nodePath)) {
+        if (nodePath && fs6.existsSync(nodePath)) {
           if (newEnv[nodePathKey]) {
-            newEnv[nodePathKey] = nodePath + path4.delimiter + newEnv[nodePathKey];
+            newEnv[nodePathKey] = nodePath + path5.delimiter + newEnv[nodePathKey];
           } else {
             newEnv[nodePathKey] = nodePath;
           }
@@ -8439,9 +8439,9 @@ var require_files = __commonJS({
         }
         if (prefix.length > 0) {
           if (isWindows()) {
-            return path4.join(prefix, "node_modules");
+            return path5.join(prefix, "node_modules");
           } else {
-            return path4.join(prefix, "lib", "node_modules");
+            return path5.join(prefix, "lib", "node_modules");
           }
         }
         return void 0;
@@ -8481,7 +8481,7 @@ var require_files = __commonJS({
           try {
             let yarn = JSON.parse(line);
             if (yarn.type === "log") {
-              return path4.join(yarn.data, "node_modules");
+              return path5.join(yarn.data, "node_modules");
             }
           } catch (e) {
           }
@@ -8504,24 +8504,24 @@ var require_files = __commonJS({
         if (process.platform === "win32") {
           _isCaseSensitive = false;
         } else {
-          _isCaseSensitive = !fs5.existsSync(__filename.toUpperCase()) || !fs5.existsSync(__filename.toLowerCase());
+          _isCaseSensitive = !fs6.existsSync(__filename.toUpperCase()) || !fs6.existsSync(__filename.toLowerCase());
         }
         return _isCaseSensitive;
       }
       FileSystem2.isCaseSensitive = isCaseSensitive;
       function isParent(parent, child) {
         if (isCaseSensitive()) {
-          return path4.normalize(child).indexOf(path4.normalize(parent)) === 0;
+          return path5.normalize(child).indexOf(path5.normalize(parent)) === 0;
         } else {
-          return path4.normalize(child).toLowerCase().indexOf(path4.normalize(parent).toLowerCase()) === 0;
+          return path5.normalize(child).toLowerCase().indexOf(path5.normalize(parent).toLowerCase()) === 0;
         }
       }
       FileSystem2.isParent = isParent;
     })(FileSystem || (exports.FileSystem = FileSystem = {}));
     function resolveModulePath(workspaceRoot, moduleName, nodePath, tracer) {
       if (nodePath) {
-        if (!path4.isAbsolute(nodePath)) {
-          nodePath = path4.join(workspaceRoot, nodePath);
+        if (!path5.isAbsolute(nodePath)) {
+          nodePath = path5.join(workspaceRoot, nodePath);
         }
         return resolve(moduleName, nodePath, nodePath, tracer).then((value) => {
           if (FileSystem.isParent(nodePath, value)) {
@@ -8883,10 +8883,10 @@ var require_node3 = __commonJS({
 });
 
 // src/server.ts
-var import_node7 = __toESM(require_node3(), 1);
+var import_node8 = __toESM(require_node3(), 1);
 import { Parser, Language } from "web-tree-sitter";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
-import path3 from "node:path";
+import path4 from "node:path";
 
 // src/utils/position.ts
 var negotiatedEncoding = "utf-16";
@@ -21482,8 +21482,9 @@ function loadCatalogData(dataRootOverride) {
     const list = raw?.ContextPrompt?.Function;
     const arr = !list ? [] : Array.isArray(list) ? list : [list];
     for (const item of arr) {
-      const name = typeof item.Name === "string" ? item.Name.trim() : "";
-      if (!name) continue;
+      const rawName = typeof item.Name === "string" ? item.Name.trim() : "";
+      if (!rawName) continue;
+      const name = rawName.replace(/\*\d+$/, "");
       const key = name.toUpperCase();
       const definition = typeof item.Definition === "string" ? item.Definition : "";
       const parameters = [];
@@ -23160,22 +23161,33 @@ var missingMendLabelRule = {
       const macroNameNode = macro.childForFieldName("name");
       if (!macroNameNode) continue;
       const macroName = macroNameNode.text;
+      let mendNode = null;
+      let mendSemiNode = null;
       let mendNameNode = null;
       for (let i = 0; i < macro.childCount; i++) {
         const child = macro.child(i);
         if (child?.type === "%mend") {
+          mendNode = child;
           for (let j = i + 1; j < macro.childCount; j++) {
             const sibling = macro.child(j);
             if (sibling?.type === NODE_TYPES.identifier) mendNameNode = sibling;
-            if (sibling?.type === ";") break;
+            if (sibling?.type === ";") {
+              mendSemiNode = sibling;
+              break;
+            }
           }
           break;
         }
       }
+      if (!mendNode) continue;
+      const mendRange = {
+        start: nodeToRange(mendNode, text).start,
+        end: nodeToRange(mendSemiNode ?? mendNameNode ?? mendNode, text).end
+      };
       if (!mendNameNode) {
         diagnostics.push({
           severity: WARNING,
-          range: nodeToRange(macroNameNode, text),
+          range: mendRange,
           message: `%MEND should include label '%MEND ${macroName};' to match %MACRO name`,
           source: "sas",
           code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
@@ -23184,7 +23196,7 @@ var missingMendLabelRule = {
       } else if (mendNameNode.text.toLowerCase() !== macroName.toLowerCase()) {
         diagnostics.push({
           severity: WARNING,
-          range: nodeToRange(mendNameNode, text),
+          range: mendRange,
           message: `%MEND label '${mendNameNode.text}' does not match %MACRO name '${macroName}'`,
           source: "sas",
           code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
@@ -23969,6 +23981,29 @@ var SymbolIndex = class {
             addLocation({ uri, range: nodeToRange(ref, text) });
           }
         }
+        const re = new RegExp(`&+${escapeRegex(name)}\\b\\.?`, "gi");
+        for (const dqs of findNodesByType(root, NODE_TYPES.double_quoted_string)) {
+          if (isInsideNonResolvingMacroQuote(dqs)) continue;
+          const strText = dqs.text;
+          const baseRow = dqs.startPosition.row;
+          const baseCol = dqs.startPosition.column;
+          let m;
+          re.lastIndex = 0;
+          while ((m = re.exec(strText)) !== null) {
+            const before = strText.slice(0, m.index);
+            const parts = before.split("\n");
+            const startLine = baseRow + parts.length - 1;
+            const startCol = parts.length === 1 ? baseCol + parts[0].length : parts[parts.length - 1].length;
+            const endCol = startCol + m[0].length;
+            addLocation({
+              uri,
+              range: {
+                start: { line: startLine, character: startCol },
+                end: { line: startLine, character: endCol }
+              }
+            });
+          }
+        }
       }
     }
     return locations;
@@ -24123,30 +24158,30 @@ function extractSymbols(rootNode, uri, sourceText) {
   }
   const dataSteps = findNodesByType(rootNode, NODE_TYPES.data_step);
   for (const ds of dataSteps) {
-    const dataNameNode = ds.childForFieldName("name");
-    if (!dataNameNode) continue;
-    const libraryField = dataNameNode.childForFieldName("library");
-    const datasetField = dataNameNode.childForFieldName("dataset");
-    if (libraryField && datasetField) {
-      entries.push({
-        name: datasetField.text,
-        kind: SYMBOL_KINDS.DATASET,
-        uri,
-        range: nodeToRange(datasetField, sourceText),
-        scope: libraryField.text.toLowerCase()
-      });
-    } else {
-      const firstChild = dataNameNode.children[0];
-      if (firstChild && firstChild.type === NODE_TYPES.identifier) {
-        const nameText = firstChild.text;
-        if (nameText.toUpperCase() !== "_NULL_") {
-          entries.push({
-            name: nameText,
-            kind: SYMBOL_KINDS.DATASET,
-            uri,
-            range: nodeToRange(firstChild, sourceText),
-            scope: "work"
-          });
+    for (const dataNameNode of ds.childrenForFieldName("name")) {
+      const libraryField = dataNameNode.childForFieldName("library");
+      const datasetField = dataNameNode.childForFieldName("dataset");
+      if (libraryField && datasetField) {
+        entries.push({
+          name: datasetField.text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(datasetField, sourceText),
+          scope: libraryField.text.toLowerCase()
+        });
+      } else {
+        const firstChild = dataNameNode.children[0];
+        if (firstChild && firstChild.type === NODE_TYPES.identifier) {
+          const nameText = firstChild.text;
+          if (nameText.toUpperCase() !== "_NULL_") {
+            entries.push({
+              name: nameText,
+              kind: SYMBOL_KINDS.DATASET,
+              uri,
+              range: nodeToRange(firstChild, sourceText),
+              scope: "work"
+            });
+          }
         }
       }
     }
@@ -24331,7 +24366,64 @@ function extractSymbols(rootNode, uri, sourceText) {
       }
     }
   }
+  for (const stmt of findNodesByType(rootNode, NODE_TYPES.filename_statement)) {
+    const nameNode = stmt.childForFieldName("name");
+    if (nameNode) {
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.FILENAME,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: "global"
+      });
+    }
+  }
+  for (const stmt of findNodesByType(rootNode, "format_value_statement")) {
+    const kwText = stmt.children[0]?.text?.toLowerCase() ?? "value";
+    let isChar = false;
+    for (let i = 1; i < stmt.children.length; i++) {
+      const ch = stmt.children[i];
+      if (ch.type === "$") {
+        isChar = true;
+        continue;
+      }
+      if (ch.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: isChar ? `$${ch.text}` : ch.text,
+          kind: SYMBOL_KINDS.FORMAT,
+          uri,
+          range: nodeToRange(ch, sourceText),
+          scope: kwText
+        });
+        break;
+      }
+    }
+  }
+  for (const mod of findNodesByType(rootNode, NODE_TYPES.iml_module_block)) {
+    const nameNode = mod.children.find((c) => c.type === NODE_TYPES.identifier);
+    if (nameNode) {
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.IML_MODULE,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: "iml"
+      });
+    }
+  }
   return entries;
+}
+function isInsideNonResolvingMacroQuote(node) {
+  let cur = node.parent;
+  while (cur) {
+    if (cur.type === NODE_TYPES.macro_quoting_function) {
+      const nameNode = cur.childForFieldName("name") ?? cur.children[0];
+      const fn = (nameNode?.text ?? "").trim().toLowerCase().replace(/^%+/, "");
+      if (fn === "nrstr" || fn === "nrquote" || fn === "nrbquote") return true;
+    }
+    cur = cur.parent;
+  }
+  return false;
 }
 var DATA_REF_KEY_SET = /* @__PURE__ */ new Set([
   "data",
@@ -25531,8 +25623,7 @@ function collectDocumentSymbols(container, sourceText, insideMacro) {
       continue;
     }
     if (child.type === NODE_TYPES.data_step) {
-      const dataNameNode = child.childForFieldName("name");
-      if (dataNameNode) {
+      for (const dataNameNode of child.childrenForFieldName("name")) {
         symbols.push({
           name: `DATA ${dataNameNode.text}`,
           kind: import_node3.SymbolKind.Struct,
@@ -25622,6 +25713,41 @@ function collectDocumentSymbols(container, sourceText, insideMacro) {
         selectionRange: nodeToRange(child.children[0] ?? child, sourceText),
         ...children.length > 0 ? { children } : {}
       });
+      continue;
+    }
+    if (child.type === NODE_TYPES.iml_module_block) {
+      const nameNode = child.children.find((c) => c.type === NODE_TYPES.identifier);
+      if (nameNode) {
+        symbols.push({
+          name: `START ${nameNode.text}`,
+          detail: "IML module",
+          kind: import_node3.SymbolKind.Function,
+          range: nodeToRange(child, sourceText),
+          selectionRange: nodeToRange(nameNode, sourceText)
+        });
+      }
+      continue;
+    }
+    if (child.type === "format_value_statement") {
+      const kwText = child.children[0]?.text?.toUpperCase() ?? "VALUE";
+      let isChar = false;
+      for (let i = 1; i < child.children.length; i++) {
+        const ch = child.children[i];
+        if (ch.type === "$") {
+          isChar = true;
+          continue;
+        }
+        if (ch.type === NODE_TYPES.identifier) {
+          symbols.push({
+            name: `${kwText} ${isChar ? `$${ch.text}` : ch.text}`,
+            detail: "custom format",
+            kind: import_node3.SymbolKind.TypeParameter,
+            range: nodeToRange(child, sourceText),
+            selectionRange: nodeToRange(ch, sourceText)
+          });
+          break;
+        }
+      }
       continue;
     }
     if (child.type === NODE_TYPES.libname_statement) {
@@ -25767,6 +25893,218 @@ function handleFoldingRanges(params, documents2, parser3) {
   return computeFoldingRanges(tree.rootNode, text);
 }
 
+// src/document-links.ts
+import path2 from "node:path";
+import fs4 from "node:fs";
+function unquote(raw) {
+  const t = raw.trim();
+  if (t.length >= 2 && (t.startsWith("'") && t.endsWith("'") || t.startsWith('"') && t.endsWith('"'))) {
+    const q = t[0];
+    return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
+  }
+  return t;
+}
+function handleDocumentLinks(params, documents2, parser3, rootUri2) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return null;
+  const text = doc.getText();
+  const tree = parser3.parse(text);
+  if (!tree) return null;
+  const docDir = (() => {
+    try {
+      return path2.dirname(URI.parse(params.textDocument.uri).fsPath);
+    } catch {
+      return "";
+    }
+  })();
+  const rootDir = (() => {
+    if (!rootUri2) return "";
+    try {
+      return URI.parse(rootUri2).fsPath;
+    } catch {
+      return "";
+    }
+  })();
+  const links = [];
+  for (const inc of findNodesByType(tree.rootNode, NODE_TYPES.include_statement)) {
+    for (const strNode of findNodesByType(inc, NODE_TYPES.quoted_string)) {
+      const rawPath = unquote(strNode.text);
+      if (!rawPath || /[&%]/.test(rawPath)) continue;
+      const candidates = [];
+      if (path2.isAbsolute(rawPath)) {
+        candidates.push(rawPath);
+      } else {
+        if (docDir) candidates.push(path2.resolve(docDir, rawPath));
+        if (rootDir && rootDir !== docDir) candidates.push(path2.resolve(rootDir, rawPath));
+      }
+      const resolved = candidates.find((c) => fs4.existsSync(c)) ?? candidates[0];
+      if (!resolved) continue;
+      const fullRange = nodeToRange(strNode, text);
+      const innerRange = {
+        start: { line: fullRange.start.line, character: fullRange.start.character + 1 },
+        end: { line: fullRange.end.line, character: Math.max(fullRange.start.character + 1, fullRange.end.character - 1) }
+      };
+      links.push({
+        range: innerRange,
+        target: URI.file(resolved).toString(),
+        tooltip: `Open ${rawPath}`
+      });
+    }
+  }
+  return links;
+}
+
+// src/semantic-tokens.ts
+var import_node5 = __toESM(require_node3(), 1);
+var SEMANTIC_TOKEN_TYPES = [
+  "macro",
+  "variable",
+  "function",
+  "type",
+  "namespace",
+  "class"
+];
+var SEMANTIC_TOKENS_LEGEND = {
+  tokenTypes: [...SEMANTIC_TOKEN_TYPES],
+  tokenModifiers: []
+};
+var TYPE_IDX = {
+  macro: 0,
+  variable: 1,
+  function: 2,
+  type: 3,
+  namespace: 4,
+  class: 5
+};
+function isInsideNonResolvingQuote2(node) {
+  let cur = node.parent;
+  while (cur) {
+    if (cur.type === NODE_TYPES.macro_quoting_function) {
+      const nameNode = cur.childForFieldName("name") ?? cur.children[0];
+      const fn = (nameNode?.text ?? "").trim().toLowerCase().replace(/^%+/, "");
+      if (fn === "nrstr" || fn === "nrquote" || fn === "nrbquote") return true;
+    }
+    cur = cur.parent;
+  }
+  return false;
+}
+function computeSemanticTokens(rootNode, symbolIndex3) {
+  const tokens = [];
+  const userMacros = new Set(
+    symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.MACRO).map((s) => s.name.toLowerCase())
+  );
+  const userFcmp = new Set(
+    symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.FCMP_FUNCTION).map((s) => s.name.toLowerCase())
+  );
+  const userFormats = new Set(
+    symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.FORMAT).map((s) => s.name.toLowerCase())
+  );
+  const userLibs = new Set(
+    symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.LIBRARY).map((s) => s.name.toLowerCase())
+  );
+  const macroRefRe = /&+([a-zA-Z_][a-zA-Z0-9_]*)\.?/g;
+  for (const dqs of findNodesByType(rootNode, NODE_TYPES.double_quoted_string)) {
+    if (isInsideNonResolvingQuote2(dqs)) continue;
+    const text = dqs.text;
+    const baseLine = dqs.startPosition.row;
+    const baseCol = dqs.startPosition.column;
+    macroRefRe.lastIndex = 0;
+    let m;
+    while ((m = macroRefRe.exec(text)) !== null) {
+      const before = text.slice(0, m.index);
+      const parts = before.split("\n");
+      const line = baseLine + parts.length - 1;
+      const startChar = parts.length === 1 ? baseCol + parts[0].length : parts[parts.length - 1].length;
+      tokens.push({
+        line,
+        startChar,
+        length: m[0].length,
+        tokenType: TYPE_IDX.variable
+      });
+    }
+  }
+  for (const call of findNodesByType(rootNode, NODE_TYPES.macro_call_statement)) {
+    const nameNode = call.childForFieldName("name");
+    if (!nameNode) continue;
+    const bare = nameNode.text.trim().replace(/^%+/, "").toLowerCase();
+    if (userMacros.has(bare)) {
+      tokens.push({
+        line: nameNode.startPosition.row,
+        startChar: nameNode.startPosition.column,
+        length: nameNode.endPosition.column - nameNode.startPosition.column,
+        tokenType: TYPE_IDX.macro
+      });
+    }
+  }
+  for (const fc of [
+    ...findNodesByType(rootNode, NODE_TYPES.function_call),
+    ...findNodesByType(rootNode, NODE_TYPES.call_statement)
+  ]) {
+    const nameNode = fc.childForFieldName("name");
+    if (!nameNode) continue;
+    if (userFcmp.has(nameNode.text.toLowerCase())) {
+      tokens.push({
+        line: nameNode.startPosition.row,
+        startChar: nameNode.startPosition.column,
+        length: nameNode.endPosition.column - nameNode.startPosition.column,
+        tokenType: TYPE_IDX.function
+      });
+    }
+  }
+  for (const fmt of findNodesByType(rootNode, NODE_TYPES.format_specifier)) {
+    const stem = fmt.text.trim().toLowerCase().replace(/\d*(?:\.\d*)?\.?$/, "");
+    if (userFormats.has(stem)) {
+      tokens.push({
+        line: fmt.startPosition.row,
+        startChar: fmt.startPosition.column,
+        length: fmt.endPosition.column - fmt.startPosition.column,
+        tokenType: TYPE_IDX.type
+      });
+    }
+  }
+  for (const dn of findNodesByType(rootNode, NODE_TYPES.data_name)) {
+    const lib = dn.childForFieldName("library");
+    const ds = dn.childForFieldName("dataset");
+    if (lib && (userLibs.has(lib.text.toLowerCase()) || /^(?:work|sashelp|sasuser)$/i.test(lib.text))) {
+      tokens.push({
+        line: lib.startPosition.row,
+        startChar: lib.startPosition.column,
+        length: lib.endPosition.column - lib.startPosition.column,
+        tokenType: TYPE_IDX.namespace
+      });
+    }
+    if (ds && ds.startPosition.row === ds.endPosition.row) {
+      tokens.push({
+        line: ds.startPosition.row,
+        startChar: ds.startPosition.column,
+        length: ds.endPosition.column - ds.startPosition.column,
+        tokenType: TYPE_IDX.class
+      });
+    }
+  }
+  tokens.sort(
+    (a, b) => a.line - b.line || a.startChar - b.startChar || a.tokenType - b.tokenType
+  );
+  const builder = new import_node5.SemanticTokensBuilder();
+  let lastLine = -1;
+  let lastEnd = -1;
+  for (const t of tokens) {
+    if (t.length <= 0) continue;
+    if (t.line === lastLine && t.startChar < lastEnd) continue;
+    builder.push(t.line, t.startChar, t.length, t.tokenType, 0);
+    lastLine = t.line;
+    lastEnd = t.startChar + t.length;
+  }
+  return builder.build();
+}
+function handleSemanticTokensFull(params, documents2, parser3, symbolIndex3) {
+  const doc = documents2.get(params.textDocument.uri);
+  if (!doc) return { data: [] };
+  const tree = parser3.parse(doc.getText());
+  if (!tree) return { data: [] };
+  return computeSemanticTokens(tree.rootNode, symbolIndex3);
+}
+
 // src/custom-macros.ts
 var CustomMacroRegistry = class {
   macros = /* @__PURE__ */ new Map();
@@ -25816,7 +26154,7 @@ var CustomMacroRegistry = class {
 var customMacroRegistry = new CustomMacroRegistry();
 
 // src/completion.ts
-var import_node5 = __toESM(require_node3(), 1);
+var import_node6 = __toESM(require_node3(), 1);
 
 // src/doc-renderer.ts
 function buildSupportSiteUrl(info, targetFile, targetFragment) {
@@ -26034,6 +26372,601 @@ ${indent}  `) : "";
   }
 }
 
+// src/analysis/local-symbols.ts
+function truncatePreview(raw, maxLen) {
+  const collapsed = raw.replace(/\s+/g, " ").trim();
+  if (collapsed.length <= maxLen) return collapsed;
+  return `${collapsed.slice(0, maxLen - 3)}...`;
+}
+function stripQuotes3(raw) {
+  const t = raw.trim();
+  if (t.length >= 2 && (t.startsWith("'") && t.endsWith("'") || t.startsWith('"') && t.endsWith('"'))) {
+    const q = t[0];
+    return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
+  }
+  return t;
+}
+function extractCallArgs3(callNode) {
+  const args = [];
+  let inParens = false;
+  let current = [];
+  for (const child of callNode.children) {
+    if (child.type === "(") {
+      inParens = true;
+      continue;
+    }
+    if (child.type === ")") {
+      if (current.length > 0 || args.length > 0) args.push(current);
+      break;
+    }
+    if (!inParens) continue;
+    if (child.type === ",") {
+      args.push(current);
+      current = [];
+    } else {
+      current.push(child);
+    }
+  }
+  return args;
+}
+function matchesVarRange(rangeText, targetLower) {
+  const parts = rangeText.split("-").map((s) => s.trim());
+  if (parts.length !== 2) return false;
+  if (parts[0].toLowerCase() === targetLower || parts[1].toLowerCase() === targetLower) {
+    return true;
+  }
+  const m1 = /^([a-zA-Z_]+?)(\d+)$/.exec(parts[0]);
+  const m2 = /^([a-zA-Z_]+?)(\d+)$/.exec(parts[1]);
+  const mt = /^([a-zA-Z_]+?)(\d+)$/.exec(targetLower);
+  if (!m1 || !m2 || !mt) return false;
+  if (m1[1].toLowerCase() !== m2[1].toLowerCase() || m1[1].toLowerCase() !== mt[1].toLowerCase()) {
+    return false;
+  }
+  const n1 = Number(m1[2]);
+  const n2 = Number(m2[2]);
+  const nt = Number(mt[2]);
+  const lo = Math.min(n1, n2);
+  const hi = Math.max(n1, n2);
+  return nt >= lo && nt <= hi;
+}
+function collectLetValue(letStmt) {
+  let seenEq = false;
+  const parts = [];
+  for (const child of letStmt.children) {
+    if (child.type === "=") {
+      seenEq = true;
+      continue;
+    }
+    if (!seenEq || child.type === ";") continue;
+    parts.push(child.text);
+  }
+  const joined = truncatePreview(parts.join(" "), 80);
+  return joined.length > 0 ? joined : void 0;
+}
+function collectEnclosingMacros(node) {
+  const macros = [];
+  let cur = node;
+  while (cur) {
+    if (cur.type === NODE_TYPES.macro_definition) {
+      macros.push(cur);
+    }
+    cur = cur.parent;
+  }
+  return macros;
+}
+function scanSingleScopeForVar(scopeRoot, targetLower, macroName) {
+  let paramHit = null;
+  let localDeclLine;
+  let localDeclName;
+  let letHit = null;
+  let doHit = null;
+  let sqlHit = null;
+  let symputHit = null;
+  let globalHit = null;
+  const isMacroScope = macroName !== null;
+  const localScopeLabel = isMacroScope ? `local to \`%${macroName}\`` : "global";
+  if (isMacroScope) {
+    const paramsNode = scopeRoot.childForFieldName("params");
+    if (paramsNode) {
+      for (const child of paramsNode.children) {
+        if (child.type !== NODE_TYPES.macro_parameter) continue;
+        const nameNode = child.childForFieldName("name");
+        if (nameNode && nameNode.text.toLowerCase() === targetLower) {
+          const defNode = child.childForFieldName("default");
+          const defaultVal = defNode ? truncatePreview(defNode.text, 80) : void 0;
+          paramHit = {
+            name: nameNode.text,
+            kind: "parameter",
+            scopeLabel: `macro \`%${macroName}\``,
+            declaredVia: "%macro parameter",
+            line: nameNode.startPosition.row,
+            ...defaultVal ? { defaultValue: defaultVal } : {}
+          };
+          break;
+        }
+      }
+    }
+  }
+  walkExcludingNestedMacros(scopeRoot, (node) => {
+    if (node.type === NODE_TYPES.macro_local_statement) {
+      for (const child of node.children) {
+        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
+          if (localDeclLine === void 0) {
+            localDeclLine = child.startPosition.row;
+            localDeclName = child.text;
+          }
+        }
+      }
+      return;
+    }
+    if (node.type === NODE_TYPES.macro_let_statement) {
+      const nameNode = node.childForFieldName("name");
+      if (nameNode && nameNode.text.toLowerCase() === targetLower) {
+        const value = collectLetValue(node);
+        letHit = {
+          name: nameNode.text,
+          kind: "variable",
+          scopeLabel: localScopeLabel,
+          declaredVia: "%let",
+          line: nameNode.startPosition.row,
+          ...value !== void 0 ? { value } : {}
+        };
+      }
+      return;
+    }
+    if (node.type === NODE_TYPES.macro_do_block) {
+      const children = node.children;
+      if (children.length >= 3 && children[0].text.toLowerCase() === "%do" && children[1].type === NODE_TYPES.identifier && children[2].type === "=" && children[1].text.toLowerCase() === targetLower && !doHit) {
+        doHit = {
+          name: children[1].text,
+          kind: "variable",
+          scopeLabel: localScopeLabel,
+          declaredVia: "%do",
+          line: children[1].startPosition.row
+        };
+      }
+      return;
+    }
+    if (node.type === NODE_TYPES.sql_into_clause) {
+      for (let i = 0; i < node.children.length - 1; i++) {
+        if (node.children[i].type === ":" && node.children[i + 1].type === NODE_TYPES.identifier && node.children[i + 1].text.toLowerCase() === targetLower) {
+          sqlHit = {
+            name: node.children[i + 1].text,
+            kind: "variable",
+            scopeLabel: localScopeLabel,
+            declaredVia: "PROC SQL INTO",
+            line: node.children[i + 1].startPosition.row
+          };
+          break;
+        }
+      }
+      return;
+    }
+    if (node.type === NODE_TYPES.call_statement) {
+      const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.type === NODE_TYPES.identifier);
+      const routine = (nameNode?.text ?? "").toLowerCase();
+      if (routine !== "symput" && routine !== "symputx") return;
+      const args = extractCallArgs3(node);
+      const firstArg = args[0];
+      if (!firstArg || firstArg.length !== 1 || firstArg[0].type !== NODE_TYPES.quoted_string) return;
+      const rawVar = stripQuotes3(firstArg[0].text).trim();
+      if (rawVar.toLowerCase() !== targetLower) return;
+      const thirdArg = args[2];
+      const explicitGlobal = thirdArg?.length === 1 && thirdArg[0].type === NODE_TYPES.quoted_string && /^g$/i.test(stripQuotes3(thirdArg[0].text).trim());
+      symputHit = {
+        name: rawVar,
+        kind: "variable",
+        scopeLabel: explicitGlobal ? "global" : localScopeLabel,
+        declaredVia: "CALL SYMPUT/SYMPUTX",
+        line: firstArg[0].startPosition.row
+      };
+      return;
+    }
+    if (node.type === NODE_TYPES.macro_global_statement) {
+      for (const child of node.children) {
+        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
+          if (!globalHit) {
+            globalHit = {
+              name: child.text,
+              kind: "variable",
+              scopeLabel: "global",
+              declaredVia: "%global",
+              line: child.startPosition.row
+            };
+          }
+        }
+      }
+    }
+  });
+  if (paramHit) {
+    const base = paramHit;
+    const assignedValue = letHit ? letHit.value : void 0;
+    return assignedValue !== void 0 ? { ...base, value: assignedValue } : base;
+  }
+  if (letHit) {
+    const found = letHit;
+    if (globalHit && localDeclLine === void 0 && isMacroScope) {
+      return { ...found, scopeLabel: "global" };
+    }
+    return found;
+  }
+  if (localDeclLine !== void 0) {
+    return {
+      name: localDeclName ?? targetLower,
+      kind: "variable",
+      scopeLabel: localScopeLabel,
+      declaredVia: "%local",
+      line: localDeclLine
+    };
+  }
+  if (doHit) return doHit;
+  if (sqlHit) return sqlHit;
+  if (symputHit) return symputHit;
+  if (globalHit) return globalHit;
+  return null;
+}
+function resolveMacroVarInScope(rootNode, cursorNode, varName) {
+  const targetLower = varName.toLowerCase();
+  const enclosingMacros = collectEnclosingMacros(cursorNode);
+  for (const mac of enclosingMacros) {
+    const macroName = mac.childForFieldName("name")?.text ?? "macro";
+    const hit = scanSingleScopeForVar(mac, targetLower, macroName);
+    if (hit) return hit;
+  }
+  const topHit = scanSingleScopeForVar(rootNode, targetLower, null);
+  if (topHit) return topHit;
+  const globalStack = [rootNode];
+  while (globalStack.length > 0) {
+    const cur = globalStack.pop();
+    if (cur.type === NODE_TYPES.macro_global_statement) {
+      for (const child of cur.children) {
+        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
+          return {
+            name: child.text,
+            kind: "variable",
+            scopeLabel: "global",
+            declaredVia: "%global",
+            line: child.startPosition.row
+          };
+        }
+      }
+    }
+    for (let i = cur.children.length - 1; i >= 0; i--) {
+      globalStack.push(cur.children[i]);
+    }
+  }
+  return null;
+}
+function findEnclosingStepNode(cursorNode) {
+  let cur = cursorNode;
+  while (cur) {
+    if (cur.type === NODE_TYPES.data_step || cur.type === NODE_TYPES.fcmp_function_block || cur.type === NODE_TYPES.fcmp_subroutine_block) {
+      return cur;
+    }
+    cur = cur.parent;
+  }
+  return null;
+}
+function formatStepLabel(stepNode) {
+  if (stepNode.type === NODE_TYPES.data_step) {
+    const dsName = stepNode.childForFieldName("name")?.text?.trim();
+    return dsName ? `DATA ${dsName}` : "DATA step";
+  }
+  const fnName = stepNode.childForFieldName("name")?.text?.trim() ?? "function";
+  if (stepNode.type === NODE_TYPES.fcmp_subroutine_block) {
+    return `FCMP subroutine ${fnName}`;
+  }
+  return `FCMP function ${fnName}`;
+}
+function recordEarliestDecl(info, line) {
+  if (info.declaredLine === void 0 || line < info.declaredLine) {
+    info.declaredLine = line;
+  }
+}
+function resolveDataStepVariable(cursorNode, varName) {
+  const stepNode = findEnclosingStepNode(cursorNode);
+  if (!stepNode) return null;
+  const targetLower = varName.toLowerCase();
+  const info = {
+    name: varName,
+    stepLabel: formatStepLabel(stepNode)
+  };
+  let foundAny = false;
+  if (stepNode.type === NODE_TYPES.fcmp_function_block || stepNode.type === NODE_TYPES.fcmp_subroutine_block) {
+    let inParens = false;
+    for (const child of stepNode.children) {
+      if (child.type === "(") {
+        inParens = true;
+        continue;
+      }
+      if (child.type === ")") break;
+      if (inParens && child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
+        info.name = child.text;
+        info.isFcmpParam = true;
+        recordEarliestDecl(info, child.startPosition.row);
+        foundAny = true;
+        break;
+      }
+    }
+  }
+  function walkStep(node) {
+    if (node !== stepNode) {
+      if (node.type === NODE_TYPES.macro_definition || node.type === NODE_TYPES.proc_step || node.type === NODE_TYPES.data_step) {
+        return;
+      }
+    }
+    switch (node.type) {
+      case NODE_TYPES.length_statement: {
+        const pending = [];
+        const children = node.children;
+        for (let i = 0; i < children.length; i++) {
+          const ch = children[i];
+          if (ch.type === NODE_TYPES.identifier) {
+            pending.push(ch);
+          } else if (ch.type === "$" && children[i + 1]?.type === NODE_TYPES.number) {
+            const lenStr = `$${children[i + 1].text}`;
+            for (const p of pending) {
+              if (p.text.toLowerCase() === targetLower) {
+                info.name = p.text;
+                info.varType = "Character";
+                info.length = lenStr;
+                recordEarliestDecl(info, p.startPosition.row);
+                foundAny = true;
+              }
+            }
+            pending.length = 0;
+            i++;
+          } else if (ch.type === NODE_TYPES.number) {
+            for (const p of pending) {
+              if (p.text.toLowerCase() === targetLower) {
+                info.name = p.text;
+                info.varType = "Numeric";
+                info.length = ch.text;
+                recordEarliestDecl(info, p.startPosition.row);
+                foundAny = true;
+              }
+            }
+            pending.length = 0;
+          } else if (ch.type === NODE_TYPES.format_specifier) {
+            const isChar = ch.text.trim().startsWith("$");
+            for (const p of pending) {
+              if (p.text.toLowerCase() === targetLower) {
+                info.name = p.text;
+                info.varType = isChar ? "Character" : "Numeric";
+                info.length = ch.text.trim();
+                recordEarliestDecl(info, p.startPosition.row);
+                foundAny = true;
+              }
+            }
+            pending.length = 0;
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.format_statement:
+      case NODE_TYPES.informat_statement: {
+        const isInformat = node.type === NODE_TYPES.informat_statement;
+        const pending = [];
+        for (const ch of node.children) {
+          if (ch.type === NODE_TYPES.identifier || ch.type === NODE_TYPES.var_range) {
+            pending.push(ch);
+          } else if (ch.type === NODE_TYPES.format_specifier || ch.type === NODE_TYPES.number && ch.text.includes(".")) {
+            const spec = ch.text.trim();
+            for (const p of pending) {
+              const hit = p.type === NODE_TYPES.var_range ? matchesVarRange(p.text, targetLower) : p.text.toLowerCase() === targetLower;
+              if (hit) {
+                if (p.type === NODE_TYPES.identifier) info.name = p.text;
+                if (isInformat) {
+                  info.informat = spec;
+                } else {
+                  info.format = spec;
+                }
+                if (!info.varType) {
+                  info.varType = spec.startsWith("$") ? "Character" : "Numeric";
+                }
+                recordEarliestDecl(info, p.startPosition.row);
+                foundAny = true;
+              }
+            }
+            pending.length = 0;
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.label_statement: {
+        const children = node.children;
+        for (let i = 0; i < children.length - 2; i++) {
+          if (children[i].type === NODE_TYPES.identifier && children[i + 1].type === "=" && children[i + 2].type === NODE_TYPES.quoted_string && children[i].text.toLowerCase() === targetLower) {
+            info.name = children[i].text;
+            info.label = children[i + 2].text;
+            recordEarliestDecl(info, children[i].startPosition.row);
+            foundAny = true;
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.attrib_statement: {
+        let pendingVars = [];
+        let inAttrs = false;
+        const children = node.children;
+        const applyAttr = (attrKind, attrVal, isChar) => {
+          for (const v of pendingVars) {
+            if (v.text.toLowerCase() !== targetLower) continue;
+            info.name = v.text;
+            recordEarliestDecl(info, v.startPosition.row);
+            foundAny = true;
+            if (attrKind === "length") {
+              info.length = attrVal;
+              info.varType = isChar || attrVal.startsWith("$") ? "Character" : "Numeric";
+            } else if (attrKind === "format") {
+              info.format = attrVal;
+              if (!info.varType) info.varType = attrVal.startsWith("$") ? "Character" : "Numeric";
+            } else if (attrKind === "informat") {
+              info.informat = attrVal;
+              if (!info.varType) info.varType = attrVal.startsWith("$") ? "Character" : "Numeric";
+            } else if (attrKind === "label") {
+              info.label = attrVal;
+            }
+          }
+        };
+        for (let i = 1; i < children.length; i++) {
+          const ch = children[i];
+          if (ch.type === ";") break;
+          const lower = ch.text.toLowerCase();
+          if (!ch.isNamed && (lower === "length" || lower === "format" || lower === "informat" || lower === "label" || lower === "transcode") && children[i + 1]?.type === "=") {
+            inAttrs = true;
+            if (lower === "length") {
+              if (children[i + 2]?.type === "$" && children[i + 3]?.type === NODE_TYPES.number) {
+                applyAttr("length", `$${children[i + 3].text}`, true);
+                i += 3;
+              } else if (children[i + 2]) {
+                applyAttr("length", children[i + 2].text);
+                i += 2;
+              }
+            } else if (lower === "format" || lower === "informat" || lower === "label") {
+              if (children[i + 2]) {
+                applyAttr(lower, children[i + 2].text);
+                i += 2;
+              }
+            } else {
+              i += 2;
+            }
+            continue;
+          }
+          if (ch.type === NODE_TYPES.identifier) {
+            if (inAttrs) {
+              pendingVars = [ch];
+              inAttrs = false;
+            } else {
+              pendingVars.push(ch);
+            }
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.retain_statement: {
+        const children = node.children;
+        for (let i = 1; i < children.length; i++) {
+          const ch = children[i];
+          const hit = ch.type === NODE_TYPES.var_range ? matchesVarRange(ch.text, targetLower) : ch.type === NODE_TYPES.identifier && ch.text.toLowerCase() === targetLower;
+          if (hit) {
+            if (ch.type === NODE_TYPES.identifier) info.name = ch.text;
+            info.retained = true;
+            const next = children[i + 1];
+            if (next && (next.type === NODE_TYPES.expression || next.type === NODE_TYPES.number || next.type === NODE_TYPES.quoted_string)) {
+              info.retainInitial = truncatePreview(next.text, 40);
+            }
+            recordEarliestDecl(info, ch.startPosition.row);
+            foundAny = true;
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.array_statement: {
+        const firstId = node.children.find((c) => c.type === NODE_TYPES.identifier);
+        if (firstId && firstId.text.toLowerCase() === targetLower) {
+          info.name = firstId.text;
+          info.isArray = true;
+          info.arrayDecl = truncatePreview(node.text, 80);
+          recordEarliestDecl(info, firstId.startPosition.row);
+          foundAny = true;
+        }
+        return;
+      }
+      case NODE_TYPES.assignment_statement: {
+        const targetNode = node.childForFieldName("target") ?? node.children.find((c) => c.type === NODE_TYPES.identifier);
+        if (targetNode) {
+          const idNode = targetNode.type === NODE_TYPES.identifier ? targetNode : targetNode.children.find((c) => c.type === NODE_TYPES.identifier);
+          if (idNode && idNode.text.toLowerCase() === targetLower) {
+            info.name = idNode.text;
+            if (info.assignedLine === void 0 || node.startPosition.row < info.assignedLine) {
+              info.assignedLine = node.startPosition.row;
+              const valNode = node.childForFieldName("value");
+              if (valNode) {
+                info.assignedExpr = truncatePreview(valNode.text, 60);
+              }
+            }
+            foundAny = true;
+          }
+        }
+        break;
+      }
+      case NODE_TYPES.do_block: {
+        const children = node.children;
+        if (children.length >= 3 && !children[0].isNamed && children[0].text.toLowerCase() === "do" && children[1].type === NODE_TYPES.identifier && children[2].type === "=" && children[1].text.toLowerCase() === targetLower) {
+          info.name = children[1].text;
+          if (!info.varType) info.varType = "Numeric";
+          if (info.assignedLine === void 0 || children[1].startPosition.row < info.assignedLine) {
+            info.assignedLine = children[1].startPosition.row;
+          }
+          foundAny = true;
+        }
+        break;
+      }
+    }
+    for (const child of node.children) {
+      walkStep(child);
+    }
+  }
+  walkStep(stepNode);
+  return foundAny ? info : null;
+}
+function collectDataStepVariables(stepNode) {
+  const seen = /* @__PURE__ */ new Map();
+  const add = (raw) => {
+    const clean = raw.trim();
+    if (!clean || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(clean)) return;
+    const low = clean.toLowerCase();
+    if (!seen.has(low)) seen.set(low, clean);
+  };
+  function walk(node) {
+    switch (node.type) {
+      case NODE_TYPES.length_statement:
+      case NODE_TYPES.retain_statement:
+      case NODE_TYPES.keep_statement:
+      case NODE_TYPES.drop_statement:
+      case "input_statement": {
+        for (const ch of node.children) {
+          if (ch.type === NODE_TYPES.identifier) add(ch.text);
+        }
+        return;
+      }
+      case NODE_TYPES.attrib_statement: {
+        for (let i = 0; i < node.children.length; i++) {
+          const ch = node.children[i];
+          if (ch.type === NODE_TYPES.identifier && node.children[i + 1]?.type !== "=") {
+            const prev = node.children[i - 1];
+            if (prev?.type !== "=") add(ch.text);
+          }
+        }
+        return;
+      }
+      case NODE_TYPES.array_statement: {
+        const firstId = node.children.find((c) => c.type === NODE_TYPES.identifier);
+        if (firstId) add(firstId.text);
+        return;
+      }
+      case NODE_TYPES.assignment_statement:
+      case "sum_statement": {
+        const target = node.childForFieldName("target") ?? node.children.find((c) => c.type === NODE_TYPES.identifier);
+        if (target?.type === NODE_TYPES.identifier) add(target.text);
+        break;
+      }
+      case NODE_TYPES.do_block: {
+        if (node.children.length >= 3 && !node.children[0].isNamed && node.children[0].text.toLowerCase() === "do" && node.children[1].type === NODE_TYPES.identifier && node.children[2].type === "=") {
+          add(node.children[1].text);
+        }
+        break;
+      }
+    }
+    for (const child of node.children) {
+      walk(child);
+    }
+  }
+  walk(stepNode);
+  return Array.from(seen.values());
+}
+
 // src/completion.ts
 function withTier(item, tier) {
   if (!item.sortText) {
@@ -26066,16 +26999,16 @@ var MACRO_DIRECTIVE_COMPLETIONS = [
 function handleCompletion(params, symbolIndex3, documents2, parser3) {
   const triggerKind = params.context?.triggerKind;
   const triggerChar = params.context?.triggerCharacter;
-  if (triggerKind === import_node5.CompletionTriggerKind.TriggerCharacter && triggerChar === "(") {
+  if (triggerKind === import_node6.CompletionTriggerKind.TriggerCharacter && triggerChar === "(") {
     return null;
   }
-  if (triggerKind === import_node5.CompletionTriggerKind.TriggerCharacter && triggerChar === "&") {
+  if (triggerKind === import_node6.CompletionTriggerKind.TriggerCharacter && triggerChar === "&") {
     return getMacroVariableCompletions(symbolIndex3);
   }
-  if (triggerKind === import_node5.CompletionTriggerKind.TriggerCharacter && triggerChar === "%") {
+  if (triggerKind === import_node6.CompletionTriggerKind.TriggerCharacter && triggerChar === "%") {
     return getMacroCompletions(symbolIndex3);
   }
-  if (triggerKind === import_node5.CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
+  if (triggerKind === import_node6.CompletionTriggerKind.TriggerCharacter && triggerChar === ".") {
     const doc2 = documents2.get(params.textDocument.uri);
     if (!doc2) return null;
     const linePrefix = getLineText(doc2, params.position).slice(0, params.position.character);
@@ -26089,6 +27022,9 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
   const doc = documents2.get(params.textDocument.uri);
   if (doc) {
     const linePrefix = getLineText(doc, params.position).slice(0, params.position.character);
+    if (/(?:^|;)\s*proc\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
+      return getProcNameCompletions();
+    }
     if (/\b(?:call|%syscall)\s+[a-zA-Z0-9_]*$/i.test(linePrefix)) {
       const ctx = computeZoneAndProc(documents2, params, parser3);
       return getCallRoutineCompletions(ctx.procName?.toUpperCase() === "IML");
@@ -26105,7 +27041,8 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
     formatContext,
     odsDest,
     styleContext,
-    isDataSetOptionContext
+    isDataSetOptionContext,
+    localDataVars
   } = computeZoneAndProc(documents2, params, parser3);
   return getDefaultCompletions(
     zone,
@@ -26117,8 +27054,48 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
     styleContext,
     isDataSetOptionContext,
     doc,
-    params.position
+    params.position,
+    symbolIndex3,
+    localDataVars
   );
+}
+function getProcNameCompletions() {
+  const items = [];
+  const seen = /* @__PURE__ */ new Set();
+  const data = loadCatalogData();
+  for (const [name, entry] of Object.entries(PROC_CATALOG)) {
+    const upper = name.toUpperCase();
+    if (seen.has(upper)) continue;
+    seen.add(upper);
+    items.push(
+      withTier(
+        {
+          label: name,
+          kind: import_node6.CompletionItemKind.Class,
+          detail: entry.description ? cleanDocText(entry.description).split(/\r?\n/)[0] : void 0,
+          data: { type: "proc", name }
+        },
+        0
+      )
+    );
+  }
+  for (const [name, doc] of data.pubsdataProcedures.entries()) {
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const desc = doc.statements?.[0]?.description;
+    items.push(
+      withTier(
+        {
+          label: name,
+          kind: import_node6.CompletionItemKind.Class,
+          detail: desc ? cleanDocText(desc).split(/\r?\n/)[0] : void 0,
+          data: { type: "proc", name }
+        },
+        0
+      )
+    );
+  }
+  return items;
 }
 function computeZoneAndProc(documents2, params, parser3) {
   const doc = documents2.get(params.textDocument.uri);
@@ -26133,6 +27110,10 @@ function computeZoneAndProc(documents2, params, parser3) {
     text
   );
   const zone = classifyZone(ancestors);
+  const enclosingStep = ancestors.find(
+    (n) => n.type === NODE_TYPES.data_step || n.type === NODE_TYPES.fcmp_function_block || n.type === NODE_TYPES.fcmp_subroutine_block
+  );
+  const localDataVars = enclosingStep ? collectDataStepVariables(enclosingStep) : [];
   let procName;
   if (zone === "proc") {
     if (ancestors.some((n) => n.type === NODE_TYPES.gtl_define_block)) {
@@ -26214,7 +27195,8 @@ function computeZoneAndProc(documents2, params, parser3) {
     formatContext,
     odsDest,
     styleContext,
-    isDataSetOptionContext
+    isDataSetOptionContext,
+    localDataVars
   };
 }
 function handleResolve(item) {
@@ -26441,7 +27423,7 @@ function getMacroCompletions(symbolIndex3) {
     const sig = (entry.params ?? []).map((p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name).join(", ");
     items.push(withTier({
       label: entry.name,
-      kind: import_node5.CompletionItemKind.Function,
+      kind: import_node6.CompletionItemKind.Function,
       detail: `%${entry.name}(${sig}) \u2014 ${entry.uri}:${entry.range.start.line + 1}`,
       data: { type: "macro", name: entry.name }
     }, 1));
@@ -26453,7 +27435,7 @@ function getMacroCompletions(symbolIndex3) {
     const sig = (cm.parameters ?? []).map((p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name).join(", ");
     items.push(withTier({
       label: cm.name,
-      kind: import_node5.CompletionItemKind.Function,
+      kind: import_node6.CompletionItemKind.Function,
       detail: `%${cm.name}(${sig})${cm.description ? ` \u2014 ${cm.description}` : ""}`,
       data: { type: "custom_macro", name: cm.name }
     }, 1));
@@ -26463,7 +27445,7 @@ function getMacroCompletions(symbolIndex3) {
     seen.add(dir);
     items.push(withTier({
       label: dir,
-      kind: import_node5.CompletionItemKind.Keyword,
+      kind: import_node6.CompletionItemKind.Keyword,
       detail: data.macroStatements.get(`%${dir.toUpperCase()}`) ?? "Macro directive",
       data: { type: "statement", name: `%${dir.toUpperCase()}` }
     }, 2));
@@ -26475,7 +27457,7 @@ function getMacroCompletions(symbolIndex3) {
     seen.add(lower);
     items.push(withTier({
       label: clean,
-      kind: import_node5.CompletionItemKind.Function,
+      kind: import_node6.CompletionItemKind.Function,
       detail: help,
       data: { type: "macro_function", name: key }
     }, 2));
@@ -26487,7 +27469,7 @@ function getMacroCompletions(symbolIndex3) {
     seen.add(lower);
     items.push(withTier({
       label: clean,
-      kind: import_node5.CompletionItemKind.Function,
+      kind: import_node6.CompletionItemKind.Function,
       detail: help,
       data: { type: "arm_macro", name: key }
     }, 3));
@@ -26499,7 +27481,7 @@ function getMacroCompletions(symbolIndex3) {
     seen.add(lower);
     items.push(withTier({
       label: clean,
-      kind: import_node5.CompletionItemKind.Function,
+      kind: import_node6.CompletionItemKind.Function,
       detail: help,
       data: { type: "autocall_macro", name: key }
     }, 3));
@@ -26517,7 +27499,7 @@ function getCallRoutineCompletions(isIml = false) {
         withTier(
           {
             label: name,
-            kind: import_node5.CompletionItemKind.Function,
+            kind: import_node6.CompletionItemKind.Function,
             detail: `${info.syntax} \u2014 ${info.description}`,
             data: { type: "iml_call_routine", name }
           },
@@ -26530,7 +27512,7 @@ function getCallRoutineCompletions(isIml = false) {
     if (seen.has(name)) continue;
     items.push({
       label: name,
-      kind: import_node5.CompletionItemKind.Function,
+      kind: import_node6.CompletionItemKind.Function,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "SAS CALL routine",
       data: { type: "call_routine", name }
     });
@@ -26557,7 +27539,7 @@ function getHashMethodCompletions(doc, position) {
     for (const [name, info] of data.javaobjMethods.entries()) {
       items.push({
         label: name,
-        kind: import_node5.CompletionItemKind.Method,
+        kind: import_node6.CompletionItemKind.Method,
         detail: `${info.syntax} \u2014 ${info.description}`,
         data: { type: "javaobj_method", name }
       });
@@ -26568,7 +27550,7 @@ function getHashMethodCompletions(doc, position) {
     const isAttr = name === "ITEM_SIZE" || name === "NUM_ITEMS";
     items.push({
       label: name,
-      kind: isAttr ? import_node5.CompletionItemKind.Property : import_node5.CompletionItemKind.Method,
+      kind: isAttr ? import_node6.CompletionItemKind.Property : import_node6.CompletionItemKind.Method,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "Hash package method",
       data: { type: "hash_method", name }
     });
@@ -26581,7 +27563,7 @@ function getOdsTagsetCompletions() {
   for (const [name, help] of data.odsTagsets.entries()) {
     items.push({
       label: name,
-      kind: import_node5.CompletionItemKind.Module,
+      kind: import_node6.CompletionItemKind.Module,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "ODS Tagset",
       data: { type: "ods_tagset", name }
     });
@@ -26599,7 +27581,7 @@ function getOdsDestinationCompletions() {
     seen.add(upper);
     items.push({
       label: clean,
-      kind: import_node5.CompletionItemKind.Keyword,
+      kind: import_node6.CompletionItemKind.Keyword,
       detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
       data: { type: "ods_dest", name: clean }
     });
@@ -26629,7 +27611,7 @@ function getMacroVariableCompletions(symbolIndex3) {
     const detail = `${varEntry.uri}:${varEntry.range.start.line + 1}`;
     items.push({
       label: varEntry.name,
-      kind: import_node5.CompletionItemKind.Variable,
+      kind: import_node6.CompletionItemKind.Variable,
       detail,
       data: { type: "variable", name: varEntry.name }
     });
@@ -26639,7 +27621,7 @@ function getMacroVariableCompletions(symbolIndex3) {
     seen.add(autoVar.name.toLowerCase());
     items.push({
       label: autoVar.name,
-      kind: import_node5.CompletionItemKind.Variable,
+      kind: import_node6.CompletionItemKind.Variable,
       detail: "(automatic)",
       data: { type: "variable", name: autoVar.name }
     });
@@ -26659,7 +27641,7 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
         seen.add(ds.name.toLowerCase());
         items.push({
           label: ds.name,
-          kind: import_node5.CompletionItemKind.Reference,
+          kind: import_node6.CompletionItemKind.Reference,
           detail: `Library: ${ds.scope}`,
           data: { type: "dataset", name: ds.name }
         });
@@ -26672,7 +27654,7 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
       seen.add(ds.name.toLowerCase());
       items.push({
         label: ds.name,
-        kind: import_node5.CompletionItemKind.Reference,
+        kind: import_node6.CompletionItemKind.Reference,
         detail: `Library: ${ds.scope}`,
         data: { type: "dataset", name: ds.name }
       });
@@ -26680,13 +27662,75 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
   }
   return items;
 }
-function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext, doc, position) {
+function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext, doc, position, symbolIndex3, localDataVars) {
   const items = [];
+  if (localDataVars && localDataVars.length > 0) {
+    for (const v of localDataVars) {
+      items.push(
+        withTier(
+          {
+            label: v,
+            kind: import_node6.CompletionItemKind.Variable,
+            detail: "Local DATA step variable",
+            data: { type: "data_variable", name: v }
+          },
+          0
+        )
+      );
+    }
+  }
+  if (symbolIndex3) {
+    const seenLibs = /* @__PURE__ */ new Set();
+    for (const builtIn of ["WORK", "SASHELP", "SASUSER"]) {
+      seenLibs.add(builtIn);
+      items.push(
+        withTier(
+          {
+            label: builtIn,
+            kind: import_node6.CompletionItemKind.Module,
+            detail: "Built-in SAS library",
+            data: { type: "library", name: builtIn }
+          },
+          2
+        )
+      );
+    }
+    for (const lib of symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.LIBRARY)) {
+      const up = lib.name.toUpperCase();
+      if (seenLibs.has(up)) continue;
+      seenLibs.add(up);
+      items.push(
+        withTier(
+          {
+            label: lib.name,
+            kind: import_node6.CompletionItemKind.Module,
+            detail: `LIBNAME library (${lib.range.start.line + 1})`,
+            data: { type: "library", name: lib.name }
+          },
+          1
+        )
+      );
+    }
+    for (const fn of symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.FCMP_FUNCTION)) {
+      const sig = (fn.params ?? []).map((p) => p.name).join(", ");
+      items.push(
+        withTier(
+          {
+            label: fn.name,
+            kind: import_node6.CompletionItemKind.Function,
+            detail: `User FCMP ${fn.scope}: ${fn.name}(${sig})`,
+            data: { type: "fcmp_function", name: fn.name }
+          },
+          0
+        )
+      );
+    }
+  }
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
       items.push(withTier({
         label: kw,
-        kind: import_node5.CompletionItemKind.Keyword,
+        kind: import_node6.CompletionItemKind.Keyword,
         data: { type: "keyword", name: kw }
       }, 3));
     }
@@ -26695,7 +27739,7 @@ function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, form
     for (const [name] of Object.entries(PROC_CATALOG)) {
       items.push(withTier({
         label: name,
-        kind: import_node5.CompletionItemKind.Class,
+        kind: import_node6.CompletionItemKind.Class,
         data: { type: "proc", name }
       }, 3));
     }
@@ -26704,7 +27748,7 @@ function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, form
     const paramPreview = entry.params.map((p) => p.name).join(", ");
     items.push(withTier({
       label: name,
-      kind: import_node5.CompletionItemKind.Function,
+      kind: import_node6.CompletionItemKind.Function,
       detail: `${name}(${paramPreview})`,
       data: { type: "function", name }
     }, 3));
@@ -26720,11 +27764,12 @@ function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, form
     styleContext,
     isDataSetOptionContext,
     doc,
-    position
+    position,
+    symbolIndex3
   );
   return items;
 }
-function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext, doc, position) {
+function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext, doc, position, symbolIndex3) {
   const data = loadCatalogData();
   const byKey = /* @__PURE__ */ new Map();
   for (const item of items) {
@@ -26749,7 +27794,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const name of data.dataStepStatements.keys()) {
       addItem({
         label: name,
-        kind: import_node5.CompletionItemKind.Keyword,
+        kind: import_node6.CompletionItemKind.Keyword,
         data: { type: "statement", name }
       }, 2);
     }
@@ -26757,14 +27802,14 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const name of data.macroStatements.keys()) {
       addItem({
         label: name,
-        kind: import_node5.CompletionItemKind.Keyword,
+        kind: import_node6.CompletionItemKind.Keyword,
         data: { type: "statement", name }
       }, 2);
     }
     for (const name of data.macroFunctions.keys()) {
       addItem({
         label: name,
-        kind: import_node5.CompletionItemKind.Keyword,
+        kind: import_node6.CompletionItemKind.Keyword,
         data: { type: "macro_function", name }
       }, 2);
     }
@@ -26772,7 +27817,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const name of data.globalProcedureStatements.keys()) {
       addItem({
         label: name,
-        kind: import_node5.CompletionItemKind.Keyword,
+        kind: import_node6.CompletionItemKind.Keyword,
         data: { type: "statement", name }
       }, 2);
     }
@@ -26784,7 +27829,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
           if (stmt.name && !/^PROC\b/i.test(stmt.name)) {
             addItem({
               label: stmt.name,
-              kind: import_node5.CompletionItemKind.Keyword,
+              kind: import_node6.CompletionItemKind.Keyword,
               detail: stmt.description ? cleanDocText(stmt.description) : void 0,
               data: { type: "statement", name: stmt.name }
             }, 1);
@@ -26794,7 +27839,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
               if (arg.name && !arg.placeholder) {
                 addItem({
                   label: arg.name,
-                  kind: import_node5.CompletionItemKind.Property,
+                  kind: import_node6.CompletionItemKind.Property,
                   detail: arg.description ? cleanDocText(arg.description) : void 0,
                   data: { type: "option", name: arg.name, procName: procUpper, stmtName: stmt.name }
                 }, 1);
@@ -26812,7 +27857,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
               if (sub.name && !sub.placeholder) {
                 addItem({
                   label: sub.name,
-                  kind: sub.type === "value" ? import_node5.CompletionItemKind.Value : import_node5.CompletionItemKind.Property,
+                  kind: sub.type === "value" ? import_node6.CompletionItemKind.Value : import_node6.CompletionItemKind.Property,
                   detail: sub.description ? cleanDocText(sub.description) : void 0,
                   data: { type: "option", name: sub.name, procName: procUpper, stmtName: stmtInfo.stmtName }
                 }, 0);
@@ -26823,7 +27868,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         for (const opt of getProcStatementOptions(procUpper, stmtInfo.stmtName, data)) {
           addItem({
             label: opt.name,
-            kind: import_node5.CompletionItemKind.Property,
+            kind: import_node6.CompletionItemKind.Property,
             detail: opt.description ? cleanDocText(opt.description) : void 0,
             data: { type: "option", name: opt.name, procName: procUpper, stmtName: stmtInfo.stmtName }
           }, 1);
@@ -26832,7 +27877,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
           for (const stat of data.statisticsKeywords.keys()) {
             addItem({
               label: stat,
-              kind: import_node5.CompletionItemKind.Keyword,
+              kind: import_node6.CompletionItemKind.Keyword,
               data: { type: "stat_keyword", name: stat }
             }, 1);
           }
@@ -26843,7 +27888,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const name of data.sqlKeywords.keys()) {
         addItem({
           label: name,
-          kind: import_node5.CompletionItemKind.Keyword,
+          kind: import_node6.CompletionItemKind.Keyword,
           data: { type: "statement", name }
         }, 2);
       }
@@ -26852,7 +27897,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const [name, help] of data.ds2Functions.entries()) {
         addItem({
           label: name,
-          kind: import_node5.CompletionItemKind.Function,
+          kind: import_node6.CompletionItemKind.Function,
           detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
           data: { type: "ds2_function", name }
         });
@@ -26860,7 +27905,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const [name, help] of data.ds2Keywords.entries()) {
         addItem({
           label: name,
-          kind: import_node5.CompletionItemKind.Keyword,
+          kind: import_node6.CompletionItemKind.Keyword,
           detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
           data: { type: "ds2_keyword", name }
         });
@@ -26870,7 +27915,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const [name, desc] of data.imlStatements.entries()) {
         addItem({
           label: name,
-          kind: import_node5.CompletionItemKind.Keyword,
+          kind: import_node6.CompletionItemKind.Keyword,
           detail: desc,
           data: { type: "iml_statement", name }
         }, 0);
@@ -26878,7 +27923,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const [name, info] of data.imlFunctions.entries()) {
         addItem({
           label: name,
-          kind: import_node5.CompletionItemKind.Function,
+          kind: import_node6.CompletionItemKind.Function,
           detail: `${info.syntax} \u2014 ${info.description}`,
           data: { type: "iml_function", name }
         }, 1);
@@ -26886,7 +27931,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const [name, info] of data.imlCallRoutines.entries()) {
         addItem({
           label: name,
-          kind: import_node5.CompletionItemKind.Function,
+          kind: import_node6.CompletionItemKind.Function,
           detail: `${info.syntax} \u2014 ${info.description}`,
           data: { type: "iml_call_routine", name }
         }, 2);
@@ -26898,7 +27943,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         for (const [name, stmt] of sdMap.entries()) {
           addItem({
             label: name,
-            kind: import_node5.CompletionItemKind.Keyword,
+            kind: import_node6.CompletionItemKind.Keyword,
             detail: stmt.help ? cleanDocText(stmt.help).split(/\r?\n/)[0] : void 0,
             data: { type: "statement", name }
           });
@@ -26909,7 +27954,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
             for (const opt of sdStmt.options.values()) {
               addItem({
                 label: opt.name,
-                kind: import_node5.CompletionItemKind.Property,
+                kind: import_node6.CompletionItemKind.Property,
                 detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
                 data: { type: "option", name: opt.name, procName: procUpper, stmtName: sdStmt.name }
               });
@@ -26927,7 +27972,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         for (const sub of subOpts) {
           addItem({
             label: sub.name,
-            kind: import_node5.CompletionItemKind.Property,
+            kind: import_node6.CompletionItemKind.Property,
             detail: sub.description,
             data: { type: "ods_suboption", name: sub.name, stmtName: `ODS ${odsDest}` }
           }, 0);
@@ -26941,7 +27986,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         if (arg.name && !arg.placeholder) {
           addItem({
             label: arg.name,
-            kind: import_node5.CompletionItemKind.Property,
+            kind: import_node6.CompletionItemKind.Property,
             detail: arg.description ? cleanDocText(arg.description) : void 0,
             data: { type: "option", name: arg.name, stmtName: normalizedDest }
           });
@@ -26953,7 +27998,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const opt of sdOdsStmt.options.values()) {
         addItem({
           label: opt.name,
-          kind: import_node5.CompletionItemKind.Property,
+          kind: import_node6.CompletionItemKind.Property,
           detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
           data: { type: "option", name: opt.name, stmtName: "ODS" }
         });
@@ -26973,7 +28018,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         const refName = dm[1];
         addItem({
           label: refName,
-          kind: import_node5.CompletionItemKind.Reference,
+          kind: import_node6.CompletionItemKind.Reference,
           detail: `Defined ${graphRefKind.toUpperCase()} statement in this file`,
           data: { type: "graph_ref", name: refName }
         }, 0);
@@ -26984,7 +28029,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const [name, help] of data.styleLocations.entries()) {
       addItem({
         label: name,
-        kind: import_node5.CompletionItemKind.EnumMember,
+        kind: import_node6.CompletionItemKind.EnumMember,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
         data: { type: "style_loc", name }
       }, 0);
@@ -26993,7 +28038,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const opt of data.styleAttributes.values()) {
       addItem({
         label: opt.name,
-        kind: import_node5.CompletionItemKind.Property,
+        kind: import_node6.CompletionItemKind.Property,
         detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
         data: { type: "style_attr", name: opt.name }
       }, 0);
@@ -27002,7 +28047,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const [name, help] of data.styleElements.entries()) {
       addItem({
         label: name,
-        kind: import_node5.CompletionItemKind.Class,
+        kind: import_node6.CompletionItemKind.Class,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : void 0,
         data: { type: "style_elem", name }
       }, 0);
@@ -27012,17 +28057,27 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const opt of data.macroDefOptions.values()) {
       addItem({
         label: opt.name,
-        kind: import_node5.CompletionItemKind.Property,
+        kind: import_node6.CompletionItemKind.Property,
         detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
         data: { type: "macro_def_option", name: opt.name }
       }, 0);
     }
   }
   if (formatContext === "format") {
+    if (symbolIndex3) {
+      for (const fmt of symbolIndex3.getSymbolsByKind(SYMBOL_KINDS.FORMAT)) {
+        addItem({
+          label: `${fmt.name}.`,
+          kind: import_node6.CompletionItemKind.TypeParameter,
+          detail: `User PROC FORMAT (${fmt.scope})`,
+          data: { type: "format", name: fmt.name }
+        }, 0);
+      }
+    }
     for (const name of data.formats.keys()) {
       addItem({
         label: name,
-        kind: import_node5.CompletionItemKind.TypeParameter,
+        kind: import_node6.CompletionItemKind.TypeParameter,
         data: { type: "format", name }
       }, 0);
     }
@@ -27030,7 +28085,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const name of data.informats.keys()) {
       addItem({
         label: name,
-        kind: import_node5.CompletionItemKind.TypeParameter,
+        kind: import_node6.CompletionItemKind.TypeParameter,
         data: { type: "informat", name }
       }, 0);
     }
@@ -27039,7 +28094,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const [optName, help] of data.dataSetOptions.entries()) {
       addItem({
         label: optName,
-        kind: import_node5.CompletionItemKind.Property,
+        kind: import_node6.CompletionItemKind.Property,
         detail: help ? cleanDocText(help).split(/\r?\n/)[0] : "SAS data set option",
         data: { type: "dataset_option", name: optName }
       }, 0);
@@ -27055,7 +28110,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         for (const val of hit.serverEntry.values) {
           addItem({
             label: val.name,
-            kind: import_node5.CompletionItemKind.Value,
+            kind: import_node6.CompletionItemKind.Value,
             detail: val.help ? cleanDocText(val.help) : void 0,
             data: { type: "value", name: val.name }
           }, 0);
@@ -27066,7 +28121,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
           if (sub.name && !sub.placeholder) {
             addItem({
               label: sub.name,
-              kind: import_node5.CompletionItemKind.Value,
+              kind: import_node6.CompletionItemKind.Value,
               detail: sub.description ? cleanDocText(sub.description) : void 0,
               data: { type: "value", name: sub.name }
             }, 0);
@@ -27077,7 +28132,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     for (const opt of stmtOpts) {
       addItem({
         label: opt.name,
-        kind: import_node5.CompletionItemKind.Property,
+        kind: import_node6.CompletionItemKind.Property,
         detail: opt.description ? cleanDocText(opt.description) : void 0,
         data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName }
       }, 1);
@@ -27088,7 +28143,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const opt of sdStmt.options.values()) {
         addItem({
           label: opt.name,
-          kind: import_node5.CompletionItemKind.Property,
+          kind: import_node6.CompletionItemKind.Property,
           detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
           data: { type: "option", name: opt.name, stmtName: stmtInfo.stmtName }
         }, 1);
@@ -27106,7 +28161,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
       for (const c of data.sasColors) {
         addItem({
           label: c.name,
-          kind: import_node5.CompletionItemKind.Color,
+          kind: import_node6.CompletionItemKind.Color,
           detail: c.hex || "SAS Color",
           data: { type: "color", name: c.name }
         }, 0);
@@ -27131,7 +28186,7 @@ function extractLibraryRefBeforeDot(lineText, dotChar) {
 }
 
 // src/signature-help.ts
-var import_node6 = __toESM(require_node3(), 1);
+var import_node7 = __toESM(require_node3(), 1);
 function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
   const doc = documents2.get(params.textDocument.uri);
   if (!doc) return null;
@@ -27143,8 +28198,9 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
   let parenLine = -1;
   let parenCol = -1;
   let depth = 0;
+  const maskedLines = maskQuotedStrings(lines);
   for (let l = lineIdx; l >= 0 && l >= lineIdx - 10; l--) {
-    const line = lines[l] || "";
+    const line = maskedLines[l] || "";
     const startCol = l === lineIdx ? colIdx - 1 : line.length - 1;
     for (let c = startCol; c >= 0; c--) {
       const ch = line[c];
@@ -27165,11 +28221,33 @@ function handleSignatureHelp(params, documents2, _parser, symbolIndex3) {
   const parenLineText = lines[parenLine] || "";
   const extracted = extractFunctionNameBeforeParen(parenLineText, parenCol);
   if (!extracted) return null;
-  const activeParam = computeActiveParameter(lines, parenLine, parenCol, position);
+  const activeParam = computeActiveParameter(maskedLines, parenLine, parenCol, position);
   const { name, isMacro, isCall, isMethod } = extracted;
   const upper = name.toUpperCase();
   const data = loadCatalogData();
+  if (isMacro && (upper === "SYSFUNC" || upper === "QSYSFUNC") && activeParam >= 1) {
+    return {
+      signatures: [
+        {
+          label: `%${upper}(function(argument-1, ...), <format>)`,
+          documentation: `Executes a SAS function in the macro processor and optionally formats the result with a SAS format.`,
+          parameters: [
+            import_node7.ParameterInformation.create("function(args)", "SAS function call to execute."),
+            import_node7.ParameterInformation.create("format?", "Optional SAS format applied to the return value (e.g. BEST12., DATE9.).")
+          ]
+        }
+      ],
+      activeSignature: 0,
+      activeParameter: Math.min(activeParam, 1)
+    };
+  }
   if (isCall) {
+    if (symbolIndex3) {
+      const fcmpSub = symbolIndex3.lookup(name).find((e) => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
+      if (fcmpSub) {
+        return buildFcmpSignatureHelp(fcmpSub, activeParam, true);
+      }
+    }
     const callOverlay = CALL_ROUTINE_SIGNATURES[upper];
     if (callOverlay) {
       const routineHelp2 = data.callRoutines.get(upper);
@@ -27232,7 +28310,7 @@ Syntax: ${javaDoc.syntax}`,
           (p) => p.defaultValue ? `${p.name}=${p.defaultValue}` : p.name
         );
         const label = `%${macroEntry.name}(${paramLabels.join(", ")})`;
-        const parameters = paramLabels.map((pl) => import_node6.ParameterInformation.create(pl));
+        const parameters = paramLabels.map((pl) => import_node7.ParameterInformation.create(pl));
         return {
           signatures: [
             {
@@ -27254,7 +28332,7 @@ Syntax: ${javaDoc.syntax}`,
       );
       const label = `%${customMacro.name}(${paramLabels.join(", ")})`;
       const parameters = macroParams.map(
-        (p, idx) => import_node6.ParameterInformation.create(paramLabels[idx], p.description)
+        (p, idx) => import_node7.ParameterInformation.create(paramLabels[idx], p.description)
       );
       return {
         signatures: [
@@ -27288,6 +28366,12 @@ Syntax: ${javaDoc.syntax}`,
     }
     return null;
   }
+  if (symbolIndex3) {
+    const fcmpEntry = symbolIndex3.lookup(name).find((e) => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
+    if (fcmpEntry) {
+      return buildFcmpSignatureHelp(fcmpEntry, activeParam, false);
+    }
+  }
   const entry = FUNCTION_CATALOG[upper];
   const pubFn = data.pubsdataFunctions.get(upper);
   if (entry) {
@@ -27302,7 +28386,7 @@ Syntax: ${javaDoc.syntax}`,
     const parameters = entry.params.map((p, idx) => {
       const pubMatch = pubArgs.find((a) => (a.name ?? "").toLowerCase() === p.name.toLowerCase()) ?? pubArgs[idx];
       const doc2 = pubMatch?.description ? cleanDocText(pubMatch.description) : void 0;
-      return import_node6.ParameterInformation.create(`${decodeHtmlEntities(p.name)}: ${p.type}`, doc2);
+      return import_node7.ParameterInformation.create(`${decodeHtmlEntities(p.name)}: ${p.type}`, doc2);
     });
     const sig = {
       label,
@@ -27357,6 +28441,52 @@ Syntax: ${imlFnFallback.syntax}`,
   }
   return null;
 }
+function maskQuotedStrings(lines) {
+  let quote = null;
+  const out = [];
+  for (const line of lines) {
+    let masked = "";
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quote) {
+        if (ch === quote) {
+          if (line[i + 1] === quote) {
+            masked += "  ";
+            i++;
+          } else {
+            quote = null;
+            masked += ch;
+          }
+        } else {
+          masked += " ";
+        }
+      } else if (ch === "'" || ch === '"') {
+        quote = ch;
+        masked += ch;
+      } else {
+        masked += ch;
+      }
+    }
+    out.push(masked);
+  }
+  return out;
+}
+function buildFcmpSignatureHelp(entry, activeParam, isCall) {
+  const params = (entry.params ?? []).map((p) => import_node7.ParameterInformation.create(p.name));
+  const paramNames = (entry.params ?? []).map((p) => p.name);
+  const prefix = isCall ? "CALL " : "";
+  return {
+    signatures: [
+      {
+        label: `${prefix}${entry.name}(${paramNames.join(", ")})`,
+        documentation: `User-defined PROC FCMP ${entry.scope} (${entry.uri}:${entry.range.start.line + 1})`,
+        parameters: params
+      }
+    ],
+    activeSignature: 0,
+    activeParameter: params.length > 0 ? Math.min(activeParam, params.length - 1) : 0
+  };
+}
 function isInsideProc(lines, fromLine, targetProc) {
   const procRe = /^\s*proc\s+([a-zA-Z_][a-zA-Z0-9_]*)\b/i;
   const endRe = /^\s*(?:quit|data)\b/i;
@@ -27371,7 +28501,7 @@ function isInsideProc(lines, fromLine, targetProc) {
 function buildContextPromptSignatureHelp(displayName, entries, activeParam) {
   const signatures = entries.map((entry) => {
     const parameters = entry.parameters.map(
-      (p) => import_node6.ParameterInformation.create(
+      (p) => import_node7.ParameterInformation.create(
         cleanDocText(p.name),
         p.description ? cleanDocText(p.description) : void 0
       )
@@ -27408,7 +28538,7 @@ function buildPubsdataSignatureHelp(displayName, pubFn, activeParam) {
         const argDoc = args.find(
           (a) => (a.name ?? "").toLowerCase() === cleanRp.toLowerCase()
         );
-        return import_node6.ParameterInformation.create(
+        return import_node7.ParameterInformation.create(
           cleanRp,
           argDoc?.description ? cleanDocText(argDoc.description) : void 0
         );
@@ -27435,7 +28565,7 @@ function buildPubsdataSignatureHelp(displayName, pubFn, activeParam) {
     (a) => `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}${a.optional === false ? "" : "?"}`
   );
   const parameters = args.map(
-    (a) => import_node6.ParameterInformation.create(
+    (a) => import_node7.ParameterInformation.create(
       `${decodeHtmlEntities(a.name ?? "arg")}: ${a.type ?? a.dataTypes?.[0] ?? "any"}`,
       a.description ? cleanDocText(a.description) : void 0
     )
@@ -27457,7 +28587,7 @@ function buildInlineSyntaxSignatureHelp(displayName, helpText, activeParam) {
   const synMatch = cleaned.match(/Syntax:\s*([^\r\n]+)/i);
   const label = synMatch ? synMatch[1].trim() : `${displayName}(...)`;
   const innerMatch = label.match(/\(([^)]*)\)/);
-  const params = innerMatch ? innerMatch[1].split(",").map((s) => s.trim()).filter(Boolean).map((p) => import_node6.ParameterInformation.create(p)) : [];
+  const params = innerMatch ? innerMatch[1].split(",").map((s) => s.trim()).filter(Boolean).map((p) => import_node7.ParameterInformation.create(p)) : [];
   return {
     signatures: [{ label, documentation: cleaned, parameters: params }],
     activeSignature: 0,
@@ -27636,7 +28766,7 @@ var CALL_ROUTINE_SIGNATURES = {
   }
 };
 function buildCallOverlaySignatureHelp(overlay, helpText, activeParam) {
-  const parameters = overlay.params.map((p) => import_node6.ParameterInformation.create(p));
+  const parameters = overlay.params.map((p) => import_node7.ParameterInformation.create(p));
   return {
     signatures: [
       {
@@ -28302,549 +29432,7 @@ function clampTabSize2(tabSize) {
 }
 
 // src/hover.ts
-import path2 from "node:path";
-
-// src/analysis/local-symbols.ts
-function truncatePreview(raw, maxLen) {
-  const collapsed = raw.replace(/\s+/g, " ").trim();
-  if (collapsed.length <= maxLen) return collapsed;
-  return `${collapsed.slice(0, maxLen - 3)}...`;
-}
-function stripQuotes3(raw) {
-  const t = raw.trim();
-  if (t.length >= 2 && (t.startsWith("'") && t.endsWith("'") || t.startsWith('"') && t.endsWith('"'))) {
-    const q = t[0];
-    return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
-  }
-  return t;
-}
-function extractCallArgs3(callNode) {
-  const args = [];
-  let inParens = false;
-  let current = [];
-  for (const child of callNode.children) {
-    if (child.type === "(") {
-      inParens = true;
-      continue;
-    }
-    if (child.type === ")") {
-      if (current.length > 0 || args.length > 0) args.push(current);
-      break;
-    }
-    if (!inParens) continue;
-    if (child.type === ",") {
-      args.push(current);
-      current = [];
-    } else {
-      current.push(child);
-    }
-  }
-  return args;
-}
-function matchesVarRange(rangeText, targetLower) {
-  const parts = rangeText.split("-").map((s) => s.trim());
-  if (parts.length !== 2) return false;
-  if (parts[0].toLowerCase() === targetLower || parts[1].toLowerCase() === targetLower) {
-    return true;
-  }
-  const m1 = /^([a-zA-Z_]+?)(\d+)$/.exec(parts[0]);
-  const m2 = /^([a-zA-Z_]+?)(\d+)$/.exec(parts[1]);
-  const mt = /^([a-zA-Z_]+?)(\d+)$/.exec(targetLower);
-  if (!m1 || !m2 || !mt) return false;
-  if (m1[1].toLowerCase() !== m2[1].toLowerCase() || m1[1].toLowerCase() !== mt[1].toLowerCase()) {
-    return false;
-  }
-  const n1 = Number(m1[2]);
-  const n2 = Number(m2[2]);
-  const nt = Number(mt[2]);
-  const lo = Math.min(n1, n2);
-  const hi = Math.max(n1, n2);
-  return nt >= lo && nt <= hi;
-}
-function collectLetValue(letStmt) {
-  let seenEq = false;
-  const parts = [];
-  for (const child of letStmt.children) {
-    if (child.type === "=") {
-      seenEq = true;
-      continue;
-    }
-    if (!seenEq || child.type === ";") continue;
-    parts.push(child.text);
-  }
-  const joined = truncatePreview(parts.join(" "), 80);
-  return joined.length > 0 ? joined : void 0;
-}
-function collectEnclosingMacros(node) {
-  const macros = [];
-  let cur = node;
-  while (cur) {
-    if (cur.type === NODE_TYPES.macro_definition) {
-      macros.push(cur);
-    }
-    cur = cur.parent;
-  }
-  return macros;
-}
-function scanSingleScopeForVar(scopeRoot, targetLower, macroName) {
-  let paramHit = null;
-  let localDeclLine;
-  let localDeclName;
-  let letHit = null;
-  let doHit = null;
-  let sqlHit = null;
-  let symputHit = null;
-  let globalHit = null;
-  const isMacroScope = macroName !== null;
-  const localScopeLabel = isMacroScope ? `local to \`%${macroName}\`` : "global";
-  if (isMacroScope) {
-    const paramsNode = scopeRoot.childForFieldName("params");
-    if (paramsNode) {
-      for (const child of paramsNode.children) {
-        if (child.type !== NODE_TYPES.macro_parameter) continue;
-        const nameNode = child.childForFieldName("name");
-        if (nameNode && nameNode.text.toLowerCase() === targetLower) {
-          const defNode = child.childForFieldName("default");
-          const defaultVal = defNode ? truncatePreview(defNode.text, 80) : void 0;
-          paramHit = {
-            name: nameNode.text,
-            kind: "parameter",
-            scopeLabel: `macro \`%${macroName}\``,
-            declaredVia: "%macro parameter",
-            line: nameNode.startPosition.row,
-            ...defaultVal ? { defaultValue: defaultVal } : {}
-          };
-          break;
-        }
-      }
-    }
-  }
-  walkExcludingNestedMacros(scopeRoot, (node) => {
-    if (node.type === NODE_TYPES.macro_local_statement) {
-      for (const child of node.children) {
-        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
-          if (localDeclLine === void 0) {
-            localDeclLine = child.startPosition.row;
-            localDeclName = child.text;
-          }
-        }
-      }
-      return;
-    }
-    if (node.type === NODE_TYPES.macro_let_statement) {
-      const nameNode = node.childForFieldName("name");
-      if (nameNode && nameNode.text.toLowerCase() === targetLower) {
-        const value = collectLetValue(node);
-        letHit = {
-          name: nameNode.text,
-          kind: "variable",
-          scopeLabel: localScopeLabel,
-          declaredVia: "%let",
-          line: nameNode.startPosition.row,
-          ...value !== void 0 ? { value } : {}
-        };
-      }
-      return;
-    }
-    if (node.type === NODE_TYPES.macro_do_block) {
-      const children = node.children;
-      if (children.length >= 3 && children[0].text.toLowerCase() === "%do" && children[1].type === NODE_TYPES.identifier && children[2].type === "=" && children[1].text.toLowerCase() === targetLower && !doHit) {
-        doHit = {
-          name: children[1].text,
-          kind: "variable",
-          scopeLabel: localScopeLabel,
-          declaredVia: "%do",
-          line: children[1].startPosition.row
-        };
-      }
-      return;
-    }
-    if (node.type === NODE_TYPES.sql_into_clause) {
-      for (let i = 0; i < node.children.length - 1; i++) {
-        if (node.children[i].type === ":" && node.children[i + 1].type === NODE_TYPES.identifier && node.children[i + 1].text.toLowerCase() === targetLower) {
-          sqlHit = {
-            name: node.children[i + 1].text,
-            kind: "variable",
-            scopeLabel: localScopeLabel,
-            declaredVia: "PROC SQL INTO",
-            line: node.children[i + 1].startPosition.row
-          };
-          break;
-        }
-      }
-      return;
-    }
-    if (node.type === NODE_TYPES.call_statement) {
-      const nameNode = node.childForFieldName("name") ?? node.children.find((c) => c.type === NODE_TYPES.identifier);
-      const routine = (nameNode?.text ?? "").toLowerCase();
-      if (routine !== "symput" && routine !== "symputx") return;
-      const args = extractCallArgs3(node);
-      const firstArg = args[0];
-      if (!firstArg || firstArg.length !== 1 || firstArg[0].type !== NODE_TYPES.quoted_string) return;
-      const rawVar = stripQuotes3(firstArg[0].text).trim();
-      if (rawVar.toLowerCase() !== targetLower) return;
-      const thirdArg = args[2];
-      const explicitGlobal = thirdArg?.length === 1 && thirdArg[0].type === NODE_TYPES.quoted_string && /^g$/i.test(stripQuotes3(thirdArg[0].text).trim());
-      symputHit = {
-        name: rawVar,
-        kind: "variable",
-        scopeLabel: explicitGlobal ? "global" : localScopeLabel,
-        declaredVia: "CALL SYMPUT/SYMPUTX",
-        line: firstArg[0].startPosition.row
-      };
-      return;
-    }
-    if (node.type === NODE_TYPES.macro_global_statement) {
-      for (const child of node.children) {
-        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
-          if (!globalHit) {
-            globalHit = {
-              name: child.text,
-              kind: "variable",
-              scopeLabel: "global",
-              declaredVia: "%global",
-              line: child.startPosition.row
-            };
-          }
-        }
-      }
-    }
-  });
-  if (paramHit) {
-    const base = paramHit;
-    const assignedValue = letHit ? letHit.value : void 0;
-    return assignedValue !== void 0 ? { ...base, value: assignedValue } : base;
-  }
-  if (letHit) {
-    const found = letHit;
-    if (globalHit && localDeclLine === void 0 && isMacroScope) {
-      return { ...found, scopeLabel: "global" };
-    }
-    return found;
-  }
-  if (localDeclLine !== void 0) {
-    return {
-      name: localDeclName ?? targetLower,
-      kind: "variable",
-      scopeLabel: localScopeLabel,
-      declaredVia: "%local",
-      line: localDeclLine
-    };
-  }
-  if (doHit) return doHit;
-  if (sqlHit) return sqlHit;
-  if (symputHit) return symputHit;
-  if (globalHit) return globalHit;
-  return null;
-}
-function resolveMacroVarInScope(rootNode, cursorNode, varName) {
-  const targetLower = varName.toLowerCase();
-  const enclosingMacros = collectEnclosingMacros(cursorNode);
-  for (const mac of enclosingMacros) {
-    const macroName = mac.childForFieldName("name")?.text ?? "macro";
-    const hit = scanSingleScopeForVar(mac, targetLower, macroName);
-    if (hit) return hit;
-  }
-  const topHit = scanSingleScopeForVar(rootNode, targetLower, null);
-  if (topHit) return topHit;
-  const globalStack = [rootNode];
-  while (globalStack.length > 0) {
-    const cur = globalStack.pop();
-    if (cur.type === NODE_TYPES.macro_global_statement) {
-      for (const child of cur.children) {
-        if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
-          return {
-            name: child.text,
-            kind: "variable",
-            scopeLabel: "global",
-            declaredVia: "%global",
-            line: child.startPosition.row
-          };
-        }
-      }
-    }
-    for (let i = cur.children.length - 1; i >= 0; i--) {
-      globalStack.push(cur.children[i]);
-    }
-  }
-  return null;
-}
-function findEnclosingStepNode(cursorNode) {
-  let cur = cursorNode;
-  while (cur) {
-    if (cur.type === NODE_TYPES.data_step || cur.type === NODE_TYPES.fcmp_function_block || cur.type === NODE_TYPES.fcmp_subroutine_block) {
-      return cur;
-    }
-    cur = cur.parent;
-  }
-  return null;
-}
-function formatStepLabel(stepNode) {
-  if (stepNode.type === NODE_TYPES.data_step) {
-    const dsName = stepNode.childForFieldName("name")?.text?.trim();
-    return dsName ? `DATA ${dsName}` : "DATA step";
-  }
-  const fnName = stepNode.childForFieldName("name")?.text?.trim() ?? "function";
-  if (stepNode.type === NODE_TYPES.fcmp_subroutine_block) {
-    return `FCMP subroutine ${fnName}`;
-  }
-  return `FCMP function ${fnName}`;
-}
-function recordEarliestDecl(info, line) {
-  if (info.declaredLine === void 0 || line < info.declaredLine) {
-    info.declaredLine = line;
-  }
-}
-function resolveDataStepVariable(cursorNode, varName) {
-  const stepNode = findEnclosingStepNode(cursorNode);
-  if (!stepNode) return null;
-  const targetLower = varName.toLowerCase();
-  const info = {
-    name: varName,
-    stepLabel: formatStepLabel(stepNode)
-  };
-  let foundAny = false;
-  if (stepNode.type === NODE_TYPES.fcmp_function_block || stepNode.type === NODE_TYPES.fcmp_subroutine_block) {
-    let inParens = false;
-    for (const child of stepNode.children) {
-      if (child.type === "(") {
-        inParens = true;
-        continue;
-      }
-      if (child.type === ")") break;
-      if (inParens && child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
-        info.name = child.text;
-        info.isFcmpParam = true;
-        recordEarliestDecl(info, child.startPosition.row);
-        foundAny = true;
-        break;
-      }
-    }
-  }
-  function walkStep(node) {
-    if (node !== stepNode) {
-      if (node.type === NODE_TYPES.macro_definition || node.type === NODE_TYPES.proc_step || node.type === NODE_TYPES.data_step) {
-        return;
-      }
-    }
-    switch (node.type) {
-      case NODE_TYPES.length_statement: {
-        const pending = [];
-        const children = node.children;
-        for (let i = 0; i < children.length; i++) {
-          const ch = children[i];
-          if (ch.type === NODE_TYPES.identifier) {
-            pending.push(ch);
-          } else if (ch.type === "$" && children[i + 1]?.type === NODE_TYPES.number) {
-            const lenStr = `$${children[i + 1].text}`;
-            for (const p of pending) {
-              if (p.text.toLowerCase() === targetLower) {
-                info.name = p.text;
-                info.varType = "Character";
-                info.length = lenStr;
-                recordEarliestDecl(info, p.startPosition.row);
-                foundAny = true;
-              }
-            }
-            pending.length = 0;
-            i++;
-          } else if (ch.type === NODE_TYPES.number) {
-            for (const p of pending) {
-              if (p.text.toLowerCase() === targetLower) {
-                info.name = p.text;
-                info.varType = "Numeric";
-                info.length = ch.text;
-                recordEarliestDecl(info, p.startPosition.row);
-                foundAny = true;
-              }
-            }
-            pending.length = 0;
-          } else if (ch.type === NODE_TYPES.format_specifier) {
-            const isChar = ch.text.trim().startsWith("$");
-            for (const p of pending) {
-              if (p.text.toLowerCase() === targetLower) {
-                info.name = p.text;
-                info.varType = isChar ? "Character" : "Numeric";
-                info.length = ch.text.trim();
-                recordEarliestDecl(info, p.startPosition.row);
-                foundAny = true;
-              }
-            }
-            pending.length = 0;
-          }
-        }
-        return;
-      }
-      case NODE_TYPES.format_statement:
-      case NODE_TYPES.informat_statement: {
-        const isInformat = node.type === NODE_TYPES.informat_statement;
-        const pending = [];
-        for (const ch of node.children) {
-          if (ch.type === NODE_TYPES.identifier || ch.type === NODE_TYPES.var_range) {
-            pending.push(ch);
-          } else if (ch.type === NODE_TYPES.format_specifier || ch.type === NODE_TYPES.number && ch.text.includes(".")) {
-            const spec = ch.text.trim();
-            for (const p of pending) {
-              const hit = p.type === NODE_TYPES.var_range ? matchesVarRange(p.text, targetLower) : p.text.toLowerCase() === targetLower;
-              if (hit) {
-                if (p.type === NODE_TYPES.identifier) info.name = p.text;
-                if (isInformat) {
-                  info.informat = spec;
-                } else {
-                  info.format = spec;
-                }
-                if (!info.varType) {
-                  info.varType = spec.startsWith("$") ? "Character" : "Numeric";
-                }
-                recordEarliestDecl(info, p.startPosition.row);
-                foundAny = true;
-              }
-            }
-            pending.length = 0;
-          }
-        }
-        return;
-      }
-      case NODE_TYPES.label_statement: {
-        const children = node.children;
-        for (let i = 0; i < children.length - 2; i++) {
-          if (children[i].type === NODE_TYPES.identifier && children[i + 1].type === "=" && children[i + 2].type === NODE_TYPES.quoted_string && children[i].text.toLowerCase() === targetLower) {
-            info.name = children[i].text;
-            info.label = children[i + 2].text;
-            recordEarliestDecl(info, children[i].startPosition.row);
-            foundAny = true;
-          }
-        }
-        return;
-      }
-      case NODE_TYPES.attrib_statement: {
-        let pendingVars = [];
-        let inAttrs = false;
-        const children = node.children;
-        const applyAttr = (attrKind, attrVal, isChar) => {
-          for (const v of pendingVars) {
-            if (v.text.toLowerCase() !== targetLower) continue;
-            info.name = v.text;
-            recordEarliestDecl(info, v.startPosition.row);
-            foundAny = true;
-            if (attrKind === "length") {
-              info.length = attrVal;
-              info.varType = isChar || attrVal.startsWith("$") ? "Character" : "Numeric";
-            } else if (attrKind === "format") {
-              info.format = attrVal;
-              if (!info.varType) info.varType = attrVal.startsWith("$") ? "Character" : "Numeric";
-            } else if (attrKind === "informat") {
-              info.informat = attrVal;
-              if (!info.varType) info.varType = attrVal.startsWith("$") ? "Character" : "Numeric";
-            } else if (attrKind === "label") {
-              info.label = attrVal;
-            }
-          }
-        };
-        for (let i = 1; i < children.length; i++) {
-          const ch = children[i];
-          if (ch.type === ";") break;
-          const lower = ch.text.toLowerCase();
-          if (!ch.isNamed && (lower === "length" || lower === "format" || lower === "informat" || lower === "label" || lower === "transcode") && children[i + 1]?.type === "=") {
-            inAttrs = true;
-            if (lower === "length") {
-              if (children[i + 2]?.type === "$" && children[i + 3]?.type === NODE_TYPES.number) {
-                applyAttr("length", `$${children[i + 3].text}`, true);
-                i += 3;
-              } else if (children[i + 2]) {
-                applyAttr("length", children[i + 2].text);
-                i += 2;
-              }
-            } else if (lower === "format" || lower === "informat" || lower === "label") {
-              if (children[i + 2]) {
-                applyAttr(lower, children[i + 2].text);
-                i += 2;
-              }
-            } else {
-              i += 2;
-            }
-            continue;
-          }
-          if (ch.type === NODE_TYPES.identifier) {
-            if (inAttrs) {
-              pendingVars = [ch];
-              inAttrs = false;
-            } else {
-              pendingVars.push(ch);
-            }
-          }
-        }
-        return;
-      }
-      case NODE_TYPES.retain_statement: {
-        const children = node.children;
-        for (let i = 1; i < children.length; i++) {
-          const ch = children[i];
-          const hit = ch.type === NODE_TYPES.var_range ? matchesVarRange(ch.text, targetLower) : ch.type === NODE_TYPES.identifier && ch.text.toLowerCase() === targetLower;
-          if (hit) {
-            if (ch.type === NODE_TYPES.identifier) info.name = ch.text;
-            info.retained = true;
-            const next = children[i + 1];
-            if (next && (next.type === NODE_TYPES.expression || next.type === NODE_TYPES.number || next.type === NODE_TYPES.quoted_string)) {
-              info.retainInitial = truncatePreview(next.text, 40);
-            }
-            recordEarliestDecl(info, ch.startPosition.row);
-            foundAny = true;
-          }
-        }
-        return;
-      }
-      case NODE_TYPES.array_statement: {
-        const firstId = node.children.find((c) => c.type === NODE_TYPES.identifier);
-        if (firstId && firstId.text.toLowerCase() === targetLower) {
-          info.name = firstId.text;
-          info.isArray = true;
-          info.arrayDecl = truncatePreview(node.text, 80);
-          recordEarliestDecl(info, firstId.startPosition.row);
-          foundAny = true;
-        }
-        return;
-      }
-      case NODE_TYPES.assignment_statement: {
-        const targetNode = node.childForFieldName("target") ?? node.children.find((c) => c.type === NODE_TYPES.identifier);
-        if (targetNode) {
-          const idNode = targetNode.type === NODE_TYPES.identifier ? targetNode : targetNode.children.find((c) => c.type === NODE_TYPES.identifier);
-          if (idNode && idNode.text.toLowerCase() === targetLower) {
-            info.name = idNode.text;
-            if (info.assignedLine === void 0 || node.startPosition.row < info.assignedLine) {
-              info.assignedLine = node.startPosition.row;
-              const valNode = node.childForFieldName("value");
-              if (valNode) {
-                info.assignedExpr = truncatePreview(valNode.text, 60);
-              }
-            }
-            foundAny = true;
-          }
-        }
-        break;
-      }
-      case NODE_TYPES.do_block: {
-        const children = node.children;
-        if (children.length >= 3 && !children[0].isNamed && children[0].text.toLowerCase() === "do" && children[1].type === NODE_TYPES.identifier && children[2].type === "=" && children[1].text.toLowerCase() === targetLower) {
-          info.name = children[1].text;
-          if (!info.varType) info.varType = "Numeric";
-          if (info.assignedLine === void 0 || children[1].startPosition.row < info.assignedLine) {
-            info.assignedLine = children[1].startPosition.row;
-          }
-          foundAny = true;
-        }
-        break;
-      }
-    }
-    for (const child of node.children) {
-      walkStep(child);
-    }
-  }
-  walkStep(stepNode);
-  return foundAny ? info : null;
-}
-
-// src/hover.ts
+import path3 from "node:path";
 function findPerProcOption(pubProc, optionName, contextStmt) {
   const upper = optionName.replace(/=+$/, "").toUpperCase();
   const stmts = pubProc.statements ?? [];
@@ -29311,7 +29899,7 @@ Syntax: ${imlCall.syntax}` },
       const libEntries = symbolIndex3.lookup(cursor.name).filter((e) => e.kind === SYMBOL_KINDS.LIBRARY);
       if (libEntries.length > 0) {
         const entry = libEntries[0];
-        const fileName = path2.basename(entry.uri) || entry.uri;
+        const fileName = path3.basename(entry.uri) || entry.uri;
         return buildHover(
           cursor.range,
           renderUserSymbolHover(`LIBNAME ${entry.name}`, "library reference", [
@@ -29342,7 +29930,7 @@ Syntax: ${imlCall.syntax}` },
       const dsEntries = symbolIndex3.lookup(cursor.name).filter((e) => e.kind === SYMBOL_KINDS.DATASET);
       const preferred = cursor.contextLibrary ? dsEntries.find((e) => e.scope.toLowerCase() === cursor.contextLibrary.toLowerCase()) ?? dsEntries[0] : dsEntries[0];
       if (preferred) {
-        const fileName = path2.basename(preferred.uri) || preferred.uri;
+        const fileName = path3.basename(preferred.uri) || preferred.uri;
         return buildHover(
           cursor.range,
           renderUserSymbolHover(`${preferred.scope}.${preferred.name}`, "SAS dataset", [
@@ -29355,7 +29943,7 @@ Syntax: ${imlCall.syntax}` },
     case SYMBOL_KINDS.TEMPLATE: {
       const tmplEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.TEMPLATE);
       if (!tmplEntry) return null;
-      const fileName = path2.basename(tmplEntry.uri) || tmplEntry.uri;
+      const fileName = path3.basename(tmplEntry.uri) || tmplEntry.uri;
       return buildHover(
         cursor.range,
         renderUserSymbolHover(`${tmplEntry.scope} ${tmplEntry.name}`, "PROC TEMPLATE definition", [
@@ -29509,7 +30097,7 @@ Syntax: ${imlCall.syntax}` },
     case SYMBOL_KINDS.PARAMETER: {
       const resolved = resolveMacroVarInScope(tree.rootNode, cursorNode, cursor.name);
       if (resolved) {
-        const fileName = path2.basename(params.textDocument.uri) || params.textDocument.uri;
+        const fileName = path3.basename(params.textDocument.uri) || params.textDocument.uri;
         const subtitle = resolved.kind === "parameter" ? `macro parameter (${resolved.scopeLabel})` : `macro variable (${resolved.scopeLabel})`;
         const details = [
           `Declared via \`${resolved.declaredVia}\` in \`${fileName}\` at line ${resolved.line + 1}`
@@ -29538,7 +30126,7 @@ Syntax: ${imlCall.syntax}` },
       }
       const symEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.VARIABLE || e.kind === SYMBOL_KINDS.PARAMETER);
       if (symEntry) {
-        const fileName = path2.basename(symEntry.uri);
+        const fileName = path3.basename(symEntry.uri);
         const kindDesc = symEntry.kind === SYMBOL_KINDS.PARAMETER ? `macro parameter (macro: \`%${symEntry.scope}\`)` : `macro variable (scope: \`${symEntry.scope}\`)`;
         return buildHover(
           cursor.range,
@@ -29618,7 +30206,7 @@ function renderCustomMacroHover(customMacro, range) {
 }
 function renderFcmpEntryHover(entry, range) {
   const paramsStr = (entry.params ?? []).map((p) => p.name).join(", ");
-  const fileName = path2.basename(entry.uri) || entry.uri;
+  const fileName = path3.basename(entry.uri) || entry.uri;
   return buildHover(
     range,
     renderUserSymbolHover(`${entry.name}(${paramsStr})`, `PROC FCMP ${entry.scope}`, [
@@ -29648,9 +30236,9 @@ var COMMON_PROC_OPTIONS = {
 };
 
 // src/server.ts
-import fs4 from "node:fs/promises";
-var __dirname2 = path3.dirname(fileURLToPath2(import.meta.url));
-var GRAMMAR_PATH = path3.resolve(__dirname2, "../grammars/tree-sitter-sas.wasm");
+import fs5 from "node:fs/promises";
+var __dirname2 = path4.dirname(fileURLToPath2(import.meta.url));
+var GRAMMAR_PATH = path4.resolve(__dirname2, "../grammars/tree-sitter-sas.wasm");
 var SKIP_DIRS = /* @__PURE__ */ new Set([
   ".git",
   "node_modules",
@@ -29661,7 +30249,7 @@ var SKIP_DIRS = /* @__PURE__ */ new Set([
   ".venv",
   "__pycache__"
 ]);
-var connection = (0, import_node7.createConnection)(import_node7.ProposedFeatures.all);
+var connection = (0, import_node8.createConnection)(import_node8.ProposedFeatures.all);
 var parser2 = null;
 var symbolIndex2 = new SymbolIndex();
 var rootUri = "";
@@ -29684,7 +30272,7 @@ connection.onInitialize(async (params) => {
   }
   const result = {
     capabilities: {
-      textDocumentSync: import_node7.TextDocumentSyncKind.Incremental,
+      textDocumentSync: import_node8.TextDocumentSyncKind.Incremental,
       codeActionProvider: true,
       definitionProvider: true,
       referencesProvider: true,
@@ -29703,6 +30291,13 @@ connection.onInitialize(async (params) => {
         triggerCharacters: ["(", ","]
       },
       hoverProvider: true,
+      documentLinkProvider: {
+        resolveProvider: false
+      },
+      semanticTokensProvider: {
+        legend: SEMANTIC_TOKENS_LEGEND,
+        full: true
+      },
       documentFormattingProvider: true,
       documentRangeFormattingProvider: true,
       documentOnTypeFormattingProvider: {
@@ -29779,16 +30374,22 @@ connection.onDocumentOnTypeFormatting(
 connection.onHover(
   (params) => handleHover(params, symbolIndex2, documents, parser2)
 );
+connection.onDocumentLinks(
+  (params) => handleDocumentLinks(params, documents, parser2, rootUri)
+);
+connection.languages.semanticTokens.on(
+  (params) => handleSemanticTokensFull(params, documents, parser2, symbolIndex2)
+);
 connection.onDidChangeWatchedFiles(async (params) => {
   for (const change of params.changes) {
     if (!change.uri.toLowerCase().endsWith(".sas")) continue;
-    if (change.type === import_node7.FileChangeType.Deleted) {
+    if (change.type === import_node8.FileChangeType.Deleted) {
       symbolIndex2.removeFile(change.uri);
       continue;
     }
     try {
       const fsPath = URI.parse(change.uri).fsPath;
-      const text = await fs4.readFile(fsPath, "utf-8");
+      const text = await fs5.readFile(fsPath, "utf-8");
       if (parser2) {
         const tree = parser2.parse(text);
         if (tree) {
@@ -29803,18 +30404,18 @@ connection.onDidChangeWatchedFiles(async (params) => {
 async function scanWorkspaceFiles(dirPath, _rootPath) {
   let entries;
   try {
-    entries = await fs4.readdir(dirPath, { withFileTypes: true });
+    entries = await fs5.readdir(dirPath, { withFileTypes: true });
   } catch {
     return;
   }
   for (const entry of entries) {
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
-      await scanWorkspaceFiles(path3.join(dirPath, entry.name), dirPath);
+      await scanWorkspaceFiles(path4.join(dirPath, entry.name), dirPath);
     } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".sas")) {
-      const fullPath = path3.join(dirPath, entry.name);
+      const fullPath = path4.join(dirPath, entry.name);
       try {
-        const text = await fs4.readFile(fullPath, "utf-8");
+        const text = await fs5.readFile(fullPath, "utf-8");
         if (parser2) {
           const tree = parser2.parse(text);
           if (tree) {
