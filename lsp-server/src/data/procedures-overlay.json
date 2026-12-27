@@ -1,0 +1,762 @@
+[
+  {
+    "name": "GPRINT",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "graphref", "docsetVersion": "latest", "docsetTargetFile": "n0z7y2f2l9d8e5n1w7m3x8k4q2p1.htm" },
+    "statements": [
+      {
+        "name": "PROC GPRINT",
+        "description": "Converts an external text file (such as output from another procedure) into a SAS/GRAPH graphics output catalog entry.",
+        "arguments": [
+          { "name": "FILEREF=", "optional": false, "type": "value", "description": "Specifies the fileref of the external file containing text output to convert." },
+          { "name": "GOUT=", "optional": true, "type": "value", "description": "Specifies the SAS catalog to save the graphics output." },
+          { "name": "CTEXT=", "optional": true, "type": "value", "description": "Specifies the text color." },
+          { "name": "NAME=", "optional": true, "type": "value", "description": "Specifies the name of the catalog entry." },
+          { "name": "DESCRIPTION=", "optional": true, "type": "value", "description": "Specifies a description for the catalog entry." },
+          { "name": "NOCC", "optional": true, "type": "standalone", "description": "Ignores carriage-control characters in the input file." },
+          { "name": "O", "optional": true, "type": "standalone", "description": "Allows text lines to wrap/overprint across columns." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "GKEYMAP",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "graphref", "docsetVersion": "latest", "docsetTargetFile": "p1gkeymaptoc.htm" },
+    "statements": [
+      {
+        "name": "PROC GKEYMAP",
+        "description": "Creates and modifies SAS/GRAPH key maps and device maps that control character and keyboard translation.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input data set containing key map definitions." },
+          { "name": "OUT=", "optional": true, "type": "dataSet", "description": "Specifies the output data set or catalog entry." },
+          { "name": "CATALOG=", "optional": true, "type": "value", "description": "Specifies the catalog containing key map entries." },
+          { "name": "KEYMAP", "optional": true, "type": "standalone", "description": "Indicates the entry is a key map." },
+          { "name": "DEVMAP", "optional": true, "type": "standalone", "description": "Indicates the entry is a device map." }
+        ]
+      },
+      { "name": "MAP", "description": "Specifies character or key code translation pairs.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "GTESTIT",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "graphref", "docsetVersion": "latest", "docsetTargetFile": "gtestit_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC GTESTIT",
+        "description": "Generates test patterns to verify SAS/GRAPH device driver configuration, colors, line styles, and fonts.",
+        "arguments": [
+          { "name": "PIC=", "optional": true, "type": "value", "description": "Selects the test picture number (1, 2, or 3)." },
+          { "name": "GOUT=", "optional": true, "type": "value", "description": "Specifies the SAS catalog to store the test output." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "GAREABAR",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "graphref", "docsetVersion": "latest", "docsetTargetFile": "gareabar_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC GAREABAR",
+        "description": "Produces bar charts whose bar heights and widths are both proportional to data values (mosaic/Marimekko-style charts).",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input SAS data set." },
+          { "name": "GOUT=", "optional": true, "type": "value", "description": "Specifies the SAS catalog for graphics output." },
+          { "name": "ANNOTATE=", "optional": true, "type": "dataSet", "description": "Specifies an Annotate data set." }
+        ]
+      },
+      {
+        "name": "VBAR",
+        "description": "Creates a vertical area bar chart.",
+        "arguments": [
+          { "name": "SUMVAR=", "optional": true, "type": "value", "description": "Specifies the height variable." },
+          { "name": "WVAR=", "optional": true, "type": "value", "description": "Specifies the bar width variable." },
+          { "name": "DISCRETE", "optional": true, "type": "standalone", "description": "Treats midpoint variable values as discrete." },
+          { "name": "SUBGROUP=", "optional": true, "type": "value", "description": "Splits bars by a subgroup variable." },
+          { "name": "LEGEND=", "optional": true, "type": "value", "description": "Specifies a LEGEND statement definition." },
+          { "name": "MAXIS=", "optional": true, "type": "value", "description": "Specifies midpoint axis definition." },
+          { "name": "RAXIS=", "optional": true, "type": "value", "description": "Specifies response axis definition." }
+        ]
+      },
+      { "name": "BY", "description": "Produces separate charts for each BY group.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "GIMPORT",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "graphref", "docsetVersion": "latest", "docsetTargetFile": "gimport_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC GIMPORT",
+        "description": "Imports Computer Graphics Metafile (CGM) files into SAS/GRAPH catalog entries.",
+        "arguments": [
+          { "name": "FILEREF=", "optional": false, "type": "value", "description": "Specifies the fileref of the input CGM file." },
+          { "name": "FILETYPE=", "optional": false, "type": "value", "description": "Specifies the graphics file type (CGM)." },
+          { "name": "GOUT=", "optional": true, "type": "value", "description": "Specifies the output SAS catalog." },
+          { "name": "FORMAT=", "optional": true, "type": "value", "description": "Specifies the CGM encoding format (BINARY, CHARACTER, CLEAR)." },
+          { "name": "MAP=", "optional": true, "type": "value", "description": "Specifies a map data set or catalog entry." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "SGDESIGN",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "grstatproc", "docsetVersion": "latest", "docsetTargetFile": "p1sgdesigntoc.htm" },
+    "statements": [
+      {
+        "name": "PROC SGDESIGN",
+        "description": "Renders graphs created with the SAS ODS Graphics Designer (.sgd files) using bound SAS data sets.",
+        "arguments": [
+          { "name": "SGD=", "optional": false, "type": "value", "description": "Specifies the path to the ODS Graphics Designer (.sgd) file." },
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Overrides the input SAS data set referenced by the .sgd definition." },
+          { "name": "DESCRIPTION=", "optional": true, "type": "value", "description": "Specifies a description for the rendered graph." },
+          { "name": "NOCYCLEATTRS", "optional": true, "type": "standalone", "description": "Prevents cycling through style attribute lists." }
+        ]
+      },
+      { "name": "DYNAMIC", "description": "Assigns values to dynamic variables defined in the .sgd file.", "arguments": [] },
+      { "name": "WHERE", "description": "Subsets the input data before rendering.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "GDEVICE",
+    "interactive": true,
+    "supportSiteInformation": { "docsetId": "graphref", "docsetVersion": "latest", "docsetTargetFile": "gdevice_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC GDEVICE",
+        "description": "Displays, creates, modifies, copies, and deletes SAS/GRAPH device driver catalog entries.",
+        "arguments": [
+          { "name": "CATALOG=", "optional": true, "type": "value", "description": "Specifies the device catalog to manage." },
+          { "name": "BROWSE", "optional": true, "type": "standalone", "description": "Opens the catalog in browse (read-only) mode." },
+          { "name": "NOFS", "optional": true, "type": "standalone", "description": "Runs in line-mode (non-windowing) execution." }
+        ]
+      },
+      { "name": "ADD", "description": "Adds a new device entry to the catalog.", "arguments": [] },
+      { "name": "MODIFY", "description": "Modifies parameters of an existing device entry.", "arguments": [] },
+      { "name": "COPY", "description": "Copies a device entry to another name or catalog.", "arguments": [] },
+      { "name": "DELETE", "description": "Deletes a device entry from the catalog.", "arguments": [] },
+      { "name": "RENAME", "description": "Renames a device entry.", "arguments": [] },
+      { "name": "LIST", "description": "Lists device entries and their parameter settings in the log/output.", "arguments": [] },
+      { "name": "FS", "description": "Invokes full-screen mode.", "arguments": [] },
+      { "name": "END", "description": "Ends PROC GDEVICE execution.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "PLOT",
+    "interactive": true,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "n1plot_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC PLOT",
+        "description": "Produces character-based two-dimensional scatter, line, and overlay plots in listing output.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input SAS data set." },
+          { "name": "UNIFORM", "optional": true, "type": "standalone", "description": "Uses the same axis scaling across all BY groups." },
+          { "name": "FORMCHAR=", "optional": true, "type": "value", "description": "Specifies formatting characters for plot borders and axes." },
+          { "name": "NOLEGEND", "optional": true, "type": "standalone", "description": "Suppresses the plot legend." },
+          { "name": "VPERCENT=", "optional": true, "type": "value", "description": "Specifies vertical percentage of page height per plot." },
+          { "name": "HPERCENT=", "optional": true, "type": "value", "description": "Specifies horizontal percentage of page width per plot." }
+        ]
+      },
+      { "name": "PLOT", "description": "Specifies vertical*horizontal plot requests and overlay options.", "arguments": [
+        { "name": "OVERLAY", "optional": true, "type": "standalone", "description": "Overlays multiple plot requests on the same axes." },
+        { "name": "HAXIS=", "optional": true, "type": "value", "description": "Specifies tick values for the horizontal axis." },
+        { "name": "VAXIS=", "optional": true, "type": "value", "description": "Specifies tick values for the vertical axis." },
+        { "name": "HREF=", "optional": true, "type": "value", "description": "Draws reference lines perpendicular to the horizontal axis." },
+        { "name": "VREF=", "optional": true, "type": "value", "description": "Draws reference lines perpendicular to the vertical axis." }
+      ] },
+      { "name": "BY", "description": "Produces separate plots for each BY group.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "CHART",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "n1chart_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC CHART",
+        "description": "Produces character-based bar charts, block charts, pie charts, and star charts in listing output.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input SAS data set." },
+          { "name": "LPI=", "optional": true, "type": "value", "description": "Specifies lines per inch for pie/star chart aspect ratio." },
+          { "name": "FORMCHAR=", "optional": true, "type": "value", "description": "Specifies characters used to draw chart borders." }
+        ]
+      },
+      { "name": "VBAR", "description": "Creates a vertical bar chart.", "arguments": [
+        { "name": "SUMVAR=", "optional": true, "type": "value", "description": "Specifies the summary variable." },
+        { "name": "TYPE=", "optional": true, "type": "value", "description": "Specifies statistic type (FREQ, CFREQ, PCT, CPCT, SUM, MEAN)." },
+        { "name": "DISCRETE", "optional": true, "type": "standalone", "description": "Treats numeric chart variable values as discrete categories." },
+        { "name": "GROUP=", "optional": true, "type": "value", "description": "Groups bars by a variable." },
+        { "name": "SUBGROUP=", "optional": true, "type": "value", "description": "Stacks bars by a subgroup variable." }
+      ] },
+      { "name": "HBAR", "description": "Creates a horizontal bar chart.", "arguments": [] },
+      { "name": "BLOCK", "description": "Creates a 3D block chart.", "arguments": [] },
+      { "name": "PIE", "description": "Creates a pie chart.", "arguments": [] },
+      { "name": "STAR", "description": "Creates a star chart.", "arguments": [] },
+      { "name": "BY", "description": "Produces separate charts for each BY group.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "TIMEPLOT",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "timeplot_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC TIMEPLOT",
+        "description": "Produces side-by-side listing reports and character-based plots of observations over time or sequence.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input SAS data set." },
+          { "name": "UNIFORM", "optional": true, "type": "standalone", "description": "Uses identical plot scaling across BY groups." },
+          { "name": "MAXDEC=", "optional": true, "type": "value", "description": "Specifies max decimal places for printed values." }
+        ]
+      },
+      { "name": "PLOT", "description": "Specifies variables to plot and their plot symbols.", "arguments": [
+        { "name": "OVERLAY", "optional": true, "type": "standalone", "description": "Overlays multiple plot variables in one column." },
+        { "name": "HILOC", "optional": true, "type": "standalone", "description": "Joins leftmost and rightmost symbols with hyphens." },
+        { "name": "REF=", "optional": true, "type": "value", "description": "Draws reference lines at specified values." },
+        { "name": "AXIS=", "optional": true, "type": "value", "description": "Specifies axis tick mark positions." }
+      ] },
+      { "name": "ID", "description": "Lists identifying variables printed beside the plot.", "arguments": [] },
+      { "name": "CLASS", "description": "Groups observations by class variables.", "arguments": [] },
+      { "name": "BY", "description": "Produces separate plots per BY group.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "CALENDAR",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "calendar_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC CALENDAR",
+        "description": "Displays data from a SAS data set in a monthly summary or schedule calendar layout.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the activities data set." },
+          { "name": "HOLIDATA=", "optional": true, "type": "dataSet", "description": "Specifies a holiday data set." },
+          { "name": "SCHEDULE", "optional": true, "type": "standalone", "description": "Produces a schedule calendar showing event durations." },
+          { "name": "FILL", "optional": true, "type": "standalone", "description": "Prints months with no activity observations." },
+          { "name": "LEGEND", "optional": true, "type": "standalone", "description": "Displays a legend identifying variables and statistics." },
+          { "name": "MISSING", "optional": true, "type": "standalone", "description": "Includes missing values in calendar output." }
+        ]
+      },
+      { "name": "START", "description": "Specifies the starting SAS date variable.", "arguments": [] },
+      { "name": "DUR", "description": "Specifies the duration variable for schedule calendars.", "arguments": [] },
+      { "name": "FIN", "description": "Specifies the ending SAS date variable.", "arguments": [] },
+      { "name": "VAR", "description": "Specifies activity variables to display.", "arguments": [] },
+      { "name": "SUM", "description": "Specifies variables to sum per week and month.", "arguments": [] },
+      { "name": "MEAN", "description": "Specifies variables to average per week and month.", "arguments": [] },
+      { "name": "HOLISTART", "description": "Specifies the holiday start date variable.", "arguments": [] },
+      { "name": "HOLINAME", "description": "Specifies the holiday name variable.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "FORMS",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "forms_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC FORMS",
+        "description": "Prints mailing labels, invoices, or custom rectangular forms from a SAS data set.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input SAS data set." },
+          { "name": "FILE=", "optional": true, "type": "value", "description": "Specifies an output fileref for the formatted forms." },
+          { "name": "WIDTH=", "optional": true, "type": "value", "description": "Specifies the width in characters of each form unit." },
+          { "name": "LINES=", "optional": true, "type": "value", "description": "Specifies the number of lines per form unit." },
+          { "name": "ACROSS=", "optional": true, "type": "value", "description": "Specifies the number of form units printed across the page." },
+          { "name": "DOWN=", "optional": true, "type": "value", "description": "Specifies the number of blank lines between rows of forms." },
+          { "name": "SKIP=", "optional": true, "type": "value", "description": "Specifies the number of blank lines at top of page." },
+          { "name": "BETWEEN=", "optional": true, "type": "value", "description": "Specifies spaces between adjacent form units." }
+        ]
+      },
+      { "name": "LINE", "description": "Specifies the variables printed on a given line of the form.", "arguments": [] },
+      { "name": "BY", "description": "Starts new pages for each BY group.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "EXPLODE",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "explode_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC EXPLODE",
+        "description": "Prints oversized block-letter banner messages using character patterns in listing output.",
+        "arguments": []
+      },
+      { "name": "PARMCARDS", "description": "Begins the lines of banner text to explode.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "CONVERT",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "convert_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC CONVERT",
+        "description": "Converts BMDP, OSIRIS, and SPSS system files into SAS data sets.",
+        "arguments": [
+          { "name": "OUT=", "optional": true, "type": "dataSet", "description": "Specifies the output SAS data set." },
+          { "name": "BMDP=", "optional": true, "type": "value", "description": "Specifies fileref of a BMDP save file." },
+          { "name": "OSIRIS=", "optional": true, "type": "value", "description": "Specifies fileref of an OSIRIS data file." },
+          { "name": "SPSS=", "optional": true, "type": "value", "description": "Specifies fileref of an SPSS export file." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "DBF",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "dbf_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC DBF",
+        "description": "Converts between dBASE (.dbf) files and SAS data sets.",
+        "arguments": [
+          { "name": "DB2=", "optional": true, "type": "value", "description": "Specifies a dBASE II file." },
+          { "name": "DB3=", "optional": true, "type": "value", "description": "Specifies a dBASE III file." },
+          { "name": "DB4=", "optional": true, "type": "value", "description": "Specifies a dBASE IV file." },
+          { "name": "DB5=", "optional": true, "type": "value", "description": "Specifies a dBASE V file." },
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input SAS data set to export." },
+          { "name": "OUT=", "optional": true, "type": "dataSet", "description": "Specifies the output SAS data set to create." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "DBLOAD",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "acreldb", "docsetVersion": "latest", "docsetTargetFile": "dbload_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC DBLOAD",
+        "description": "Creates and loads a DBMS table from a SAS data set or SAS/ACCESS view descriptor.",
+        "arguments": [
+          { "name": "DBMS=", "optional": false, "type": "value", "description": "Specifies the target database management system." },
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input SAS data set." },
+          { "name": "CREATE", "optional": true, "type": "standalone", "description": "Creates the target DBMS table." },
+          { "name": "LOAD", "optional": true, "type": "standalone", "description": "Loads rows into the target DBMS table." }
+        ]
+      },
+      { "name": "TABLE", "description": "Specifies the name of the DBMS table to create/load.", "arguments": [] },
+      { "name": "RENAME", "description": "Renames SAS variables as DBMS column names.", "arguments": [] },
+      { "name": "TYPE", "description": "Specifies DBMS column data types.", "arguments": [] },
+      { "name": "NULLS", "description": "Specifies whether DBMS columns allow NULL values.", "arguments": [] },
+      { "name": "LIST", "description": "Lists column mapping definitions.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "METADATA",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "lrmeta", "docsetVersion": "latest", "docsetTargetFile": "metadata_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC METADATA",
+        "description": "Submits XML requests to the SAS Metadata Server using the Open Metadata Interface.",
+        "arguments": [
+          { "name": "IN=", "optional": false, "type": "value", "description": "Specifies the fileref containing the XML metadata request." },
+          { "name": "OUT=", "optional": false, "type": "value", "description": "Specifies the fileref receiving the XML metadata response." },
+          { "name": "HEADER=", "optional": true, "type": "value", "description": "Controls XML header output (FULL or NONE)." },
+          { "name": "VERBOSE", "optional": true, "type": "standalone", "description": "Writes detailed request/response diagnostics to the log." },
+          { "name": "SERVER=", "optional": true, "type": "value", "description": "Specifies the metadata server host." },
+          { "name": "PORT=", "optional": true, "type": "value", "description": "Specifies the metadata server port." },
+          { "name": "REPOSITORY=", "optional": true, "type": "value", "description": "Specifies the metadata repository name." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "OLAP",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "olapug", "docsetVersion": "latest", "docsetTargetFile": "olap_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC OLAP",
+        "description": "Defines, builds, updates, and manages SAS OLAP cubes and aggregations.",
+        "arguments": [
+          { "name": "CUBE=", "optional": false, "type": "value", "description": "Specifies the cube name and path." },
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the detail or star-schema fact table." },
+          { "name": "PATH=", "optional": true, "type": "value", "description": "Specifies the physical cube storage path." },
+          { "name": "DELETE", "optional": true, "type": "standalone", "description": "Deletes an existing cube." },
+          { "name": "UPDATE_DISPLAY_NAMES", "optional": true, "type": "standalone", "description": "Updates caption/display names in metadata." }
+        ]
+      },
+      { "name": "METASVR", "description": "Specifies SAS Metadata Server connection parameters.", "arguments": [] },
+      { "name": "DIMENSION", "description": "Defines a cube dimension.", "arguments": [] },
+      { "name": "HIERARCHY", "description": "Defines a hierarchy within a dimension.", "arguments": [] },
+      { "name": "MEASURE", "description": "Defines a numeric measure and aggregation.", "arguments": [] },
+      { "name": "AGGREGATION", "description": "Defines a precomputed aggregation table.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "SOAP",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "soap_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC SOAP",
+        "description": "Submits SOAP XML web service requests over HTTP/HTTPS and captures responses.",
+        "arguments": [
+          { "name": "IN=", "optional": false, "type": "value", "description": "Specifies the fileref containing the SOAP request XML." },
+          { "name": "OUT=", "optional": false, "type": "value", "description": "Specifies the fileref for the SOAP response XML." },
+          { "name": "URL=", "optional": false, "type": "value", "description": "Specifies the web service endpoint URL." },
+          { "name": "SOAPACTION=", "optional": true, "type": "value", "description": "Specifies the HTTP SOAPAction header value." },
+          { "name": "WEBUSERNAME=", "optional": true, "type": "value", "description": "Specifies HTTP authentication username." },
+          { "name": "WEBPASSWORD=", "optional": true, "type": "value", "description": "Specifies HTTP authentication password." },
+          { "name": "TIMEOUT=", "optional": true, "type": "value", "description": "Specifies request timeout in seconds." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "STP",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "stpug", "docsetVersion": "latest", "docsetTargetFile": "stp_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC STP",
+        "description": "Executes SAS Stored Processes registered in metadata from a SAS program.",
+        "arguments": [
+          { "name": "PROGRAM=", "optional": false, "type": "value", "description": "Specifies the metadata path of the stored process." },
+          { "name": "CONTEXT=", "optional": true, "type": "value", "description": "Specifies the execution server context." },
+          { "name": "ODSOUT=", "optional": true, "type": "value", "description": "Specifies the fileref for ODS package/output." }
+        ]
+      },
+      { "name": "INPUTPARAM", "description": "Passes input parameter values to the stored process.", "arguments": [] },
+      { "name": "OUTPUTPARAM", "description": "Retrieves output parameters from the stored process.", "arguments": [] },
+      { "name": "INPUTDATA", "description": "Supplies input data streams/tables.", "arguments": [] },
+      { "name": "OUTPUTDATA", "description": "Captures output data streams/tables.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "PMENU",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "pmenu_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC PMENU",
+        "description": "Defines custom pull-down menus, dialog boxes, and toolbars for SAS/AF and interactive SAS windows.",
+        "arguments": [
+          { "name": "CATALOG=", "optional": false, "type": "value", "description": "Specifies the catalog to store PMENU entries." }
+        ]
+      },
+      { "name": "MENU", "description": "Names a PMENU entry to create.", "arguments": [] },
+      { "name": "ITEM", "description": "Adds a menu item or submenu.", "arguments": [] },
+      { "name": "DIALOG", "description": "Defines a custom dialog box.", "arguments": [] },
+      { "name": "SEPARATOR", "description": "Inserts a horizontal separator line in a menu.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "FSBROWSE",
+    "interactive": true,
+    "supportSiteInformation": { "docsetId": "fsproc", "docsetVersion": "latest", "docsetTargetFile": "fsbrowse_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC FSBROWSE",
+        "description": "Opens a SAS data set in full-screen read-only browse mode.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the SAS data set to browse." },
+          { "name": "SCREEN=", "optional": true, "type": "value", "description": "Specifies a custom screen entry." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "FSEDIT",
+    "interactive": true,
+    "supportSiteInformation": { "docsetId": "fsproc", "docsetVersion": "latest", "docsetTargetFile": "fsedit_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC FSEDIT",
+        "description": "Opens a SAS data set in full-screen interactive edit mode.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the SAS data set to edit." },
+          { "name": "NEW=", "optional": true, "type": "dataSet", "description": "Creates and edits a new SAS data set." },
+          { "name": "SCREEN=", "optional": true, "type": "value", "description": "Specifies a custom screen entry." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "FSVIEW",
+    "interactive": true,
+    "supportSiteInformation": { "docsetId": "fsproc", "docsetVersion": "latest", "docsetTargetFile": "fsview_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC FSVIEW",
+        "description": "Displays or edits a SAS data set in a full-screen tabular spreadsheet view.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the SAS data set to view." },
+          { "name": "MODIFY", "optional": true, "type": "standalone", "description": "Opens the data set for editing." },
+          { "name": "FORMULA=", "optional": true, "type": "value", "description": "Specifies a formula catalog entry." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "PRODUCT_STATUS",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "product_status_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC PRODUCT_STATUS",
+        "description": "Reports installed SAS products, version numbers, and maintenance levels to the SAS log.",
+        "arguments": [
+          { "name": "DETAIL", "optional": true, "type": "standalone", "description": "Displays detailed component release information." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "PRESENV",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "proc", "docsetVersion": "latest", "docsetTargetFile": "presenv_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC PRESENV",
+        "description": "Captures and saves the current SAS session environment (options, librefs, filerefs, macros) so it can be restored later.",
+        "arguments": [
+          { "name": "PERMCODE=", "optional": true, "type": "value", "description": "Specifies a fileref for generated restore code." },
+          { "name": "SASAUTOS", "optional": true, "type": "standalone", "description": "Includes autocall macro library settings." },
+          { "name": "SHOW_COMMENT", "optional": true, "type": "standalone", "description": "Includes explanatory comments in the generated code." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "FORECAST",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "etsug", "docsetVersion": "latest", "docsetTargetFile": "forecast_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC FORECAST",
+        "description": "Automatically produces univariate time-series forecasts using exponential smoothing, stepwise autoregression, or Winters methods.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input time-series data set." },
+          { "name": "OUT=", "optional": true, "type": "dataSet", "description": "Specifies the output forecast data set." },
+          { "name": "OUTEST=", "optional": true, "type": "dataSet", "description": "Specifies the output parameter estimates data set." },
+          { "name": "LEAD=", "optional": true, "type": "value", "description": "Specifies the forecast horizon (number of periods ahead)." },
+          { "name": "INTERVAL=", "optional": true, "type": "value", "description": "Specifies the time interval (DAY, MONTH, QTR, YEAR, etc.)." },
+          { "name": "METHOD=", "optional": true, "type": "value", "description": "Specifies forecasting method (EXPO, STEPAR, WINTERS, ADDWINTERS)." },
+          { "name": "SEASONS=", "optional": true, "type": "value", "description": "Specifies the seasonal cycle length." },
+          { "name": "TREND=", "optional": true, "type": "value", "description": "Specifies trend order (1=constant, 2=linear, 3=quadratic)." },
+          { "name": "ALPHA=", "optional": true, "type": "value", "description": "Specifies significance level for confidence limits." }
+        ]
+      },
+      { "name": "VAR", "description": "Specifies the numeric time-series variables to forecast.", "arguments": [] },
+      { "name": "ID", "description": "Specifies the time ID variable.", "arguments": [] },
+      { "name": "BY", "description": "Produces separate forecasts for each BY group.", "arguments": [] },
+      { "name": "WHERE", "description": "Subsets input observations.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "NLP",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "ormpug", "docsetVersion": "latest", "docsetTargetFile": "nlp_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC NLP",
+        "description": "Solves nonlinear optimization, constrained minimization/maximization, and nonlinear least-squares problems.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input data set." },
+          { "name": "OUTEST=", "optional": true, "type": "dataSet", "description": "Specifies the output parameter estimates data set." },
+          { "name": "TECH=", "optional": true, "type": "value", "description": "Specifies optimization technique (TRUREG, NEWRAP, QUANEW, CONGRA, NMSIMP, etc.)." },
+          { "name": "MAXITER=", "optional": true, "type": "value", "description": "Specifies maximum iterations." },
+          { "name": "COV=", "optional": true, "type": "value", "description": "Requests covariance matrix computation." }
+        ]
+      },
+      { "name": "MAX", "description": "Declares objective variable(s) to maximize.", "arguments": [] },
+      { "name": "MIN", "description": "Declares objective variable(s) to minimize.", "arguments": [] },
+      { "name": "LSQ", "description": "Declares residual functions for nonlinear least squares.", "arguments": [] },
+      { "name": "DECISION", "description": "Declares decision variables.", "arguments": [] },
+      { "name": "PARMS", "description": "Specifies initial parameter values.", "arguments": [] },
+      { "name": "BOUNDS", "description": "Specifies box bounds on parameters.", "arguments": [] },
+      { "name": "LINCON", "description": "Specifies linear constraints.", "arguments": [] },
+      { "name": "NLINCON", "description": "Specifies nonlinear constraints.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "NETFLOW",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "ormpug", "docsetVersion": "latest", "docsetTargetFile": "netflow_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC NETFLOW",
+        "description": "Solves minimum-cost network flow problems with optional side constraints and linear programming extensions.",
+        "arguments": [
+          { "name": "ARCDATA=", "optional": true, "type": "dataSet", "description": "Specifies the arc data set." },
+          { "name": "NODEDATA=", "optional": true, "type": "dataSet", "description": "Specifies the node supply/demand data set." },
+          { "name": "CONDATA=", "optional": true, "type": "dataSet", "description": "Specifies the side-constraint data set." },
+          { "name": "ARCOUT=", "optional": true, "type": "dataSet", "description": "Specifies the optimal arc flow output data set." },
+          { "name": "NODEOUT=", "optional": true, "type": "dataSet", "description": "Specifies the node dual output data set." },
+          { "name": "MAXIMIZE", "optional": true, "type": "standalone", "description": "Maximizes total objective rather than minimizing." }
+        ]
+      },
+      { "name": "TAIL", "description": "Specifies the tail node variable in ARCDATA=.", "arguments": [] },
+      { "name": "HEAD", "description": "Specifies the head node variable in ARCDATA=.", "arguments": [] },
+      { "name": "COST", "description": "Specifies the arc cost variable.", "arguments": [] },
+      { "name": "CAPACITY", "description": "Specifies the arc upper capacity variable.", "arguments": [] },
+      { "name": "LO", "description": "Specifies the arc lower flow bound variable.", "arguments": [] },
+      { "name": "NODE", "description": "Specifies the node name variable in NODEDATA=.", "arguments": [] },
+      { "name": "SUPDEM", "description": "Specifies the supply/demand variable.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "LP",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "ormpug", "docsetVersion": "latest", "docsetTargetFile": "lp_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC LP",
+        "description": "Solves linear, integer, and mixed-integer programming problems using the simplex and branch-and-bound algorithms.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the LP model data set." },
+          { "name": "PRIMALOUT=", "optional": true, "type": "dataSet", "description": "Specifies the primal solution output data set." },
+          { "name": "DUALOUT=", "optional": true, "type": "dataSet", "description": "Specifies the dual solution output data set." },
+          { "name": "SPARSEDATA", "optional": true, "type": "standalone", "description": "Indicates the input data set uses sparse format." },
+          { "name": "MAXIT=", "optional": true, "type": "value", "description": "Specifies maximum simplex iterations." }
+        ]
+      },
+      { "name": "VAR", "description": "Specifies decision variable columns in dense format.", "arguments": [] },
+      { "name": "TYPE", "description": "Specifies the row type variable.", "arguments": [] },
+      { "name": "RHS", "description": "Specifies the right-hand-side variable.", "arguments": [] },
+      { "name": "ID", "description": "Specifies the row identifier variable.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "INTPOINT",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "ormpug", "docsetVersion": "latest", "docsetTargetFile": "intpoint_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC INTPOINT",
+        "description": "Solves large-scale linear programs and network flow problems using an interior-point algorithm.",
+        "arguments": [
+          { "name": "ARCDATA=", "optional": true, "type": "dataSet", "description": "Specifies the arc input data set." },
+          { "name": "NODEDATA=", "optional": true, "type": "dataSet", "description": "Specifies the node supply/demand data set." },
+          { "name": "CONDATA=", "optional": true, "type": "dataSet", "description": "Specifies the constraint input data set." },
+          { "name": "ARCOUT=", "optional": true, "type": "dataSet", "description": "Specifies the optimal arc flow output data set." },
+          { "name": "CONOUT=", "optional": true, "type": "dataSet", "description": "Specifies the optimal constraint output data set." }
+        ]
+      },
+      { "name": "TAIL", "description": "Specifies tail node variable.", "arguments": [] },
+      { "name": "HEAD", "description": "Specifies head node variable.", "arguments": [] },
+      { "name": "COST", "description": "Specifies arc cost variable.", "arguments": [] },
+      { "name": "CAPACITY", "description": "Specifies arc capacity variable.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "ISHIKAWA",
+    "interactive": true,
+    "supportSiteInformation": { "docsetId": "qcug", "docsetVersion": "latest", "docsetTargetFile": "ishikawa_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC ISHIKAWA",
+        "description": "Creates and edits cause-and-effect (fishbone/Ishikawa) diagrams interactively for quality control analysis.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies an existing Ishikawa diagram data set." },
+          { "name": "OUT=", "optional": true, "type": "dataSet", "description": "Specifies an output data set for the diagram." },
+          { "name": "GOUT=", "optional": true, "type": "value", "description": "Specifies the graphics output catalog." }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "TCALIS",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "statug", "docsetVersion": "latest", "docsetTargetFile": "tcalis_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC TCALIS",
+        "description": "Legacy structural equation modeling (SEM) and path analysis procedure (superseded by PROC CALIS).",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input data set." },
+          { "name": "OUTSTAT=", "optional": true, "type": "dataSet", "description": "Specifies output statistics data set." },
+          { "name": "METHOD=", "optional": true, "type": "value", "description": "Specifies estimation method (ML, GLS, ULS, FIML)." }
+        ]
+      },
+      { "name": "LINEQS", "description": "Specifies structural equations.", "arguments": [] },
+      { "name": "PATH", "description": "Specifies directional path model relationships.", "arguments": [] },
+      { "name": "COV", "description": "Specifies covariance/variance parameters.", "arguments": [] },
+      { "name": "VAR", "description": "Specifies observed variables.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "HPLSO",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "casopt", "docsetVersion": "latest", "docsetTargetFile": "hplso_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC HPLSO",
+        "description": "Performs high-performance hybrid local search optimization for mixed-integer black-box problems.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input data set." },
+          { "name": "MAXEVAL=", "optional": true, "type": "value", "description": "Specifies maximum objective evaluations." },
+          { "name": "MAXTIME=", "optional": true, "type": "value", "description": "Specifies maximum solve time in seconds." }
+        ]
+      },
+      { "name": "PERFORMANCE", "description": "Specifies threading and distributed execution options.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "HPNLIN",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "stathpug", "docsetVersion": "latest", "docsetTargetFile": "hpnlin_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC HPNLIN",
+        "description": "Fits nonlinear regression models in high-performance multi-threaded mode.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input data set." },
+          { "name": "METHOD=", "optional": true, "type": "value", "description": "Specifies the iterative estimation method (GAUSS, NEWTON, MARQUARDT)." },
+          { "name": "OUTEST=", "optional": true, "type": "dataSet", "description": "Specifies the output parameter estimates data set." }
+        ]
+      },
+      { "name": "PARAMETERS", "description": "Specifies model parameters and starting values.", "arguments": [] },
+      { "name": "MODEL", "description": "Specifies the nonlinear regression equation.", "arguments": [] },
+      { "name": "OUTPUT", "description": "Creates an output data set with predicted values and residuals.", "arguments": [] },
+      { "name": "PERFORMANCE", "description": "Specifies parallel execution options.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "HPTMINE",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "tmhpug", "docsetVersion": "latest", "docsetTargetFile": "hptmine_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC HPTMINE",
+        "description": "Performs high-performance text parsing, term-by-document matrix creation, and SVD topic modeling.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input text corpus data set." }
+        ]
+      },
+      { "name": "DOC_ID", "description": "Specifies the unique document identifier variable.", "arguments": [] },
+      { "name": "VARIABLES", "description": "Specifies the text variable(s) to parse.", "arguments": [] },
+      { "name": "PARSE", "description": "Controls tokenization, stemming, tagging, and stop lists.", "arguments": [] },
+      { "name": "SVD", "description": "Controls singular value decomposition and topic extraction.", "arguments": [] },
+      { "name": "PERFORMANCE", "description": "Specifies parallel execution options.", "arguments": [] }
+    ]
+  },
+  {
+    "name": "HPTMSCORE",
+    "interactive": false,
+    "supportSiteInformation": { "docsetId": "tmhpug", "docsetVersion": "latest", "docsetTargetFile": "hptmscore_toc.htm" },
+    "statements": [
+      {
+        "name": "PROC HPTMSCORE",
+        "description": "Scores new documents using text parsing and SVD models produced by PROC HPTMINE.",
+        "arguments": [
+          { "name": "DATA=", "optional": true, "type": "dataSet", "description": "Specifies the input data set of documents to score." },
+          { "name": "TERMS=", "optional": true, "type": "dataSet", "description": "Specifies the terms table from PROC HPTMINE." },
+          { "name": "CONFIG=", "optional": true, "type": "dataSet", "description": "Specifies the configuration table from PROC HPTMINE." },
+          { "name": "SVDU=", "optional": true, "type": "dataSet", "description": "Specifies the SVD U matrix data set." },
+          { "name": "SVDS=", "optional": true, "type": "dataSet", "description": "Specifies the SVD S vector data set." },
+          { "name": "OUTDOCPRO=", "optional": true, "type": "dataSet", "description": "Specifies the scored document projection output data set." }
+        ]
+      },
+      { "name": "DOC_ID", "description": "Specifies the document identifier variable.", "arguments": [] },
+      { "name": "VARIABLES", "description": "Specifies the text variable(s) to score.", "arguments": [] },
+      { "name": "PERFORMANCE", "description": "Specifies parallel execution options.", "arguments": [] }
+    ]
+  }
+]

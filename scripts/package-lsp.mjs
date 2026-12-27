@@ -143,6 +143,7 @@ function main() {
   assertDir(path.join(dataDir, "pubsdata"));
   assertFile(path.join(dataDir, "proc-options.generated.json"));
   assertFile(path.join(dataDir, "proc-options-overlay.json"));
+  assertFile(path.join(dataDir, "procedures-overlay.json"));
   assertFile(path.join(dataDir, "LICENSE.apache"));
   assertFile(path.join(dataDir, "README.md"));
   assertDir(webTreeSitterDir);
@@ -184,6 +185,10 @@ function main() {
     {
       archivePath: "src/data/proc-options-overlay.json",
       data: fs.readFileSync(path.join(dataDir, "proc-options-overlay.json")),
+    },
+    {
+      archivePath: "src/data/procedures-overlay.json",
+      data: fs.readFileSync(path.join(dataDir, "procedures-overlay.json")),
     },
     {
       archivePath: "src/data/LICENSE.apache",

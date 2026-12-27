@@ -310,6 +310,54 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     }
   }
 
+  // Stage 10 overlay: procedures missing from pubsdata (or extra interactive statements).
+  const overlayProcPath = path.join(root, "procedures-overlay.json");
+  if (fs.existsSync(overlayProcPath)) {
+    const overlayProcs = readJSON<PubsdataProcedureFile[]>(overlayProcPath);
+    for (const doc of overlayProcs) {
+      const name = doc.name?.toUpperCase();
+      if (!name) continue;
+      const existing = pubsdataProcedures.get(name);
+      if (!existing) {
+        pubsdataProcedures.set(name, doc);
+      } else {
+        const mergedStmts = [...(existing.statements ?? [])];
+        const stmtMap = new Map(
+          mergedStmts.map(s => [(s.name ?? "").toUpperCase(), s]),
+        );
+        for (const s of doc.statements ?? []) {
+          const sk = (s.name ?? "").toUpperCase();
+          if (!sk) continue;
+          const curStmt = stmtMap.get(sk);
+          if (!curStmt) {
+            mergedStmts.push(s);
+            stmtMap.set(sk, s);
+          } else {
+            const existingArgs = new Set(
+              (curStmt.arguments ?? []).map(a => (a.name ?? "").toUpperCase()),
+            );
+            const mergedArgs = [...(curStmt.arguments ?? [])];
+            for (const a of s.arguments ?? []) {
+              const ak = (a.name ?? "").toUpperCase();
+              if (ak && !existingArgs.has(ak)) {
+                mergedArgs.push(a);
+                existingArgs.add(ak);
+              }
+            }
+            curStmt.arguments = mergedArgs;
+          }
+        }
+        pubsdataProcedures.set(name, {
+          ...existing,
+          interactive: existing.interactive || doc.interactive,
+          supportSiteInformation:
+            existing.supportSiteInformation ?? doc.supportSiteInformation,
+          statements: mergedStmts,
+        });
+      }
+    }
+  }
+
   // pubsdata statements: 4 files, each a bare array.
   const pubsdataStatements = new Map<string, PubsdataStatement>();
   for (const rel of [

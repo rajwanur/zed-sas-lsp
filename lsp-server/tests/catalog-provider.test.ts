@@ -271,4 +271,34 @@ describe("catalog-provider — pinned regression entries", () => {
     expect(sg!.has("LAYOUT OVERLAY")).toBe(true);
     expect(sg!.has("SERIESPLOT")).toBe(true);
   });
+
+  it("loads Stage 10 upstream v1.22.0 parity & procedures-overlay.json while preserving Help URLs", () => {
+    const data = freshLoad();
+    for (const proc of [
+      "HYPERTUNE", "QRUN", "R",
+      "GPRINT", "GKEYMAP", "GTESTIT", "GAREABAR", "GIMPORT", "SGDESIGN", "GDEVICE",
+      "PLOT", "CHART", "TIMEPLOT", "CALENDAR", "FORMS", "EXPLODE", "CONVERT",
+      "DBF", "DBLOAD", "METADATA", "OLAP", "SOAP", "STP", "PMENU",
+      "FSBROWSE", "FSEDIT", "FSVIEW", "PRODUCT_STATUS", "PRESENV",
+      "FORECAST", "NLP", "NETFLOW", "LP", "INTPOINT", "ISHIKAWA",
+      "TCALIS", "HPLSO", "HPNLIN", "HPTMINE", "HPTMSCORE",
+    ]) {
+      expect(data.pubsdataProcedures.has(proc), `missing proc ${proc}`).toBe(true);
+    }
+    expect(data.pubsdataFunctions.has("SUBSTR")).toBe(true);
+    expect(data.pubsdataProcedures.get("ERUPSERT")?.statements?.some(s => s.name?.toUpperCase() === "DELETEDOCUMENTLINK")).toBe(true);
+    expect(data.pubsdataProcedures.get("OPTGRAPH")?.statements?.some(s => s.name?.toUpperCase() === "NETFLOW_MINCOST")).toBe(true);
+    expect(data.interactiveProcs.has("GDEVICE")).toBe(true);
+    expect(data.interactiveProcs.has("PLOT")).toBe(true);
+
+    // Ensure all 415+ existing top-level supportSiteInformation Help URLs are preserved.
+    let ssiCount = 0;
+    for (const doc of data.pubsdataProcedures.values()) {
+      if (doc.supportSiteInformation?.docsetTargetFile) ssiCount++;
+    }
+    expect(ssiCount).toBeGreaterThanOrEqual(415);
+
+    const gprint = data.pubsdataProcedures.get("GPRINT");
+    expect(gprint?.statements?.[0]?.arguments?.some(a => a.name === "FILEREF=")).toBe(true);
+  });
 });
