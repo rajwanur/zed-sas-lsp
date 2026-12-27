@@ -1,6 +1,6 @@
 {
   "name": "sas-lsp-server",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "LSP server for SAS language diagnostics, navigation, and completion",
   "license": "MIT",
   "repository": {
@@ -17,6 +17,10 @@
     "src/data/pubsdata",
     "src/data/proc-options.generated.json",
     "src/data/proc-options-overlay.json",
+    "src/data/procedures-overlay.json",
+    "src/data/extensions-overlay.json",
+    "src/data/iml-catalog.json",
+    "src/data/ods-suboptions-overlay.json",
     "src/data/LICENSE.apache",
     "src/data/README.md"
   ],

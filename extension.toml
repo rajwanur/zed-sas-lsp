@@ -1,7 +1,7 @@
 id = "sas"
 name = "SAS Language Support"
 description = "Syntax highlighting, code navigation, and intelligence for SAS programs"
-version = "0.2.1"
+version = "0.3.0"
 schema_version = 1
 authors = ["Rajwanur Rahman <rajwanur@gmail.com>"]
 repository = "https://github.com/rajwanur/zed-sas-lsp"
@@ -21,4 +21,4 @@ languages = ["SAS"]
 
 [grammars.sas]
 repository = "https://github.com/rajwanur/tree-sitter-sas"
-commit = "85e22f06d946bfcf9e566e73d1d8b34e587df0c0"
+commit = "970b730bbf66882396d143467b4fe195c3fc4ca0"

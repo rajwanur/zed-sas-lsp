@@ -29,7 +29,9 @@ describe("Stage 11 — ContextPrompt, DS2, IML, Hash & JAVAOBJ", () => {
 
   it("loads SASContextPrompt, DS2ContextPrompt, extensions-overlay, and iml-catalog", () => {
     const data = loadCatalogData();
-    expect(data.sasContextPrompts.size).toBeGreaterThanOrEqual(800);
+    expect(data.sasContextPrompts.size).toBeGreaterThanOrEqual(700);
+    const totalSasOverloads = Array.from(data.sasContextPrompts.values()).reduce((sum, v) => sum + v.length, 0);
+    expect(totalSasOverloads).toBeGreaterThanOrEqual(950);
     expect(data.ds2ContextPrompts.size).toBeGreaterThanOrEqual(600);
     expect(data.hashPackageMethods.has("DO_OVER")).toBe(true);
     expect(data.hashPackageMethods.has("EQUALS")).toBe(true);

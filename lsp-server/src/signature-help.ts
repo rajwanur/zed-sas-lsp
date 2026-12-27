@@ -37,8 +37,12 @@ export function handleSignatureHelp(
   let parenCol = -1;
   let depth = 0;
 
+  // Mask characters inside quoted strings (preserving length) so parens/commas
+  // inside string literals like catx(", ", a, b) are ignored accurately.
+  const maskedLines = maskQuotedStrings(lines);
+
   for (let l = lineIdx; l >= 0 && l >= lineIdx - 10; l--) {
-    const line = lines[l] || "";
+    const line = maskedLines[l] || "";
     const startCol = l === lineIdx ? colIdx - 1 : line.length - 1;
 
     for (let c = startCol; c >= 0; c--) {
@@ -63,12 +67,38 @@ export function handleSignatureHelp(
   const extracted = extractFunctionNameBeforeParen(parenLineText, parenCol);
   if (!extracted) return null;
 
-  const activeParam = computeActiveParameter(lines, parenLine, parenCol, position);
+  const activeParam = computeActiveParameter(maskedLines, parenLine, parenCol, position);
   const { name, isMacro, isCall, isMethod } = extracted;
   const upper = name.toUpperCase();
   const data = loadCatalogData();
 
+  // Special handling for %sysfunc(fn(...), format) / %qsysfunc(fn(...), format)
+  if (isMacro && (upper === "SYSFUNC" || upper === "QSYSFUNC") && activeParam >= 1) {
+    return {
+      signatures: [
+        {
+          label: `%${upper}(function(argument-1, ...), <format>)`,
+          documentation: `Executes a SAS function in the macro processor and optionally formats the result with a SAS format.`,
+          parameters: [
+            ParameterInformation.create("function(args)", "SAS function call to execute."),
+            ParameterInformation.create("format?", "Optional SAS format applied to the return value (e.g. BEST12., DATE9.)."),
+          ],
+        },
+      ],
+      activeSignature: 0,
+      activeParameter: Math.min(activeParam, 1),
+    };
+  }
+
   if (isCall) {
+    if (symbolIndex) {
+      const fcmpSub = symbolIndex
+        .lookup(name)
+        .find(e => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
+      if (fcmpSub) {
+        return buildFcmpSignatureHelp(fcmpSub, activeParam, true);
+      }
+    }
     const callOverlay = CALL_ROUTINE_SIGNATURES[upper];
     if (callOverlay) {
       const routineHelp = data.callRoutines.get(upper);
@@ -195,6 +225,16 @@ export function handleSignatureHelp(
     return null;
   }
 
+  // User-defined PROC FCMP functions
+  if (symbolIndex) {
+    const fcmpEntry = symbolIndex
+      .lookup(name)
+      .find(e => e.kind === SYMBOL_KINDS.FCMP_FUNCTION);
+    if (fcmpEntry) {
+      return buildFcmpSignatureHelp(fcmpEntry, activeParam, false);
+    }
+  }
+
   // Standard SAS function lookup (overlay catalog first, enriched with pubsdata args/forms)
   const entry = FUNCTION_CATALOG[upper];
   const pubFn = data.pubsdataFunctions.get(upper);
@@ -272,6 +312,58 @@ export function handleSignatureHelp(
   }
 
   return null;
+}
+
+function maskQuotedStrings(lines: string[]): string[] {
+  let quote: string | null = null;
+  const out: string[] = [];
+  for (const line of lines) {
+    let masked = "";
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (quote) {
+        if (ch === quote) {
+          if (line[i + 1] === quote) {
+            masked += "  ";
+            i++;
+          } else {
+            quote = null;
+            masked += ch;
+          }
+        } else {
+          masked += " ";
+        }
+      } else if (ch === "'" || ch === '"') {
+        quote = ch;
+        masked += ch;
+      } else {
+        masked += ch;
+      }
+    }
+    out.push(masked);
+  }
+  return out;
+}
+
+function buildFcmpSignatureHelp(
+  entry: NonNullable<ReturnType<SymbolIndex["lookup"]>[number]>,
+  activeParam: number,
+  isCall: boolean,
+): SignatureHelp {
+  const params = (entry.params ?? []).map(p => ParameterInformation.create(p.name));
+  const paramNames = (entry.params ?? []).map(p => p.name);
+  const prefix = isCall ? "CALL " : "";
+  return {
+    signatures: [
+      {
+        label: `${prefix}${entry.name}(${paramNames.join(", ")})`,
+        documentation: `User-defined PROC FCMP ${entry.scope} (${entry.uri}:${entry.range.start.line + 1})`,
+        parameters: params,
+      },
+    ],
+    activeSignature: 0,
+    activeParameter: params.length > 0 ? Math.min(activeParam, params.length - 1) : 0,
+  };
 }
 
 function isInsideProc(lines: string[], fromLine: number, targetProc: string): boolean {

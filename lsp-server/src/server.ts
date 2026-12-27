@@ -23,6 +23,11 @@ import {
   handleDocumentHighlight,
 } from "./navigation.js";
 import { handleFoldingRanges } from "./folding.js";
+import { handleDocumentLinks } from "./document-links.js";
+import {
+  handleSemanticTokensFull,
+  SEMANTIC_TOKENS_LEGEND,
+} from "./semantic-tokens.js";
 import { customMacroRegistry } from "./custom-macros.js";
 import { handleCompletion, handleResolve } from "./completion.js";
 import { handleSignatureHelp } from "./signature-help.js";
@@ -95,6 +100,13 @@ connection.onInitialize(async (params: InitializeParams) => {
         triggerCharacters: ["(", ","],
       },
       hoverProvider: true,
+      documentLinkProvider: {
+        resolveProvider: false,
+      },
+      semanticTokensProvider: {
+        legend: SEMANTIC_TOKENS_LEGEND,
+        full: true,
+      },
       documentFormattingProvider: true,
       documentRangeFormattingProvider: true,
       documentOnTypeFormattingProvider: {
@@ -180,6 +192,14 @@ connection.onDocumentOnTypeFormatting((params) =>
 
 connection.onHover((params) =>
   handleHover(params, symbolIndex, documents, parser!)
+);
+
+connection.onDocumentLinks((params) =>
+  handleDocumentLinks(params, documents, parser!, rootUri)
+);
+
+connection.languages.semanticTokens.on((params) =>
+  handleSemanticTokensFull(params, documents, parser!, symbolIndex)
 );
 
 connection.onDidChangeWatchedFiles(async (params) => {
