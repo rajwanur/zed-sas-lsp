@@ -140,4 +140,107 @@ describe("Syntax error diagnostics (DIAG-01)", () => {
       expect(diags.length).toBeGreaterThan(0);
     });
   });
+
+  describe("Production CSR macro and SQL syntax fixes", () => {
+    it("reports no errors for informat modifiers ? and ?? and scientific notation", () => {
+      const code = `data work.a;
+  date = input(scan(acstdtc, 1, 'T'), ?? e8601da.);
+  num = input(x, ? best32.);
+  eps = round(ratio, 1e-12);
+  big = 2.5E+3;
+run;
+`;
+      expect(getDiagnostics(code)).toHaveLength(0);
+    });
+
+    it("reports no errors for compound macro names and dotted macro refs", () => {
+      const code = `%macro m(s=38, inae=AE_01, cols=a b);
+  %let ok&pi. = 0;
+  proc sql noprint;
+    select count(*) into :ok&pi. from inv_adsl;
+    create table c as select * from t1 m join t2 q on coalesce(m.%scan(&cols., &i.), -1) eq -1;
+  quit;
+  data out;
+    label &&sumtrtv&sci. = "x";
+  run;
+  proc report data=out;
+    column &&sumtrtv&sci.;
+    define &&sumtrtv&sci. / display;
+  run;
+  proc contents data=source&s..&inae. short;
+  run;
+%mend m;
+`;
+      expect(getDiagnostics(code)).toHaveLength(0);
+    });
+
+    it("reports no errors for length variable ranges", () => {
+      const code = `data work.r;
+  length _r1-_r5 $60 ctxt1-ctxt3 $200;
+run;
+`;
+      expect(getDiagnostics(code)).toHaveLength(0);
+    });
+
+    it("reports no errors for SQL CASE/EXISTS in expressions, dataset options, and subquery set ops", () => {
+      const code = `proc sql noprint;
+  select max(case when x eq 1 then y else ' ' end) as m,
+         count(distinct case when z eq 1 then id else ' ' end) as n,
+         sum(case when s eq "Pos" then 1 else 0 end) as k,
+         case when exists (select 1 from t) then 'Y' else 'N' end as e
+  from &inadsl. (where=(strip(studyid) ne ' '))
+       join &inlib..SV_02_001 (keep=project subject) s on 1=1
+       left join (select a from t1 union all select a from t2) u on 1=1
+       left join (select id from a except select id from b) d on 1=1;
+quit;
+`;
+      expect(getDiagnostics(code)).toHaveLength(0);
+    });
+
+    it("reports no errors for inline %if/%else/%do/%end in DATA, PROC, and SQL statements", () => {
+      const code = `%macro inline_t;
+  data work.a;
+    set ds (keep=a b %if &has_visit. %then visit;);
+    set &outlib..&outds.
+      %if %length(&col_ren_list.) gt 0 %then (rename=(&col_ren_list.));
+    ;
+    if ord3 in (%if &m. eq N %then 1, 2; %else 1, 2, 3;)
+      %if &f. eq 1 %then and x gt 0;
+    then y = 1;
+  run;
+
+  proc means data=work.a;
+    class %if &has_a. %then a; b;
+    var x %if &has_y. %then y;;
+  run;
+
+  proc sql noprint;
+    select a,
+           %if &has_t. %then b.t as t,;
+           %else . as t,;
+           %if &mode. eq A %then abs(x - y);
+           %else abs(x - z);
+           as dist
+    from t1 m
+         %if &has_t. %then left join t2 b on m.id eq b.id;
+         left join t3 q on %do i = 1 %to 2;
+                             %if &i. gt 1 %then and;
+                             coalesce(m.%scan(&cols., &i.), -1) eq coalesce(q.%scan(&cols., &i.), -1)
+                           %end;
+    where m.id ne ' '
+      %if &mode. eq A %then %do;
+        and m.x gt 0
+      %end;
+    ;
+  quit;
+%mend inline_t;
+`;
+      expect(getDiagnostics(code)).toHaveLength(0);
+    });
+
+    it("still flags a genuine missing comma in SQL SELECT", () => {
+      const diags = getDiagnostics("proc sql;\n  select a b, c from t;\nquit;\n");
+      expect(diags.length).toBeGreaterThan(0);
+    });
+  });
 });

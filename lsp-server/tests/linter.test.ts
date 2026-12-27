@@ -873,5 +873,26 @@ run;
       const sameFileDiags = lintSemantic(sameTree!.rootNode, sameFileCode, sameIndex, { uri: uriA });
       expect(sameFileDiags.filter(d => d.code === "sas.semantic.duplicate-macro").length).toBe(2);
     });
+
+    it("does NOT emit undeclared-variable or implicit-global-let for dynamic %let ok&pi. and into :ok&pi.", () => {
+      const code = `%macro dyn_let(n=3);
+  %local pi;
+  %do pi = 1 %to &n.;
+    %let ok&pi. = 0;
+  %end;
+  proc sql noprint;
+    %do pi = 1 %to &n.;
+      select count(*) into :ok&pi. from inv_adsl;
+    %end;
+  quit;
+%mend dyn_let;
+`;
+      const tree = parser.parse(code);
+      const diags = lintSemantic(tree!.rootNode, code, undefined, {
+        rulesConfig: { "implicit-global-let": "warning" },
+      });
+      expect(diags.filter(d => d.code === "sas.semantic.undeclared-variable")).toEqual([]);
+      expect(diags.filter(d => d.code === "sas.semantic.implicit-global-let")).toEqual([]);
+    });
   });
 });

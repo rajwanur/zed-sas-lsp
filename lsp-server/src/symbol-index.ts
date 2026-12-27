@@ -587,7 +587,7 @@ function extractSymbols(rootNode: SyntaxNode, uri: string, sourceText?: string):
   for (const stmt of letStmts) {
     if (!isInsideMacro(stmt)) {
       const nameNode = stmt.childForFieldName("name");
-      if (nameNode) {
+      if (nameNode && nameNode.type === NODE_TYPES.identifier) {
         entries.push({
           name: nameNode.text,
           kind: SYMBOL_KINDS.VARIABLE,

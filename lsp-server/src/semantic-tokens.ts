@@ -170,7 +170,7 @@ function collectRawSemanticTokens(
   // 2. Macro variable declarations (%LET, %LOCAL, %GLOBAL) and references (&var)
   for (const letStmt of findNodesByType(rootNode, NODE_TYPES.macro_let_statement)) {
     const nameNode = letStmt.childForFieldName("name");
-    if (!nameNode) continue;
+    if (!nameNode || nameNode.type !== NODE_TYPES.identifier) continue;
     let isInsideMac = false;
     let p = letStmt.parent;
     while (p) {

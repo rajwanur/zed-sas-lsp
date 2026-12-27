@@ -23012,7 +23012,7 @@ function collectDeclarations(container, scope, globalScope, isGlobalContainer) {
   walkExcludingNestedMacros(container, (node) => {
     if (node.type === NODE_TYPES.macro_let_statement) {
       const nameNode = node.childForFieldName("name");
-      if (nameNode) scope.declareVar(nameNode.text);
+      if (nameNode && nameNode.type === NODE_TYPES.identifier) scope.declareVar(nameNode.text);
       return;
     }
     if (node.type === NODE_TYPES.macro_local_statement) {
@@ -23766,7 +23766,7 @@ var implicitGlobalLetRule = {
       walkExcludingNestedMacros(mac, (n) => {
         if (n.type !== NODE_TYPES.macro_let_statement) return;
         const nameNode = n.childForFieldName("name");
-        if (!nameNode) return;
+        if (!nameNode || nameNode.type !== NODE_TYPES.identifier) return;
         if (declared.has(nameNode.text.toLowerCase())) return;
         declared.add(nameNode.text.toLowerCase());
         diagnostics.push({
@@ -26235,7 +26235,7 @@ function extractSymbols(rootNode, uri, sourceText) {
   for (const stmt of letStmts) {
     if (!isInsideMacro(stmt)) {
       const nameNode = stmt.childForFieldName("name");
-      if (nameNode) {
+      if (nameNode && nameNode.type === NODE_TYPES.identifier) {
         entries.push({
           name: nameNode.text,
           kind: SYMBOL_KINDS.VARIABLE,
@@ -29401,7 +29401,7 @@ function collectRawSemanticTokens(rootNode, symbolIndex3, filterRange) {
   }
   for (const letStmt of findNodesByType(rootNode, NODE_TYPES.macro_let_statement)) {
     const nameNode = letStmt.childForFieldName("name");
-    if (!nameNode) continue;
+    if (!nameNode || nameNode.type !== NODE_TYPES.identifier) continue;
     let isInsideMac = false;
     let p = letStmt.parent;
     while (p) {

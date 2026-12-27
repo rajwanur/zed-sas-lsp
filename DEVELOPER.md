@@ -105,7 +105,7 @@ Catalog size loaded by [`catalogs.ts`](lsp-server/src/catalogs.ts): 197 keywords
 cd lsp-server
 bun install --frozen-lockfile
 bun run check
-bun run test           # 30 suites, 485 tests
+bun run test           # 30 suites, 492 tests
 bun run build
 bun run package        # creates ../sas-lsp-server.tar.gz
 
@@ -117,7 +117,7 @@ cargo build --target wasm32-wasip2 --release
 # Grammar generation and corpus suite (when changing grammar rules)
 cd grammars/sas
 npx tree-sitter generate
-CC=gcc npx tree-sitter test     # 273/273 passing
+CC=gcc npx tree-sitter test     # 283/283 passing
 npx tree-sitter build --wasm
 ```
 
@@ -126,7 +126,7 @@ npx tree-sitter build --wasm
 Follow these steps whenever modifying [`grammars/sas/`](https://github.com/rajwanur/tree-sitter-sas) or [`languages/sas/*.scm`](languages/sas/highlights.scm):
 
 1. Make grammar changes in `grammars/sas/` (`grammar.js` or `src/scanner.c`) and add corpus cases under `grammars/sas/test/corpus/`.
-2. Run `npx tree-sitter generate`, `CC=gcc npx tree-sitter test` (verify 273/273+ pass), and `npx tree-sitter build --wasm`.
+2. Run `npx tree-sitter generate`, `CC=gcc npx tree-sitter test` (verify 283/283+ pass), and `npx tree-sitter build --wasm`.
 3. Copy `grammars/sas/tree-sitter-sas.wasm` to `lsp-server/grammars/tree-sitter-sas.wasm`.
 4. Commit in `grammars/sas/` (excluding temporary `.ts-cache/` or `log.html`) and push to `origin main`, then set `[grammars.sas].commit` in [`extension.toml`](extension.toml) to that commit hash.
 5. Delete any cached `grammars/sas.wasm` so Zed compiles the new commit instead of reusing the old native parser.

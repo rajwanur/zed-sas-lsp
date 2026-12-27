@@ -145,7 +145,7 @@ function collectDeclarations(
   walkExcludingNestedMacros(container, (node) => {
     if (node.type === NODE_TYPES.macro_let_statement) {
       const nameNode = node.childForFieldName("name");
-      if (nameNode) scope.declareVar(nameNode.text);
+      if (nameNode && nameNode.type === NODE_TYPES.identifier) scope.declareVar(nameNode.text);
       return;
     }
 
@@ -1023,7 +1023,7 @@ const implicitGlobalLetRule: LintRule = {
       walkExcludingNestedMacros(mac, (n) => {
         if (n.type !== NODE_TYPES.macro_let_statement) return;
         const nameNode = n.childForFieldName("name");
-        if (!nameNode) return;
+        if (!nameNode || nameNode.type !== NODE_TYPES.identifier) return;
         if (declared.has(nameNode.text.toLowerCase())) return;
         declared.add(nameNode.text.toLowerCase());
         diagnostics.push({
