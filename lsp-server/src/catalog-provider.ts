@@ -147,6 +147,15 @@ interface ImlCatalogFile {
   statements?: Array<{ name: string; description: string }>;
 }
 
+interface OdsSuboptionsOverlayFile {
+  destinations?: Array<{
+    name: string;
+    description: string;
+    options?: Array<{ name: string; description: string }>;
+  }>;
+  optionsSuboptions?: Record<string, Array<{ name: string; description: string }>>;
+}
+
 /** Upstream SAS Help Center link metadata present in pubsdata JSON. */
 export interface SupportSiteInformation {
   docsetId?: string;
@@ -263,6 +272,7 @@ export interface LoadedCatalogData {
   imlFunctions: Map<string, { syntax: string; description: string }>;
   imlCallRoutines: Map<string, { syntax: string; description: string }>;
   imlStatements: Map<string, string>;
+  odsOptionsSuboptions: Map<string, Array<{ name: string; description: string }>>;
   armMacros: Map<string, string>; // SASARMMacros.json
   macroDefOptions: Map<string, ServerOptionEntry>; // MacroDefinitionOptions.json
   odsTagsets: Map<string, string>; // ODS_Tagsets.json
@@ -680,6 +690,40 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     }
   }
 
+  // Stage 12: ods-suboptions-overlay.json (ODS destinations + OPTIONS(...) sub-options).
+  const odsOptionsSuboptions = new Map<string, Array<{ name: string; description: string }>>();
+  const odsOverlayPath = path.join(root, "ods-suboptions-overlay.json");
+  if (fs.existsSync(odsOverlayPath)) {
+    const odsOv = readJSON<OdsSuboptionsOverlayFile>(odsOverlayPath);
+    const sdOds = serverDataProcedures.get("ODS") ?? new Map<string, ServerProcedureStatement>();
+    for (const dest of odsOv.destinations ?? []) {
+      const key = `ODS ${dest.name.toUpperCase()}`;
+      const existing = sdOds.get(key);
+      const optMap = existing?.options ?? new Map<string, ServerOptionEntry>();
+      for (const opt of dest.options ?? []) {
+        const oKey = opt.name.replace(/=+$/, "").toUpperCase();
+        if (oKey && !optMap.has(oKey)) {
+          optMap.set(oKey, {
+            name: opt.name,
+            aliases: [],
+            help: opt.description,
+            values: [],
+            subOptions: [],
+          });
+        }
+      }
+      sdOds.set(key, {
+        name: existing?.name ?? key,
+        help: existing?.help || dest.description,
+        options: optMap,
+      });
+    }
+    serverDataProcedures.set("ODS", sdOds);
+    for (const [dest, opts] of Object.entries(odsOv.optionsSuboptions ?? {})) {
+      odsOptionsSuboptions.set(dest.toUpperCase(), opts);
+    }
+  }
+
   const loaded: LoadedCatalogData = {
     procedures: indexServerData("SASProcedures.json"),
     functions: indexServerData("SASFunctions.json"),
@@ -705,6 +749,7 @@ export function loadCatalogData(dataRootOverride?: string): LoadedCatalogData {
     imlFunctions,
     imlCallRoutines,
     imlStatements,
+    odsOptionsSuboptions,
     armMacros: indexServerData("SASARMMacros.json"),
     macroDefOptions,
     odsTagsets: indexServerData("ODS_Tagsets.json"),

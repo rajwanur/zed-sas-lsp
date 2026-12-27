@@ -113,6 +113,8 @@ export function handleCompletion(
     odsDest,
     styleContext,
     isDataSetOptionContext,
+    doc,
+    params.position,
   );
 }
 
@@ -785,6 +787,8 @@ function getDefaultCompletions(
   odsDest?: string,
   styleContext?: StyleContext,
   isDataSetOptionContext?: boolean,
+  doc?: TextDocument,
+  position?: { line: number; character: number },
 ): CompletionItem[] {
   const items: CompletionItem[] = [];
 
@@ -828,6 +832,8 @@ function getDefaultCompletions(
     odsDest,
     styleContext,
     isDataSetOptionContext,
+    doc,
+    position,
   );
   return items;
 }
@@ -842,6 +848,8 @@ function appendZoneStatements(
   odsDest?: string,
   styleContext?: StyleContext,
   isDataSetOptionContext?: boolean,
+  doc?: TextDocument,
+  position?: { line: number; character: number },
 ): void {
   const data = loadCatalogData();
   const byKey = new Map<string, CompletionItem>();
@@ -1045,6 +1053,22 @@ function appendZoneStatements(
   }
 
   if (odsDest) {
+    const linePrefix = doc && position
+      ? getLineText(doc, position).slice(0, position.character)
+      : "";
+    if (/\boptions\s*\([^)]*$/i.test(linePrefix)) {
+      const subOpts = data.odsOptionsSuboptions.get(odsDest.toUpperCase());
+      if (subOpts) {
+        for (const sub of subOpts) {
+          addItem({
+            label: sub.name,
+            kind: CompletionItemKind.Property,
+            detail: sub.description,
+            data: { type: "ods_suboption", name: sub.name, stmtName: `ODS ${odsDest}` },
+          }, 0);
+        }
+      }
+    }
     const normalizedDest =
       odsDest.startsWith("TAGSETS.") && odsDest !== "TAGSETS.RTF"
         ? "ODS MARKUP"
@@ -1062,7 +1086,9 @@ function appendZoneStatements(
         }
       }
     }
-    const sdOdsStmt = data.serverDataProcedures.get("ODS")?.get(normalizedDest);
+    const sdOdsStmt =
+      data.serverDataProcedures.get("ODS")?.get(`ODS ${odsDest}`) ??
+      data.serverDataProcedures.get("ODS")?.get(normalizedDest);
     if (sdOdsStmt) {
       for (const opt of sdOdsStmt.options.values()) {
         addItem({
@@ -1071,6 +1097,36 @@ function appendZoneStatements(
           detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : undefined,
           data: { type: "option", name: opt.name, stmtName: "ODS" },
         });
+      }
+    }
+  }
+
+  // Stage 12: suggest in-file AXISn/LEGENDn/SYMBOLn/PATTERNn for graph ref options
+  if (doc && position) {
+    const lp = getLineText(doc, position).slice(0, position.character);
+    const lpMatch = lp.match(/\b(haxis|vaxis|maxis|raxis|gaxis|legend)\s*=\s*[a-zA-Z0-9_]*$/i);
+    const optUp =
+      (stmtInfo?.afterEquals && stmtInfo.currentOption ? stmtInfo.currentOption.toUpperCase() : null) ??
+      (lpMatch ? lpMatch[1].toUpperCase() : null);
+    const graphRefKind = optUp
+      ? /^(?:HAXIS|VAXIS|MAXIS|RAXIS|GAXIS)$/.test(optUp)
+        ? "axis"
+        : optUp === "LEGEND"
+          ? "legend"
+          : null
+      : null;
+    if (graphRefKind) {
+      const defRe = new RegExp(`(?:^|;|\\r?\\n)\\s*(${graphRefKind}\\d+)\\b`, "gi");
+      const fullText = doc.getText();
+      let dm: RegExpExecArray | null;
+      while ((dm = defRe.exec(fullText)) !== null) {
+        const refName = dm[1];
+        addItem({
+          label: refName,
+          kind: CompletionItemKind.Reference,
+          detail: `Defined ${graphRefKind.toUpperCase()} statement in this file`,
+          data: { type: "graph_ref", name: refName },
+        }, 0);
       }
     }
   }

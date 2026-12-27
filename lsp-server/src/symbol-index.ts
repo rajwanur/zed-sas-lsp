@@ -592,6 +592,72 @@ function extractSymbols(rootNode: SyntaxNode, uri: string, sourceText?: string):
     }
   }
 
+  // 6. PROC TEMPLATE definitions (STATGRAPH / STYLE / TABLE / TAGSET)
+  for (const gtl of findNodesByType(rootNode, NODE_TYPES.gtl_define_block)) {
+    const nameNode = gtl.childForFieldName("name");
+    if (nameNode) {
+      const member = nameNode.type === "dotted_identifier" ? nameNode.childForFieldName("member") : nameNode;
+      if (member) {
+        entries.push({
+          name: member.text,
+          kind: SYMBOL_KINDS.TEMPLATE,
+          uri,
+          range: nodeToRange(member, sourceText),
+          scope: "statgraph",
+        });
+      }
+    }
+  }
+  for (const tmpl of findNodesByType(rootNode, NODE_TYPES.template_define_block)) {
+    const kindNode = tmpl.childForFieldName("kind");
+    const nameNode = tmpl.childForFieldName("name");
+    if (kindNode && nameNode) {
+      const member = nameNode.type === "dotted_identifier" ? nameNode.childForFieldName("member") : nameNode;
+      if (member) {
+        entries.push({
+          name: member.text,
+          kind: SYMBOL_KINDS.TEMPLATE,
+          uri,
+          range: nodeToRange(member, sourceText),
+          scope: kindNode.text.toLowerCase(),
+        });
+      }
+    }
+  }
+
+  // 7. ODS OUTPUT <table=dataset> targets (DATASET kind)
+  for (const odsStmt of findNodesByType(rootNode, NODE_TYPES.ods_statement)) {
+    const dest = odsStmt.childForFieldName("destination")?.text?.toUpperCase() ?? "";
+    if (dest !== "OUTPUT") continue;
+    for (const opt of odsStmt.children) {
+      if (opt.type !== NODE_TYPES.ods_option) continue;
+      const eqIdx = opt.children.findIndex(c => c.type === "=");
+      const val = eqIdx >= 0 ? opt.children[eqIdx + 1] : undefined;
+      if (!val) continue;
+      if (val.type === "dotted_identifier") {
+        const base = val.childForFieldName("base");
+        const member = val.childForFieldName("member");
+        if (base && member) {
+          entries.push({
+            name: member.text,
+            kind: SYMBOL_KINDS.DATASET,
+            uri,
+            range: nodeToRange(member, sourceText),
+            scope: base.text.toLowerCase(),
+          });
+        }
+      } else if (val.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: val.text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(val, sourceText),
+          scope: "work",
+        });
+      }
+    }
+  }
+
   return entries;
 }
 
