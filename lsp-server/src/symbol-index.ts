@@ -255,6 +255,31 @@ export class SymbolIndex {
             addLocation({ uri, range: nodeToRange(ref, text) });
           }
         }
+        // Stage 13: also find &var / &&var. inside double-quoted strings
+        // (excluding %nrstr / %nrquote / %nrbquote non-resolving quoting calls).
+        const re = new RegExp(`&+${escapeRegex(name)}\\b\\.?`, "gi");
+        for (const dqs of findNodesByType(root, NODE_TYPES.double_quoted_string)) {
+          if (isInsideNonResolvingMacroQuote(dqs)) continue;
+          const strText = dqs.text;
+          const baseRow = dqs.startPosition.row;
+          const baseCol = dqs.startPosition.column;
+          let m: RegExpExecArray | null;
+          re.lastIndex = 0;
+          while ((m = re.exec(strText)) !== null) {
+            const before = strText.slice(0, m.index);
+            const parts = before.split("\n");
+            const startLine = baseRow + parts.length - 1;
+            const startCol = parts.length === 1 ? baseCol + parts[0].length : parts[parts.length - 1].length;
+            const endCol = startCol + m[0].length;
+            addLocation({
+              uri,
+              range: {
+                start: { line: startLine, character: startCol },
+                end: { line: startLine, character: endCol },
+              },
+            });
+          }
+        }
       }
     }
 
@@ -433,35 +458,34 @@ function extractSymbols(rootNode: SyntaxNode, uri: string, sourceText?: string):
     }
   }
 
-  // 3. DATA step names (DATASET kind)
+  // 3. DATA step names (DATASET kind — handles multi-output `data a b;`)
   const dataSteps = findNodesByType(rootNode, NODE_TYPES.data_step);
   for (const ds of dataSteps) {
-    const dataNameNode = ds.childForFieldName("name");
-    if (!dataNameNode) continue;
+    for (const dataNameNode of ds.childrenForFieldName("name")) {
+      const libraryField = dataNameNode.childForFieldName("library");
+      const datasetField = dataNameNode.childForFieldName("dataset");
 
-    const libraryField = dataNameNode.childForFieldName("library");
-    const datasetField = dataNameNode.childForFieldName("dataset");
-
-    if (libraryField && datasetField) {
-      entries.push({
-        name: datasetField.text,
-        kind: SYMBOL_KINDS.DATASET,
-        uri,
-        range: nodeToRange(datasetField, sourceText),
-        scope: libraryField.text.toLowerCase(),
-      });
-    } else {
-      const firstChild = dataNameNode.children[0];
-      if (firstChild && firstChild.type === NODE_TYPES.identifier) {
-        const nameText = firstChild.text;
-        if (nameText.toUpperCase() !== "_NULL_") {
-          entries.push({
-            name: nameText,
-            kind: SYMBOL_KINDS.DATASET,
-            uri,
-            range: nodeToRange(firstChild, sourceText),
-            scope: "work",
-          });
+      if (libraryField && datasetField) {
+        entries.push({
+          name: datasetField.text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(datasetField, sourceText),
+          scope: libraryField.text.toLowerCase(),
+        });
+      } else {
+        const firstChild = dataNameNode.children[0];
+        if (firstChild && firstChild.type === NODE_TYPES.identifier) {
+          const nameText = firstChild.text;
+          if (nameText.toUpperCase() !== "_NULL_") {
+            entries.push({
+              name: nameText,
+              kind: SYMBOL_KINDS.DATASET,
+              uri,
+              range: nodeToRange(firstChild, sourceText),
+              scope: "work",
+            });
+          }
         }
       }
     }
@@ -658,7 +682,71 @@ function extractSymbols(rootNode: SyntaxNode, uri: string, sourceText?: string):
     }
   }
 
+  // 8. FILENAME declarations (FILENAME kind)
+  for (const stmt of findNodesByType(rootNode, NODE_TYPES.filename_statement)) {
+    const nameNode = stmt.childForFieldName("name");
+    if (nameNode) {
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.FILENAME,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: "global",
+      });
+    }
+  }
+
+  // 9. PROC FORMAT custom formats / informats / pictures (FORMAT kind)
+  for (const stmt of findNodesByType(rootNode, "format_value_statement")) {
+    const kwText = stmt.children[0]?.text?.toLowerCase() ?? "value";
+    let isChar = false;
+    for (let i = 1; i < stmt.children.length; i++) {
+      const ch = stmt.children[i];
+      if (ch.type === "$") {
+        isChar = true;
+        continue;
+      }
+      if (ch.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: isChar ? `$${ch.text}` : ch.text,
+          kind: SYMBOL_KINDS.FORMAT,
+          uri,
+          range: nodeToRange(ch, sourceText),
+          scope: kwText,
+        });
+        break;
+      }
+    }
+  }
+
+  // 10. PROC IML START modules (IML_MODULE kind)
+  for (const mod of findNodesByType(rootNode, NODE_TYPES.iml_module_block)) {
+    const nameNode = mod.children.find(c => c.type === NODE_TYPES.identifier);
+    if (nameNode) {
+      entries.push({
+        name: nameNode.text,
+        kind: SYMBOL_KINDS.IML_MODULE,
+        uri,
+        range: nodeToRange(nameNode, sourceText),
+        scope: "iml",
+      });
+    }
+  }
+
   return entries;
+}
+
+function isInsideNonResolvingMacroQuote(node: SyntaxNode): boolean {
+  let cur: SyntaxNode | null = node.parent;
+  while (cur) {
+    if (cur.type === NODE_TYPES.macro_quoting_function) {
+      const nameNode = cur.childForFieldName("name") ?? cur.children[0];
+      const fn = (nameNode?.text ?? "").trim().toLowerCase().replace(/^%+/, "");
+      if (fn === "nrstr" || fn === "nrquote" || fn === "nrbquote") return true;
+    }
+    cur = cur.parent;
+  }
+  return false;
 }
 
 const DATA_REF_KEY_SET = new Set([
