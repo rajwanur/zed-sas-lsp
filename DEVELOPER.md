@@ -105,7 +105,7 @@ Catalog size loaded by [`catalogs.ts`](lsp-server/src/catalogs.ts): 197 keywords
 cd lsp-server
 bun install --frozen-lockfile
 bun run check
-bun run test           # 30 suites, 475 tests
+bun run test           # 30 suites, 485 tests
 bun run build
 bun run package        # creates ../sas-lsp-server.tar.gz
 

@@ -84,7 +84,7 @@ When running locally before a release exists (or offline without a cached releas
 cd lsp-server
 bun install --frozen-lockfile
 bun run check          # tsc --noEmit
-bun run test           # 30 test suites, 475 tests (incl. stdio E2E & 26/26 s-test corpus)
+bun run test           # 30 test suites, 485 tests (incl. stdio E2E & 26/26 s-test corpus)
 bun run build          # esbuild -> dist/server.js
 bun run package        # builds ../sas-lsp-server.tar.gz
 

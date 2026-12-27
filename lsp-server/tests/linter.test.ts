@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { findNodesByType, extractParamNames, findReferencedVars } from "../src/analysis/ast-helpers.js";
 import { ScopeTracker } from "../src/analysis/scope-tracker.js";
 import { lintSemantic } from "../src/semantic-linter.js";
+import { SymbolIndex } from "../src/symbol-index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -836,6 +837,41 @@ proc glimmix data=work.clin;
 run;
 `;
       expect(getLinterDiagnostics(code)).toEqual([]);
+    });
+
+    it("does NOT false-positive duplicate-macro on Windows URIs when %mend includes macro name", () => {
+      const code = `%macro commented_demo;\n  %* macro comment;\n  %put NOTE: inside commented_demo;\n%mend commented_demo;\n%commented_demo;\n`;
+      const rawUri = "file:///D:/Work/zed-sas-lsp/s-test/06_syntax_edge_cases.sas";
+      const tree = parser.parse(code);
+      const index = new SymbolIndex();
+      index.updateFile(rawUri, tree!.rootNode, code);
+
+      const diags = lintSemantic(tree!.rootNode, code, index, { uri: rawUri });
+      expect(diags.filter(d => d.code === "sas.semantic.duplicate-macro")).toEqual([]);
+      expect(diags.filter(d => d.code === "sas.semantic.missing-mend-label")).toEqual([]);
+    });
+
+    it("still flags genuine duplicate-macro across different Windows URIs or lines", () => {
+      const code = `%macro dup_demo;\n  %put hi;\n%mend dup_demo;\n`;
+      const uriA = "file:///D:/a.sas";
+      const uriB = "file:///D:/b.sas";
+      const treeA = parser.parse(code);
+      const treeB = parser.parse(code);
+      const index = new SymbolIndex();
+      index.updateFile(uriA, treeA!.rootNode, code);
+      index.updateFile(uriB, treeB!.rootNode, code);
+
+      const crossFileDiags = lintSemantic(treeA!.rootNode, code, index, { uri: uriA });
+      const crossDup = crossFileDiags.filter(d => d.code === "sas.semantic.duplicate-macro");
+      expect(crossDup).toHaveLength(1);
+      expect(crossDup[0].relatedInformation?.[0].location.uri).toBe("file:///d%3A/b.sas");
+
+      const sameFileCode = `%macro dup_same;\n  %put 1;\n%mend dup_same;\n%macro dup_same;\n  %put 2;\n%mend dup_same;\n`;
+      const sameTree = parser.parse(sameFileCode);
+      const sameIndex = new SymbolIndex();
+      sameIndex.updateFile(uriA, sameTree!.rootNode, sameFileCode);
+      const sameFileDiags = lintSemantic(sameTree!.rootNode, sameFileCode, sameIndex, { uri: uriA });
+      expect(sameFileDiags.filter(d => d.code === "sas.semantic.duplicate-macro").length).toBe(2);
     });
   });
 });

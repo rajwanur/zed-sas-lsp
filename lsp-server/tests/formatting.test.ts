@@ -11,6 +11,7 @@ import {
   collectVerbatimRanges,
 } from "../src/formatting.js";
 import { utf16ColToUtf8, nodeToRange, setEncoding, getEncoding } from "../src/utils/position.js";
+import { configManager } from "../src/config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WASM_PATH = path.resolve(__dirname, "../grammars/tree-sitter-sas.wasm");
@@ -600,5 +601,183 @@ describe("Formatting (FMT-01)", () => {
     const once = formatCode(source);
     const twice = formatCode(once);
     expect(twice).toBe(once);
+  });
+
+  // --- v0.4.1 regression tests ---
+
+  it("does not pad multi-statement lines with name literals around equals", () => {
+    const input = [
+      "data work.'weird names'n;",
+      "  length 'subject id'n $10 'lab (mg/dL)'n 8;",
+      "  'subject id'n = 'S001'; 'lab (mg/dL)'n = 95.4; output;",
+      "  'subject id'n = 'S002'; 'lab (mg/dL)'n = 88.1; output;",
+      "run;",
+    ].join("\n");
+    expect(formatCode(input)).toBe(input);
+  });
+
+  it("tightens over-padded equals alignment to canonical trimmed LHS width", () => {
+    const input = [
+      "data a;",
+      "  a             = 1;",
+      "  b = 2;",
+      "run;",
+    ].join("\n");
+    const expected = [
+      "data a;",
+      "  a = 1;",
+      "  b = 2;",
+      "run;",
+    ].join("\n");
+    expect(formatCode(input)).toBe(expected);
+    expect(formatCode(expected)).toBe(expected);
+  });
+
+  it("aligns run; and quit; together across PROCs and inside %macro", () => {
+    const input = [
+      "proc cas;",
+      "  table.tableInfo / caslib=\"casuser\";",
+      "  run;",
+      "quit;",
+      "proc glm data=a;",
+      "  model y = x;",
+      "    run;",
+      "quit;",
+      "proc ds2;",
+      "  data work.d;",
+      "    method run();",
+      "    end;",
+      "  enddata;",
+      "  run;",
+      "quit;",
+      "%macro m;",
+      "  proc cas;",
+      "    table.tableInfo / caslib=\"casuser\";",
+      "    run;",
+      "  quit;",
+      "%mend m;",
+    ].join("\n");
+    const expected = [
+      "proc cas;",
+      "  table.tableInfo / caslib=\"casuser\";",
+      "run;",
+      "quit;",
+      "proc glm data=a;",
+      "  model y = x;",
+      "run;",
+      "quit;",
+      "proc ds2;",
+      "  data work.d;",
+      "    method run();",
+      "    end;",
+      "  enddata;",
+      "run;",
+      "quit;",
+      "%macro m;",
+      "  proc cas;",
+      "    table.tableInfo / caslib=\"casuser\";",
+      "  run;",
+      "  quit;",
+      "%mend m;",
+    ].join("\n");
+    expect(formatCode(input)).toBe(expected);
+    expect(formatCode(expected)).toBe(expected);
+  });
+
+  it("keeps endsubmit; aligned with submit; in proc python/lua/r blocks", () => {
+    const input = [
+      "proc python;",
+      "  submit;",
+      "import pandas as pd",
+      "print(1)",
+      "  endsubmit;",
+      "run;",
+    ].join("\n");
+    expect(formatCode(input)).toBe(input);
+  });
+
+  it("aligns single-argument keyword lines in multi-line macro calls", () => {
+    const input = [
+      "%mkf(data= NHISdata2,  group= race,",
+      "     time=year, outcome=stroke, se = stroke_se ,",
+      "     neff = stroke_neff, /* comment */",
+      "\t  Bayesmodel=common_quad,",
+      "\t  ARmodel = indep_AR, /* comment 2 */",
+      "\t  nbi=1000, nmc=10000, /* multi-arg */",
+      "\t  out=emkf1_b1q_rv_ar",
+      ");",
+    ].join("\n");
+    const expected = [
+      "%mkf(data= NHISdata2,  group= race,",
+      "  time=year, outcome=stroke, se = stroke_se ,",
+      "  neff       = stroke_neff, /* comment */",
+      "  Bayesmodel = common_quad,",
+      "  ARmodel    = indep_AR, /* comment 2 */",
+      "  nbi=1000, nmc=10000, /* multi-arg */",
+      "  out        = emkf1_b1q_rv_ar",
+      ");",
+    ].join("\n");
+    const once = formatCode(input);
+    expect(once).toBe(expected);
+    expect(formatCode(once)).toBe(expected);
+  });
+
+  it("collapses tabs and preserves empty/multi-line values in macro calls", () => {
+    const input = [
+      "%mkf(data\t\t = ExternalCauses,",
+      "\t  group\t\t = Population,",
+      "      time\t\t = Year,",
+      "\t  Bayesmodel = ,",
+      "\t  slopes \t = indep_cubic indep_quad",
+      "\t\t\t\t   common_cubic,",
+      "\t  out\t\t = mac",
+      "\t  );",
+    ].join("\n");
+    const once = formatCode(input);
+    const lines = once.split("\n");
+    expect(lines[1]).toBe("  group      = Population,");
+    expect(lines[2]).toBe("  time       = Year,");
+    expect(lines[3]).toBe("  Bayesmodel = ,");
+    expect(lines[4]).toBe("  slopes     = indep_cubic indep_quad");
+    expect(lines[6]).toBe("  out        = mac");
+    expect(formatCode(once)).toBe(once);
+  });
+
+  it("preserves compact spacing in no-space macro calls and respects alignEquals: false", () => {
+    const compact = "%mycall(\n  a=1,\n  long_param=2\n);";
+    expect(formatCode(compact)).toBe("%mycall(\n  a         =1,\n  long_param=2\n);");
+
+    configManager.update({ formatting: { alignEquals: false } });
+    try {
+      const docs = {
+        get: () => ({ getText: () => compact, uri: "file:///m.sas", version: 1 }),
+      } as any;
+      const edits = handleFormat(
+        { textDocument: { uri: "file:///m.sas" }, options: { tabSize: 2, insertSpaces: true } },
+        docs,
+        parser,
+      );
+      expect(edits).toEqual([]);
+    } finally {
+      configManager.reset();
+    }
+  });
+
+  it("is strictly idempotent (0 edits on pass 2) across s-test 06, 16, 23, and 24", () => {
+    const files = [
+      "06_syntax_edge_cases.sas",
+      "16_advanced_procs_cas_connect_ds2.sas",
+      "23_cdc_emkf_compare.sas",
+      "24_cdc_emkf_mortality.sas",
+    ];
+    for (const file of files) {
+      const fullPath = path.resolve(__dirname, "../../s-test", file);
+      const source = fs.readFileSync(fullPath, "utf8");
+      const once = formatCode(source);
+      const tree2 = parser.parse(once);
+      const indent2 = computeIndentEdits(tree2!.rootNode, once, 2, true);
+      const all2 = computeAlignmentEdits(tree2!.rootNode, once, indent2, 2);
+      expect(all2, `expected 0 edits on pass 2 for ${file}`).toEqual([]);
+    }
   });
 });
