@@ -60,67 +60,18 @@ describe("s-test conformance", () => {
     expect(errors.length, `${filename} should have zero ERROR/MISSING nodes`).toBe(0);
   }
 
-  it("01_macro_stress_test.sas parses with zero errors", () => {
-    assertNoErrors("01_macro_stress_test.sas");
+  const sTestFiles = fs
+    .readdirSync(S_TEST_DIR)
+    .filter((f) => f.endsWith(".sas"))
+    .sort();
+
+  it("discovers all s-test SAS files (26+)", () => {
+    expect(sTestFiles.length).toBeGreaterThanOrEqual(26);
   });
 
-  it("02_datastep_sql_comprehensive.sas parses with zero errors", () => {
-    assertNoErrors("02_datastep_sql_comprehensive.sas");
-  });
-
-  it("03_clinical_tfl_reporting.sas parses with zero errors", () => {
-    assertNoErrors("03_clinical_tfl_reporting.sas");
-  });
-
-  it("04_graphics_sgplot_gtl.sas parses with zero errors", () => {
-    assertNoErrors("04_graphics_sgplot_gtl.sas");
-  });
-
-  it("05_sdtm_adam_derivations.sas parses with zero errors", () => {
-    assertNoErrors("05_sdtm_adam_derivations.sas");
-  });
-
-  it("06_syntax_edge_cases.sas parses with zero errors", () => {
-    assertNoErrors("06_syntax_edge_cases.sas");
-  });
-
-  it("07_statistical_procedures.sas parses with zero errors", () => {
-    assertNoErrors("07_statistical_procedures.sas");
-  });
-
-  it("08_data_validation_qc.sas parses with zero errors", () => {
-    assertNoErrors("08_data_validation_qc.sas");
-  });
-
-  it("09_external_data_io.sas parses with zero errors", () => {
-    assertNoErrors("09_external_data_io.sas");
-  });
-
-  it("10_macro_utility_fcmp.sas parses with zero errors", () => {
-    assertNoErrors("10_macro_utility_fcmp.sas");
-  });
-
-  it("11_string_date_functions.sas parses with zero errors", () => {
-    assertNoErrors("11_string_date_functions.sas");
-  });
-
-  it("12_business_finance_reporting.sas parses with zero errors", () => {
-    assertNoErrors("12_business_finance_reporting.sas");
-  });
-
-  it("13_dominolab_macro1.sas parses with zero errors", () => {
-    assertNoErrors("13_dominolab_macro1.sas");
-  });
-
-  it("14_ods_styles_templates.sas parses with zero errors", () => {
-    assertNoErrors("14_ods_styles_templates.sas");
-  });
-
-  it("15_sas_graph_and_gtl.sas parses with zero errors", () => {
-    assertNoErrors("15_sas_graph_and_gtl.sas");
-  });
-
-  it("16_advanced_procs_cas_connect_ds2.sas parses with zero errors", () => {
-    assertNoErrors("16_advanced_procs_cas_connect_ds2.sas");
-  });
+  for (const filename of sTestFiles) {
+    it(`${filename} parses with zero errors`, () => {
+      assertNoErrors(filename);
+    });
+  }
 });

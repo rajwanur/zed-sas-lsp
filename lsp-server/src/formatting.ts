@@ -96,6 +96,7 @@ const CLOSING_TOKENS: ReadonlySet<string> = new Set([
   "endcomp",
   "endgraph",
   "endlayout",
+  NODE_TYPES.gtl_end_keyword,
   "enddiscreteattrmap",
   "endrangeattrmap",
   "endcell",

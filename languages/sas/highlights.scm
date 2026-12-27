@@ -78,9 +78,13 @@
 "cards4" @keyword
 "datalines" @keyword
 "datalines4" @keyword
+"lines" @keyword
+"lines4" @keyword
 "declare" @keyword
 "hash" @keyword
 "hiter" @keyword
+"javaobj" @keyword
+"_new_" @keyword
 "descending" @keyword
 "notsorted" @keyword
 "of" @keyword
@@ -111,6 +115,7 @@
 "full" @keyword
 "outer" @keyword
 "cross" @keyword
+"natural" @keyword
 "group" @keyword
 "having" @keyword
 "order" @keyword
@@ -154,13 +159,7 @@
 "signoff" @keyword
 "rsubmit" @keyword
 "endrsubmit" @keyword
-"rget" @keyword
-"rdisplay" @keyword
-"systask" @keyword
-"waitfor" @keyword
-"listtask" @keyword
-"killtask" @keyword
-"lock" @keyword
+(global_statement_keyword) @keyword
 
 ; --- Keywords: Specialized PROCs & Consolidated PROC Statements ---
 "copy" @keyword
@@ -175,22 +174,8 @@
 "endgraph" @keyword
 "layout" @keyword
 "endlayout" @keyword
-"discreteattrmap" @keyword
-"enddiscreteattrmap" @keyword
-"rangeattrmap" @keyword
-"endrangeattrmap" @keyword
-"cell" @keyword
-"endcell" @keyword
-"cellheader" @keyword
-"endcellheader" @keyword
-"sidebar" @keyword
-"endsidebar" @keyword
-"columnaxes" @keyword
-"endcolumnaxes" @keyword
-"rowaxes" @keyword
-"endrowaxes" @keyword
-"innermargin" @keyword
-"endinnermargin" @keyword
+(gtl_block_keyword) @keyword
+(gtl_end_keyword) @keyword
 "tagset" @keyword
 "event" @keyword
 "header" @keyword
@@ -216,6 +201,7 @@
 "endsub" @keyword
 "outargs" @keyword
 "index" @keyword
+"unique" @keyword
 "transcode" @keyword
 "submit" @keyword
 "endsubmit" @keyword
@@ -310,6 +296,8 @@
   (identifier) @label)
 (link_statement
   (identifier) @label)
+(statement_label
+  name: (identifier) @label)
 
 ; --- Formats, Literals, Constants, Strings & Comments (highest precedence) ---
 (format_specifier) @attribute

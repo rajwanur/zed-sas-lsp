@@ -14,4 +14,13 @@ and `lsp-server/src/data/pubsdata/` was adopted verbatim from tag `v1.20.0`
 The full text of the Apache License 2.0 is reproduced in
 `lsp-server/src/data/LICENSE.apache`. The provenance and re-sync instructions
 for this data are documented in `lsp-server/src/data/README.md`.
+
+-------------------------------------------------------------------------
+This repository's `s-test/` conformance corpus also includes:
+- `s-test/23_cdc_emkf_compare.sas` and `s-test/24_cdc_emkf_mortality.sas`
+  from `CDCgov/eMKF` (https://github.com/CDCgov/eMKF), licensed under the
+  Apache License, Version 2.0.
+- `s-test/25_ahrq_meps_exercise3b.sas` and
+  `s-test/26_ahrq_meps_cond_mv_2020.sas` from `HHS-AHRQ/MEPS`
+  (https://github.com/HHS-AHRQ/MEPS), U.S. Government public domain work.
 =========================================================================

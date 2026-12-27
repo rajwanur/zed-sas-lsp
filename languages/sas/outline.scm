@@ -107,3 +107,7 @@
 
 (global_statement
   (caslib_statement) @context) @item
+
+(global_statement
+  (misc_global_statement
+    keyword: (global_statement_keyword) @context)) @item
