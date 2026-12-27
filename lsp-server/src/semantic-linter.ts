@@ -1,7 +1,12 @@
-import type { Diagnostic, DiagnosticSeverity } from "vscode-languageserver/node.js";
+import {
+  DiagnosticTag,
+  type Diagnostic,
+  type DiagnosticRelatedInformation,
+  type DiagnosticSeverity,
+} from "vscode-languageserver/node.js";
 import type { Node as SyntaxNode } from "web-tree-sitter";
 import { nodeToRange } from "./utils/position.js";
-import { NODE_TYPES, DIAGNOSTIC_CODES } from "./analysis/node-types.js";
+import { NODE_TYPES, DIAGNOSTIC_CODES, SYMBOL_KINDS } from "./analysis/node-types.js";
 import {
   findNodesByType,
   extractParamNames,
@@ -14,14 +19,42 @@ import { ScopeTracker } from "./analysis/scope-tracker.js";
 import { AUTO_MACRO_VARS } from "./catalogs.js";
 import { loadCatalogData } from "./catalog-provider.js";
 import type { SymbolIndex } from "./symbol-index.js";
+import type { RuleSeveritySetting } from "./config.js";
 
-const WARNING = 2 as DiagnosticSeverity; // Per D-12: always Warning
+const WARNING = 2 as DiagnosticSeverity; // Per D-12: default Warning
+
+export interface LintOptions {
+  uri?: string;
+  rulesConfig?: Record<string, RuleSeveritySetting>;
+}
 
 export interface LintRule {
-  /** Stable identifier (for enabling/disabling in a future lint-config). */
+  /** Stable identifier (for enabling/disabling in lint config). */
   id: string;
+  /** Default rule severity when not overridden by config ("off" = opt-in rule). */
+  defaultSeverity?: RuleSeveritySetting;
   /** Pure rule implementation. */
-  run: (tree: SyntaxNode, text: string, symbolIndex?: SymbolIndex) => Diagnostic[];
+  run: (
+    tree: SyntaxNode,
+    text: string,
+    symbolIndex?: SymbolIndex,
+    options?: LintOptions,
+  ) => Diagnostic[];
+}
+
+function severitySettingToLsp(setting: RuleSeveritySetting): DiagnosticSeverity | null {
+  switch (setting) {
+    case "off":
+      return null;
+    case "error":
+      return 1 as DiagnosticSeverity;
+    case "warning":
+      return 2 as DiagnosticSeverity;
+    case "info":
+      return 3 as DiagnosticSeverity;
+    case "hint":
+      return 4 as DiagnosticSeverity;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -353,7 +386,7 @@ const undeclaredVariableRule: LintRule = {
  */
 const missingMendLabelRule: LintRule = {
   id: "missing-mend-label",
-  run: (tree, text) => {
+  run: (tree, text, _symbolIndex, options) => {
     const diagnostics: Diagnostic[] = [];
     const macros = findNodesByType(tree, NODE_TYPES.macro_definition);
     for (const macro of macros) {
@@ -383,6 +416,14 @@ const missingMendLabelRule: LintRule = {
         start: nodeToRange(mendNode, text).start,
         end: nodeToRange(mendSemiNode ?? mendNameNode ?? mendNode, text).end,
       };
+      const relatedInformation: DiagnosticRelatedInformation[] | undefined = options?.uri
+        ? [
+            {
+              location: { uri: options.uri, range: nodeToRange(macroNameNode, text) },
+              message: `Opening %MACRO ${macroName} defined here`,
+            },
+          ]
+        : undefined;
       if (!mendNameNode) {
         diagnostics.push({
           severity: WARNING,
@@ -391,6 +432,7 @@ const missingMendLabelRule: LintRule = {
           source: "sas",
           code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
           data: { correctLabel: macroName },
+          ...(relatedInformation ? { relatedInformation } : {}),
         });
       } else if (mendNameNode.text.toLowerCase() !== macroName.toLowerCase()) {
         diagnostics.push({
@@ -400,6 +442,7 @@ const missingMendLabelRule: LintRule = {
           source: "sas",
           code: DIAGNOSTIC_CODES.MISSING_MEND_LABEL,
           data: { correctLabel: macroName },
+          ...(relatedInformation ? { relatedInformation } : {}),
         });
       }
     }
@@ -441,6 +484,8 @@ const unusedParamRule: LintRule = {
             message: `Macro parameter '${param}' is never used`,
             source: "sas",
             code: DIAGNOSTIC_CODES.UNUSED_PARAM,
+            tags: [DiagnosticTag.Unnecessary],
+            data: { paramName: param },
           });
         }
       }
@@ -604,6 +649,7 @@ const deprecatedSyntaxRule: LintRule = {
             message: fg.message,
             source: "sas",
             code: DIAGNOSTIC_CODES.DEPRECATED_SYNTAX,
+            tags: [DiagnosticTag.Deprecated],
           });
         }
       }
@@ -738,6 +784,265 @@ const invalidProcOptionRule: LintRule = {
   },
 };
 
+/**
+ * Rule 10 (v0.4.0): macro variable reference inside single-quoted string literal.
+ */
+const singleQuotedMacroRefRule: LintRule = {
+  id: "single-quoted-macro-ref",
+  run: (tree, text) => {
+    const diagnostics: Diagnostic[] = [];
+    const macroRefRe = /&+[a-zA-Z_][a-zA-Z0-9_]*/;
+    for (const sqs of findNodesByType(tree, NODE_TYPES.single_quoted_string)) {
+      if (isInsideNonResolvingQuote(sqs)) continue;
+      const raw = sqs.text;
+      // Ignore URL query strings (`?a=1&b=2`) and spaced ampersands
+      if (/^['"]https?:\/\//i.test(raw)) continue;
+      if (!macroRefRe.test(raw)) continue;
+      // Skip common format/date/macro-eval literals with '&' inside parens after %bquote/%nrstr etc.
+      let p: SyntaxNode | null = sqs.parent;
+      let skip = false;
+      while (p) {
+        if (p.type === NODE_TYPES.macro_quoting_function) {
+          skip = true;
+          break;
+        }
+        p = p.parent;
+      }
+      if (skip) continue;
+      // Avoid flagging query parameters like `foo=1&bar=2`
+      if (/[a-zA-Z0-9_]+=[^'"\s]*&[a-zA-Z_]/.test(raw)) continue;
+      const inner = raw.slice(1, -1);
+      const converted = `"${inner.replace(/''/g, "'").replace(/"/g, '""')}"`;
+      const range = nodeToRange(sqs, text);
+      diagnostics.push({
+        severity: WARNING,
+        range,
+        message: "Macro variable reference inside single quotes will not resolve; use double quotes",
+        source: "sas",
+        code: DIAGNOSTIC_CODES.SINGLE_QUOTED_MACRO_REF,
+        data: { range, replacement: converted },
+      });
+    }
+    return diagnostics;
+  },
+};
+
+/**
+ * Rule 11 (v0.4.0): PROC SQL terminated by RUN; instead of QUIT;.
+ */
+const interactiveProcRunRule: LintRule = {
+  id: "interactive-proc-run",
+  run: (tree, text) => {
+    const diagnostics: Diagnostic[] = [];
+    for (const proc of findNodesByType(tree, NODE_TYPES.proc_generic_step)) {
+      const nameNode = proc.childForFieldName("name");
+      const procName = nameNode?.text?.toUpperCase() ?? "";
+      if (procName !== "SQL") continue;
+      const runTok = proc.children.find(c => !c.isNamed && c.type.toLowerCase() === "run");
+      if (runTok) {
+        const range = nodeToRange(runTok, text);
+        diagnostics.push({
+          severity: WARNING,
+          range,
+          message: "PROC SQL should be terminated with QUIT; instead of RUN;",
+          source: "sas",
+          code: DIAGNOSTIC_CODES.INTERACTIVE_PROC_RUN,
+          data: { runRange: range },
+        });
+      }
+    }
+    return diagnostics;
+  },
+};
+
+/**
+ * Rule 12 (v0.4.0): DATA step missing terminating RUN; statement.
+ */
+const missingDataRunRule: LintRule = {
+  id: "missing-data-run",
+  run: (tree, text) => {
+    const diagnostics: Diagnostic[] = [];
+    for (const ds of findNodesByType(tree, NODE_TYPES.data_step)) {
+      if (ds.hasError) continue;
+      const hasDirectRun = ds.children.some(c => !c.isNamed && c.type.toLowerCase() === "run");
+      const sibling = ds.nextNamedSibling;
+      const hasSiblingRun = sibling?.type === "run_statement";
+      if (!hasDirectRun && !hasSiblingRun) {
+        const dsRange = nodeToRange(ds, text);
+        const nameNode = ds.childForFieldName("name");
+        diagnostics.push({
+          severity: WARNING,
+          range: nameNode ? nodeToRange(nameNode, text) : dsRange,
+          message: "DATA step has no terminating RUN; statement",
+          source: "sas",
+          code: DIAGNOSTIC_CODES.MISSING_DATA_RUN,
+          data: { insertAt: dsRange.end },
+        });
+      }
+    }
+    return diagnostics;
+  },
+};
+
+/**
+ * Rule 13 (v0.4.0): DATA step with MERGE of >=2 datasets and no BY statement.
+ */
+const mergeWithoutByRule: LintRule = {
+  id: "merge-without-by",
+  run: (tree, text) => {
+    const diagnostics: Diagnostic[] = [];
+    for (const ds of findNodesByType(tree, NODE_TYPES.data_step)) {
+      const merges = findNodesByType(ds, NODE_TYPES.merge_statement);
+      if (merges.length === 0) continue;
+      const hasBy = findNodesByType(ds, "by_statement").length > 0;
+      if (hasBy) continue;
+      for (const m of merges) {
+        const refs = m.children.filter(c => c.type === NODE_TYPES.data_reference);
+        if (refs.length >= 2) {
+          diagnostics.push({
+            severity: WARNING,
+            range: nodeToRange(m, text),
+            message: "MERGE combines multiple datasets without a BY statement (row-by-row merge may silently mismatch rows)",
+            source: "sas",
+            code: DIAGNOSTIC_CODES.MERGE_WITHOUT_BY,
+          });
+        }
+      }
+    }
+    return diagnostics;
+  },
+};
+
+/**
+ * Rule 14 (v0.4.0): Duplicate %MACRO definitions across workspace / file.
+ */
+const duplicateMacroRule: LintRule = {
+  id: "duplicate-macro",
+  run: (tree, text, symbolIndex, options) => {
+    const diagnostics: Diagnostic[] = [];
+    const curUri = options?.uri;
+    const localMacros = findNodesByType(tree, NODE_TYPES.macro_definition);
+
+    for (const mac of localMacros) {
+      // Skip macros nested inside another macro definition
+      let p = mac.parent;
+      let isNested = false;
+      while (p) {
+        if (p.type === NODE_TYPES.macro_definition) { isNested = true; break; }
+        p = p.parent;
+      }
+      if (isNested) continue;
+      const nameNode = mac.childForFieldName("name");
+      if (!nameNode) continue;
+      const myRange = nodeToRange(nameNode, text);
+
+      if (symbolIndex) {
+        const matches = symbolIndex
+          .lookup(nameNode.text)
+          .filter(e => e.kind === SYMBOL_KINDS.MACRO);
+        const others = matches.filter(
+          e => !(e.uri === curUri && e.range.start.line === myRange.start.line),
+        );
+        if (others.length > 0) {
+          const other = others[0];
+          diagnostics.push({
+            severity: WARNING,
+            range: myRange,
+            message: `Duplicate %MACRO definition '${nameNode.text}'`,
+            source: "sas",
+            code: DIAGNOSTIC_CODES.DUPLICATE_MACRO,
+            relatedInformation: [
+              {
+                location: { uri: other.uri, range: other.range },
+                message: `Another definition of %MACRO ${other.name} exists here`,
+              },
+            ],
+          });
+        }
+      } else {
+        const dupInFile = localMacros.find(other => {
+          if (other.startIndex === mac.startIndex) return false;
+          let op = other.parent;
+          while (op) {
+            if (op.type === NODE_TYPES.macro_definition) return false;
+            op = op.parent;
+          }
+          const on = other.childForFieldName("name");
+          return on && on.text.toLowerCase() === nameNode.text.toLowerCase();
+        });
+        if (dupInFile) {
+          const on = dupInFile.childForFieldName("name")!;
+          diagnostics.push({
+            severity: WARNING,
+            range: myRange,
+            message: `Duplicate %MACRO definition '${nameNode.text}'`,
+            source: "sas",
+            code: DIAGNOSTIC_CODES.DUPLICATE_MACRO,
+            ...(curUri
+              ? {
+                  relatedInformation: [
+                    {
+                      location: { uri: curUri, range: nodeToRange(on, text) },
+                      message: `Another definition of %MACRO ${on.text} exists here`,
+                    },
+                  ],
+                }
+              : {}),
+          });
+        }
+      }
+    }
+    return diagnostics;
+  },
+};
+
+/**
+ * Rule 15 (v0.4.0, opt-in via config): %LET inside %MACRO without parameter/%LOCAL/%GLOBAL.
+ */
+const implicitGlobalLetRule: LintRule = {
+  id: "implicit-global-let",
+  defaultSeverity: "off",
+  run: (tree, text) => {
+    const diagnostics: Diagnostic[] = [];
+    for (const mac of findNodesByType(tree, NODE_TYPES.macro_definition)) {
+      const declared = new Set<string>(
+        extractParamNames(mac.childForFieldName("params")).map(p => p.toLowerCase()),
+      );
+      walkExcludingNestedMacros(mac, (n) => {
+        if (n.type === NODE_TYPES.macro_local_statement || n.type === NODE_TYPES.macro_global_statement) {
+          for (const ch of n.children) {
+            if (ch.type === NODE_TYPES.identifier) declared.add(ch.text.toLowerCase());
+          }
+        }
+      });
+
+      const headerSemi = mac.children.find(c => !c.isNamed && c.type === ";");
+      const headerEndLine = headerSemi ? headerSemi.endPosition.row : mac.startPosition.row;
+
+      walkExcludingNestedMacros(mac, (n) => {
+        if (n.type !== NODE_TYPES.macro_let_statement) return;
+        const nameNode = n.childForFieldName("name");
+        if (!nameNode) return;
+        if (declared.has(nameNode.text.toLowerCase())) return;
+        declared.add(nameNode.text.toLowerCase());
+        diagnostics.push({
+          severity: 4 as DiagnosticSeverity, // Hint when enabled
+          range: nodeToRange(nameNode, text),
+          message: `%LET '${nameNode.text}' inside %MACRO is not declared %LOCAL or %GLOBAL (may pollute outer scope)`,
+          source: "sas",
+          code: DIAGNOSTIC_CODES.IMPLICIT_GLOBAL_LET,
+          data: {
+            varName: nameNode.text,
+            insideMacro: true,
+            insertLine: headerEndLine + 1,
+          },
+        });
+      });
+    }
+    return diagnostics;
+  },
+};
+
 export const RULES: LintRule[] = [
   undeclaredVariableRule,
   missingMendLabelRule,
@@ -748,19 +1053,39 @@ export const RULES: LintRule[] = [
   namingConventionRule,
   unreachableAfterRunRule,
   invalidProcOptionRule,
+  singleQuotedMacroRefRule,
+  interactiveProcRunRule,
+  missingDataRunRule,
+  mergeWithoutByRule,
+  duplicateMacroRule,
+  implicitGlobalLetRule,
 ];
 
 /**
- * Rule-based semantic linter for SAS code (DIAG-02).
+ * Rule-based semantic linter for SAS code (DIAG-02 + v0.4.0 configurable severities).
  *
  * Per D-11: Best-effort scope resolution — no macro expansion.
- * Per D-12: All diagnostics use Warning severity.
+ * Per D-12: Default severity Warning; per-rule overrides supported via `options.rulesConfig`.
  */
 export function lintSemantic(
   rootNode: SyntaxNode,
   _text?: string,
   symbolIndex?: SymbolIndex,
+  options?: LintOptions,
 ): Diagnostic[] {
   const text = _text ?? "";
-  return RULES.flatMap(rule => rule.run(rootNode, text, symbolIndex));
+  const rulesCfg = options?.rulesConfig;
+  const out: Diagnostic[] = [];
+  for (const rule of RULES) {
+    const setting: RuleSeveritySetting =
+      rulesCfg?.[rule.id] ?? rule.defaultSeverity ?? "warning";
+    const sev = severitySettingToLsp(setting);
+    if (sev === null) continue;
+    const ruleDiags = rule.run(rootNode, text, symbolIndex, options);
+    const hasExplicitOverride = rulesCfg?.[rule.id] !== undefined;
+    for (const d of ruleDiags) {
+      out.push(hasExplicitOverride ? { ...d, severity: sev } : d);
+    }
+  }
+  return out;
 }

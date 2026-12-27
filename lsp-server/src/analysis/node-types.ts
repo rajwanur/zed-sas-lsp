@@ -185,6 +185,13 @@ export const DIAGNOSTIC_CODES = {
   UNREACHABLE_AFTER_RUN: "sas.semantic.unreachable-after-run",
   // Phase 3 (per-proc options) — invalid option for the proc it appears in.
   INVALID_PROC_OPTION: "sas.semantic.invalid-proc-option",
+  // v0.4.0 — additional high-signal SAS semantic rules
+  SINGLE_QUOTED_MACRO_REF: "sas.semantic.single-quoted-macro-ref",
+  INTERACTIVE_PROC_RUN: "sas.semantic.interactive-proc-run",
+  MISSING_DATA_RUN: "sas.semantic.missing-data-run",
+  MERGE_WITHOUT_BY: "sas.semantic.merge-without-by",
+  IMPLICIT_GLOBAL_LET: "sas.semantic.implicit-global-let",
+  DUPLICATE_MACRO: "sas.semantic.duplicate-macro",
 } as const;
 
 export type DiagnosticCode = (typeof DIAGNOSTIC_CODES)[keyof typeof DIAGNOSTIC_CODES];

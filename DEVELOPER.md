@@ -78,17 +78,23 @@ Zed executes extensions inside a WASI sandbox (`wasm32-wasip2`) whose working di
 
 Registered in [`lsp-server/src/server.ts`](lsp-server/src/server.ts):
 
-- `textDocumentSync` (`Incremental`)
-- `textDocument/publishDiagnostics` (syntax errors + 9 lint rules emitting 10 semantic codes)
-- `textDocument/hover`
-- `textDocument/completion` (`&`, `%`, `(`, `.`) + `completionItem/resolve`
+- `positionEncoding: "utf-16"`, `textDocumentSync` (`Incremental` via cached `DocumentStore` + `tree.edit()` + deterministic `tree.delete()`)
+- `workspace.workspaceFolders` (multi-root), `workspace/didChangeConfiguration`, `workspace/didChangeWatchedFiles`, `window/workDoneProgress`
+- `diagnosticProvider` (Pull Diagnostics: `textDocument/diagnostic` + `workspace/diagnostic` with `resultId` caching; push `publishDiagnostics` fallback), 15 configurable semantic lint rules with `DiagnosticTag` and `relatedInformation`
+- `textDocument/hover` (incl. `FILENAME`, `IML_MODULE`, custom `FORMAT`, dataset column preview)
+- `textDocument/completion` (`&`, `%`, `(`, `.`, returning `CompletionList` with `labelDetails`, optional snippets, `%INCLUDE` path completion, comment/string suppression, narrow contexts, scope-aware `&`, dataset columns) + Markdown `completionItem/resolve`
 - `textDocument/signatureHelp` (`(`, `,`)
-- `textDocument/definition`, `textDocument/references`, `textDocument/rename` (`prepareProvider: true`)
-- `textDocument/documentHighlight`, `textDocument/foldingRange` (`#region`/`#endregion`, AST blocks, multi-line comments)
+- `textDocument/definition`, `textDocument/references`, `textDocument/rename` (`prepareProvider: true`) — scope-safe for macro locals & complete across `FILENAME`, `FORMAT`, `TEMPLATE`, `IML_MODULE`, and dataset columns
+- `textDocument/documentHighlight`, `textDocument/foldingRange`, `textDocument/documentLink` (incl. `FILENAME` fileref `%INCLUDE`), `textDocument/selectionRange`
+- `textDocument/linkedEditingRange` (`%macro`/`%mend`, `START`/`FINISH`)
+- `textDocument/inlayHint` (parameter names, long-block closing labels, opt-in types/macro values)
+- `textDocument/prepareCallHierarchy`, `callHierarchy/incomingCalls`, `callHierarchy/outgoingCalls`
+- `textDocument/documentColor`, `textDocument/colorPresentation`
+- `textDocument/semanticTokens` (`full: { delta: true }`, `range: true`, `parameter` type + 5 modifiers)
 - `textDocument/documentSymbol`, `workspace/symbol`
-- `textDocument/codeAction` (9 quick fixes)
-- `textDocument/formatting`, `textDocument/rangeFormatting`, `textDocument/onTypeFormatting` (`\n`, `;`)
-- `workspace/didChangeWatchedFiles`, `sas/setCustomMacros` notification (and `initializationOptions.customMacros`)
+- `textDocument/codeAction` (`QuickFix`, `RefactorExtract`, `source.fixAll.sas`)
+- `textDocument/formatting`, `textDocument/rangeFormatting`, `textDocument/onTypeFormatting` (`\n`, `;` block-closing dedent)
+- `sas/setCustomMacros` notification + Zed `LspSettings` (`binary`, `initialization_options`, `settings`) and `CodeLabel` rendering in `src/lib.rs`
 
 Catalog size loaded by [`catalogs.ts`](lsp-server/src/catalogs.ts): 197 keywords, 423 procedures, 869 functions, and 71 automatic macro variables.
 
@@ -99,7 +105,7 @@ Catalog size loaded by [`catalogs.ts`](lsp-server/src/catalogs.ts): 197 keywords
 cd lsp-server
 bun install --frozen-lockfile
 bun run check
-bun run test           # 20 suites, 426 tests
+bun run test           # 30 suites, 475 tests
 bun run build
 bun run package        # creates ../sas-lsp-server.tar.gz
 

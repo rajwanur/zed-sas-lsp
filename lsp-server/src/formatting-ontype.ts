@@ -1,23 +1,12 @@
 /**
- * On-type formatting handler (Phase 2, feature 2C).
+ * On-type formatting handler.
  *
- * Auto-adjusts indentation as the user types, reusing the proven AST-based
- * `computeIndentEdits` engine from formatting.ts. Rather than reformat the
- * whole document, this scopes the work to the line the cursor just landed on.
- *
- * Strategy (cheapest reuse): parse the whole doc (same cost as full format —
- * already the established pattern), compute the full indent-edits set, then
- * filter to the edited line. The full-doc computation is what's correct; the
- * filter just narrows what we return so we don't touch unrelated lines.
- *
- * Trigger characters: "\n" (newline — the common case) and ";". For the ";"
- * trigger, only act when the cursor is at end-of-line (post-semicolon
- * dedent/indent on the NEXT line is rare mid-statement), so we deliberately
- * no-op on ";" for now to avoid fighting the user mid-statement.
- *
- * Registered in server.ts with
- *   documentOnTypeFormattingProvider: { firstTriggerCharacter: "\n",
- *                                      moreTriggerCharacter: [";"] }.
+ * Trigger characters:
+ *  - "\n": auto-indents the newly created line using `computeIndentEdits`.
+ *  - ";": when completing a block-closing statement (`end;`, `%end;`, `%mend ...;`,
+ *    `run;`, `quit;`, `endsub;`, `endcomp;`, `endgraph;`, `endlayout;`, etc.),
+ *    immediately snaps that line to the matching block depth; mid-statement `;`
+ *    remains a no-op.
  */
 
 import type {
@@ -26,19 +15,19 @@ import type {
   TextDocuments,
   TextDocument,
 } from "vscode-languageserver/node.js";
-import type { Parser } from "web-tree-sitter";
 import { computeIndentEdits } from "./formatting.js";
+import { withDocTree, type ParseSource } from "./document-store.js";
+
+const BLOCK_CLOSING_LINE_RE =
+  /^\s*(?:end|%end|%mend(?:\s+[a-zA-Z_][a-zA-Z0-9_]*)?|run|quit|cancel|endsub|endcomp|endgraph|endlayout|enddiscreteattrmap|endrangeattrmap|endcell|endcellheader|endsidebar|endcolumnaxes|endrowaxes|endinnermargin|endrsubmit|endsubmit|enddata|endpackage|endthread|finish)\s*;\s*$/i;
 
 export function handleOnTypeFormat(
   params: DocumentOnTypeFormattingParams,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
 ): TextEdit[] | null {
   const ch = params.ch;
-  // On ";" mid-line, do nothing — indentation logic operates on line starts,
-  // and acting mid-statement would surprise the user. (The "\n" after a
-  // terminating ";" is where dedent happens, and that's a separate trigger.)
-  if (ch !== "\n") {
+  if (ch !== "\n" && ch !== ";") {
     return [];
   }
 
@@ -46,16 +35,22 @@ export function handleOnTypeFormat(
   if (!doc) return null;
 
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
+  const targetLine = params.position.line;
+
+  if (ch === ";") {
+    const lineText = text.split(/\r?\n/)[targetLine] ?? "";
+    if (!BLOCK_CLOSING_LINE_RE.test(lineText)) {
+      return [];
+    }
+  }
 
   const tabSize = clampTabSize(params.options?.tabSize);
-  const allEdits = computeIndentEdits(tree.rootNode, text, tabSize);
+  const insertSpaces = params.options?.insertSpaces !== false;
 
-  // The cursor's line is the just-created line (the newline put us here).
-  // Narrow the full-doc edits to that single line.
-  const targetLine = params.position.line;
-  return allEdits.filter(e => e.range.start.line === targetLine);
+  return withDocTree(doc, parseSource, (tree) => {
+    const allEdits = computeIndentEdits(tree.rootNode, text, tabSize, insertSpaces);
+    return allEdits.filter(e => e.range.start.line === targetLine);
+  });
 }
 
 function clampTabSize(tabSize: number | undefined): number {

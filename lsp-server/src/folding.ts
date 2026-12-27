@@ -5,8 +5,9 @@ import {
   type TextDocuments,
   type TextDocument,
 } from "vscode-languageserver/node.js";
-import type { Node as SyntaxNode, Parser } from "web-tree-sitter";
+import type { Node as SyntaxNode } from "web-tree-sitter";
 import { NODE_TYPES } from "./analysis/node-types.js";
+import { withDocTree, type ParseSource } from "./document-store.js";
 
 const FOLDABLE_BLOCK_TYPES: ReadonlySet<string> = new Set([
   NODE_TYPES.data_step,
@@ -86,12 +87,12 @@ export function computeFoldingRanges(rootNode: SyntaxNode, text: string): Foldin
 export function handleFoldingRanges(
   params: FoldingRangeParams,
   documents: TextDocuments<TextDocument>,
-  parser: Parser,
+  parseSource: ParseSource,
 ): FoldingRange[] | null {
   const doc = documents.get(params.textDocument.uri);
   if (!doc) return null;
   const text = doc.getText();
-  const tree = parser.parse(text);
-  if (!tree) return null;
-  return computeFoldingRanges(tree.rootNode, text);
+  return withDocTree(doc, parseSource, (tree) =>
+    computeFoldingRanges(tree.rootNode, text),
+  );
 }

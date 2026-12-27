@@ -5,17 +5,36 @@
  */
 
 import type { Node as SyntaxNode } from "web-tree-sitter";
+import type { Range } from "vscode-languageserver/node.js";
 import { NODE_TYPES } from "./node-types.js";
-import { walkExcludingNestedMacros } from "./ast-helpers.js";
+import { walkExcludingNestedMacros, isInsideNonResolvingQuote } from "./ast-helpers.js";
+import { nodeToRange } from "../utils/position.js";
 
 export interface MacroVarResolution {
   name: string;
   kind: "parameter" | "variable";
+  scopeType: "local" | "parameter" | "global";
   scopeLabel: string;    // e.g. "macro `%calc`", "local to `%calc`", "global"
   declaredVia: string;   // "%macro parameter" | "%let" | "%local" | "%global" | "%do" | "PROC SQL INTO" | "CALL SYMPUT/SYMPUTX"
   line: number;          // 0-based line
+  range: Range;          // exact LSP range of declaration identifier
+  scopeNode: SyntaxNode; // owning macro_definition or rootNode
   value?: string;        // truncated RHS value for %let (<= 80 chars)
   defaultValue?: string; // default value for macro parameter
+}
+
+export interface LocalMacroVarEntry {
+  name: string;
+  kind: "parameter" | "local";
+  scopeName: string;
+  line: number;
+  defaultValue?: string;
+  value?: string;
+}
+
+export interface MacroVarOccurrence {
+  range: Range;
+  isWrite: boolean;
 }
 
 export interface DataStepVarInfo {
@@ -130,10 +149,10 @@ function scanSingleScopeForVar(
   scopeRoot: SyntaxNode,
   targetLower: string,
   macroName: string | null,
+  sourceText?: string,
 ): MacroVarResolution | null {
   let paramHit: MacroVarResolution | null = null;
-  let localDeclLine: number | undefined;
-  let localDeclName: string | undefined;
+  let localDeclNode: SyntaxNode | null = null;
   let letHit: MacroVarResolution | null = null;
   let doHit: MacroVarResolution | null = null;
   let sqlHit: MacroVarResolution | null = null;
@@ -142,6 +161,7 @@ function scanSingleScopeForVar(
 
   const isMacroScope = macroName !== null;
   const localScopeLabel = isMacroScope ? `local to \`%${macroName}\`` : "global";
+  const localScopeType: "local" | "global" = isMacroScope ? "local" : "global";
 
   if (isMacroScope) {
     const paramsNode = scopeRoot.childForFieldName("params");
@@ -155,9 +175,12 @@ function scanSingleScopeForVar(
           paramHit = {
             name: nameNode.text,
             kind: "parameter",
+            scopeType: "parameter",
             scopeLabel: `macro \`%${macroName}\``,
             declaredVia: "%macro parameter",
             line: nameNode.startPosition.row,
+            range: nodeToRange(nameNode, sourceText),
+            scopeNode: scopeRoot,
             ...(defaultVal ? { defaultValue: defaultVal } : {}),
           };
           break;
@@ -170,9 +193,8 @@ function scanSingleScopeForVar(
     if (node.type === NODE_TYPES.macro_local_statement) {
       for (const child of node.children) {
         if (child.type === NODE_TYPES.identifier && child.text.toLowerCase() === targetLower) {
-          if (localDeclLine === undefined) {
-            localDeclLine = child.startPosition.row;
-            localDeclName = child.text;
+          if (!localDeclNode) {
+            localDeclNode = child;
           }
         }
       }
@@ -186,9 +208,12 @@ function scanSingleScopeForVar(
         letHit = {
           name: nameNode.text,
           kind: "variable",
+          scopeType: localScopeType,
           scopeLabel: localScopeLabel,
           declaredVia: "%let",
           line: nameNode.startPosition.row,
+          range: nodeToRange(nameNode, sourceText),
+          scopeNode: scopeRoot,
           ...(value !== undefined ? { value } : {}),
         };
       }
@@ -208,9 +233,12 @@ function scanSingleScopeForVar(
         doHit = {
           name: children[1].text,
           kind: "variable",
+          scopeType: localScopeType,
           scopeLabel: localScopeLabel,
           declaredVia: "%do",
           line: children[1].startPosition.row,
+          range: nodeToRange(children[1], sourceText),
+          scopeNode: scopeRoot,
         };
       }
       return;
@@ -226,9 +254,12 @@ function scanSingleScopeForVar(
           sqlHit = {
             name: node.children[i + 1].text,
             kind: "variable",
+            scopeType: localScopeType,
             scopeLabel: localScopeLabel,
             declaredVia: "PROC SQL INTO",
             line: node.children[i + 1].startPosition.row,
+            range: nodeToRange(node.children[i + 1], sourceText),
+            scopeNode: scopeRoot,
           };
           break;
         }
@@ -255,9 +286,12 @@ function scanSingleScopeForVar(
       symputHit = {
         name: rawVar,
         kind: "variable",
+        scopeType: explicitGlobal ? "global" : localScopeType,
         scopeLabel: explicitGlobal ? "global" : localScopeLabel,
         declaredVia: "CALL SYMPUT/SYMPUTX",
         line: firstArg[0].startPosition.row,
+        range: nodeToRange(firstArg[0], sourceText),
+        scopeNode: scopeRoot,
       };
       return;
     }
@@ -269,9 +303,12 @@ function scanSingleScopeForVar(
             globalHit = {
               name: child.text,
               kind: "variable",
+              scopeType: "global",
               scopeLabel: "global",
               declaredVia: "%global",
               line: child.startPosition.row,
+              range: nodeToRange(child, sourceText),
+              scopeNode: scopeRoot,
             };
           }
         }
@@ -287,19 +324,23 @@ function scanSingleScopeForVar(
 
   if (letHit) {
     const found: MacroVarResolution = letHit;
-    if (globalHit && localDeclLine === undefined && isMacroScope) {
-      return { ...found, scopeLabel: "global" };
+    if (globalHit && !localDeclNode && isMacroScope) {
+      return { ...found, scopeType: "global", scopeLabel: "global" };
     }
     return found;
   }
 
-  if (localDeclLine !== undefined) {
+  if (localDeclNode) {
+    const decl = localDeclNode as SyntaxNode;
     return {
-      name: localDeclName ?? targetLower,
+      name: decl.text,
       kind: "variable",
+      scopeType: localScopeType,
       scopeLabel: localScopeLabel,
       declaredVia: "%local",
-      line: localDeclLine,
+      line: decl.startPosition.row,
+      range: nodeToRange(decl, sourceText),
+      scopeNode: scopeRoot,
     };
   }
 
@@ -320,18 +361,19 @@ export function resolveMacroVarInScope(
   rootNode: SyntaxNode,
   cursorNode: SyntaxNode | null,
   varName: string,
+  sourceText?: string,
 ): MacroVarResolution | null {
   const targetLower = varName.toLowerCase();
   const enclosingMacros = collectEnclosingMacros(cursorNode);
 
   for (const mac of enclosingMacros) {
     const macroName = mac.childForFieldName("name")?.text ?? "macro";
-    const hit = scanSingleScopeForVar(mac, targetLower, macroName);
+    const hit = scanSingleScopeForVar(mac, targetLower, macroName, sourceText);
     if (hit) return hit;
   }
 
   // Top-level file scope (excluding other macro definitions).
-  const topHit = scanSingleScopeForVar(rootNode, targetLower, null);
+  const topHit = scanSingleScopeForVar(rootNode, targetLower, null, sourceText);
   if (topHit) return topHit;
 
   // Check %GLOBAL anywhere in the file as fallback.
@@ -344,9 +386,12 @@ export function resolveMacroVarInScope(
           return {
             name: child.text,
             kind: "variable",
+            scopeType: "global",
             scopeLabel: "global",
             declaredVia: "%global",
             line: child.startPosition.row,
+            range: nodeToRange(child, sourceText),
+            scopeNode: rootNode,
           };
         }
       }
@@ -357,6 +402,289 @@ export function resolveMacroVarInScope(
   }
 
   return null;
+}
+
+/** True if `macroNode` declares `varLower` as a parameter or via `%LOCAL`. */
+export function macroShadowsVariable(macroNode: SyntaxNode, varLower: string): boolean {
+  const paramsNode = macroNode.childForFieldName("params");
+  if (paramsNode) {
+    for (const ch of paramsNode.children) {
+      if (ch.type === NODE_TYPES.macro_parameter) {
+        const pn = ch.childForFieldName("name");
+        if (pn && pn.text.toLowerCase() === varLower) return true;
+      }
+    }
+  }
+  let foundLocal = false;
+  walkExcludingNestedMacros(macroNode, (n) => {
+    if (foundLocal || n.type !== NODE_TYPES.macro_local_statement) return;
+    for (const ch of n.children) {
+      if (ch.type === NODE_TYPES.identifier && ch.text.toLowerCase() === varLower) {
+        foundLocal = true;
+        return;
+      }
+    }
+  });
+  return foundLocal;
+}
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Find all read/write occurrences of macro variable `varName` inside `scopeNode`,
+ * optionally skipping nested `%MACRO` blocks that shadow it via parameter or `%LOCAL`.
+ */
+export function findMacroVarOccurrencesInScope(
+  scopeNode: SyntaxNode,
+  varName: string,
+  sourceText: string,
+  skipShadowedNestedMacros = true,
+): MacroVarOccurrence[] {
+  const targetLower = varName.toLowerCase();
+  const out: MacroVarOccurrence[] = [];
+  const seen = new Set<string>();
+  const add = (range: Range, isWrite: boolean): void => {
+    const key = `${range.start.line}:${range.start.character}:${range.end.line}:${range.end.character}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ range, isWrite });
+  };
+  const inlineRe = new RegExp(`&+${escapeRegExp(varName)}\\b\\.?`, "gi");
+
+  function walk(node: SyntaxNode): void {
+    if (node.id !== scopeNode.id && node.type === NODE_TYPES.macro_definition) {
+      if (skipShadowedNestedMacros && macroShadowsVariable(node, targetLower)) {
+        return;
+      }
+    }
+
+    if (node.type === NODE_TYPES.macro_parameter) {
+      const pn = node.childForFieldName("name");
+      if (pn && pn.text.toLowerCase() === targetLower && node.parent?.parent?.id === scopeNode.id) {
+        add(nodeToRange(pn, sourceText), true);
+      }
+      return;
+    }
+
+    if (node.type === NODE_TYPES.macro_local_statement || node.type === NODE_TYPES.macro_global_statement) {
+      for (const ch of node.children) {
+        if (ch.type === NODE_TYPES.identifier && ch.text.toLowerCase() === targetLower) {
+          add(nodeToRange(ch, sourceText), true);
+        }
+      }
+      return;
+    }
+
+    if (node.type === NODE_TYPES.macro_let_statement) {
+      const nameNode = node.childForFieldName("name");
+      if (nameNode && nameNode.text.toLowerCase() === targetLower) {
+        add(nodeToRange(nameNode, sourceText), true);
+      }
+      // Continue walking value side for reads like `%let x = &x + 1;`
+      for (const ch of node.children) {
+        if (ch.startIndex !== nameNode?.startIndex) walk(ch);
+      }
+      return;
+    }
+
+    if (node.type === NODE_TYPES.macro_do_block) {
+      const ch = node.children;
+      if (
+        ch.length >= 3 &&
+        ch[0].text.toLowerCase() === "%do" &&
+        ch[1].type === NODE_TYPES.identifier &&
+        ch[2].type === "=" &&
+        ch[1].text.toLowerCase() === targetLower
+      ) {
+        add(nodeToRange(ch[1], sourceText), true);
+      }
+    }
+
+    if (node.type === NODE_TYPES.sql_into_clause) {
+      for (let i = 0; i < node.children.length - 1; i++) {
+        if (
+          node.children[i].type === ":" &&
+          node.children[i + 1].type === NODE_TYPES.identifier &&
+          node.children[i + 1].text.toLowerCase() === targetLower
+        ) {
+          add(nodeToRange(node.children[i + 1], sourceText), true);
+        }
+      }
+      return;
+    }
+
+    if (node.type === NODE_TYPES.call_statement) {
+      const nameNode = node.childForFieldName("name") ?? node.children.find(c => c.type === NODE_TYPES.identifier);
+      const routine = (nameNode?.text ?? "").toLowerCase();
+      if (routine === "symput" || routine === "symputx") {
+        const args = extractCallArgs(node);
+        const firstArg = args[0];
+        if (firstArg?.length === 1 && firstArg[0].type === NODE_TYPES.quoted_string) {
+          if (stripQuotes(firstArg[0].text).trim().toLowerCase() === targetLower) {
+            const fullR = nodeToRange(firstArg[0], sourceText);
+            add(
+              {
+                start: { line: fullR.start.line, character: fullR.start.character + 1 },
+                end: { line: fullR.end.line, character: Math.max(fullR.start.character + 1, fullR.end.character - 1) },
+              },
+              true,
+            );
+          }
+        }
+      }
+    }
+
+    if (node.type === NODE_TYPES.macro_variable_reference) {
+      if (!isInsideNonResolvingQuote(node)) {
+        const nameNode = node.childForFieldName("name");
+        if (nameNode && nameNode.text.toLowerCase() === targetLower) {
+          add(nodeToRange(node, sourceText), false);
+        }
+      }
+      return;
+    }
+
+    if (
+      (node.type === NODE_TYPES.double_quoted_string ||
+        node.type === NODE_TYPES.macro_text_token ||
+        node.type === NODE_TYPES.macro_quoted_text_token ||
+        node.type === NODE_TYPES.x_statement) &&
+      !isInsideNonResolvingQuote(node)
+    ) {
+      const strText = node.text;
+      const baseRow = node.startPosition.row;
+      const baseCol = node.startPosition.column;
+      inlineRe.lastIndex = 0;
+      let m: RegExpExecArray | null;
+      while ((m = inlineRe.exec(strText)) !== null) {
+        const before = strText.slice(0, m.index);
+        const parts = before.split("\n");
+        const startLine = baseRow + parts.length - 1;
+        const startCol = parts.length === 1 ? baseCol + parts[0].length : parts[parts.length - 1].length;
+        add(
+          {
+            start: { line: startLine, character: startCol },
+            end: { line: startLine, character: startCol + m[0].length },
+          },
+          false,
+        );
+      }
+      return;
+    }
+
+    for (const ch of node.children) {
+      walk(ch);
+    }
+  }
+
+  walk(scopeNode);
+  return out;
+}
+
+/**
+ * Collect macro variables/parameters visible in the enclosing `%MACRO` scope(s)
+ * around `cursorNode` (innermost first), without leaking private variables from
+ * unrelated macros.
+ */
+export function collectLocalMacroVariablesInScope(
+  _rootNode: SyntaxNode,
+  cursorNode: SyntaxNode | null,
+): LocalMacroVarEntry[] {
+  const macros = collectEnclosingMacros(cursorNode);
+  if (macros.length === 0) return [];
+  const seen = new Set<string>();
+  const out: LocalMacroVarEntry[] = [];
+
+  for (const mac of macros) {
+    const scopeName = mac.childForFieldName("name")?.text ?? "macro";
+    const paramsNode = mac.childForFieldName("params");
+    if (paramsNode) {
+      for (const ch of paramsNode.children) {
+        if (ch.type !== NODE_TYPES.macro_parameter) continue;
+        const pn = ch.childForFieldName("name");
+        if (!pn) continue;
+        const low = pn.text.toLowerCase();
+        if (seen.has(low)) continue;
+        seen.add(low);
+        const defNode = ch.childForFieldName("default");
+        out.push({
+          name: pn.text,
+          kind: "parameter",
+          scopeName,
+          line: pn.startPosition.row,
+          ...(defNode ? { defaultValue: truncatePreview(defNode.text, 60) } : {}),
+        });
+      }
+    }
+
+    walkExcludingNestedMacros(mac, (n) => {
+      if (n.type === NODE_TYPES.macro_local_statement) {
+        for (const ch of n.children) {
+          if (ch.type !== NODE_TYPES.identifier) continue;
+          const low = ch.text.toLowerCase();
+          if (seen.has(low)) continue;
+          seen.add(low);
+          out.push({ name: ch.text, kind: "local", scopeName, line: ch.startPosition.row });
+        }
+      } else if (n.type === NODE_TYPES.macro_let_statement) {
+        const nm = n.childForFieldName("name");
+        if (!nm) return;
+        const low = nm.text.toLowerCase();
+        const val = collectLetValue(n);
+        if (seen.has(low)) {
+          const existing = out.find(e => e.name.toLowerCase() === low);
+          if (existing && val !== undefined && existing.value === undefined) existing.value = val;
+          return;
+        }
+        seen.add(low);
+        out.push({
+          name: nm.text,
+          kind: "local",
+          scopeName,
+          line: nm.startPosition.row,
+          ...(val !== undefined ? { value: val } : {}),
+        });
+      } else if (n.type === NODE_TYPES.macro_do_block) {
+        const ch = n.children;
+        if (ch.length >= 3 && ch[0].text.toLowerCase() === "%do" && ch[1].type === NODE_TYPES.identifier && ch[2].type === "=") {
+          const low = ch[1].text.toLowerCase();
+          if (!seen.has(low)) {
+            seen.add(low);
+            out.push({ name: ch[1].text, kind: "local", scopeName, line: ch[1].startPosition.row });
+          }
+        }
+      } else if (n.type === NODE_TYPES.sql_into_clause) {
+        for (let i = 0; i < n.children.length - 1; i++) {
+          if (n.children[i].type === ":" && n.children[i + 1].type === NODE_TYPES.identifier) {
+            const id = n.children[i + 1];
+            const low = id.text.toLowerCase();
+            if (!seen.has(low)) {
+              seen.add(low);
+              out.push({ name: id.text, kind: "local", scopeName, line: id.startPosition.row });
+            }
+          }
+        }
+      } else if (n.type === NODE_TYPES.call_statement) {
+        const nm = n.childForFieldName("name") ?? n.children.find(c => c.type === NODE_TYPES.identifier);
+        const r = (nm?.text ?? "").toLowerCase();
+        if (r === "symput" || r === "symputx") {
+          const args = extractCallArgs(n);
+          const first = args[0];
+          if (first?.length === 1 && first[0].type === NODE_TYPES.quoted_string) {
+            const v = stripQuotes(first[0].text).trim();
+            if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(v) && !seen.has(v.toLowerCase())) {
+              seen.add(v.toLowerCase());
+              out.push({ name: v, kind: "local", scopeName, line: first[0].startPosition.row });
+            }
+          }
+        }
+      }
+    });
+  }
+
+  return out;
 }
 
 function findEnclosingStepNode(cursorNode: SyntaxNode | null): SyntaxNode | null {

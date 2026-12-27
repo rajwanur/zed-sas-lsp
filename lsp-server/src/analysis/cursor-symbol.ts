@@ -24,6 +24,7 @@ import {
   getProcStatementOptions,
   type PubsdataStatement,
 } from "../catalog-provider.js";
+import type { DatasetSchemaIndex } from "./dataset-schema.js";
 
 /**
  * True only when `node` sits inside a PROC or dataset option KEY (`proc_option_key`,
@@ -258,6 +259,7 @@ export function identifyCursorSymbol(
   document: TextDocument,
   rootNode: SyntaxNode,
   symbolIndex: SymbolIndex,
+  datasetSchemaIndex?: DatasetSchemaIndex,
 ): CursorSymbol | null {
   const docText = document.getText();
   const { row, column: col } = lspPosToTsPoint(position, docText);
@@ -521,6 +523,17 @@ export function identifyCursorSymbol(
         parent?.type === NODE_TYPES.call_statement &&
         parent.childForFieldName("name")?.startIndex === node.startIndex
       ) {
+        if (
+          procCtx?.toUpperCase() === "IML" &&
+          symbolIndex.lookup(node.text).some(e => e.kind === SYMBOL_KINDS.IML_MODULE)
+        ) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.IML_MODULE,
+            range: nodeToRange(node, docText),
+            contextProc: "IML",
+          };
+        }
         return { name: node.text, kind: SYMBOL_KINDS.FUNCTION, range: nodeToRange(node, docText) };
       }
       if (
@@ -588,6 +601,141 @@ export function identifyCursorSymbol(
           name: node.text,
           kind: SYMBOL_KINDS.LIBRARY,
           range: nodeToRange(node, docText),
+        };
+      }
+
+      if (
+        parent?.type === NODE_TYPES.filename_statement &&
+        parent.childForFieldName("name")?.startIndex === node.startIndex
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.FILENAME,
+          range: nodeToRange(node, docText),
+        };
+      }
+
+      if (
+        (parent?.type === "infile_statement" ||
+          parent?.type === "file_statement" ||
+          parent?.type === NODE_TYPES.include_statement) &&
+        node.previousSibling?.type !== "/" &&
+        node.startIndex > (parent.children[0]?.startIndex ?? 0)
+      ) {
+        const hasFileref = symbolIndex
+          .lookup(node.text)
+          .some(e => e.kind === SYMBOL_KINDS.FILENAME);
+        if (hasFileref) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.FILENAME,
+            range: nodeToRange(node, docText),
+          };
+        }
+      }
+
+      if (
+        parent?.type === NODE_TYPES.proc_option &&
+        node.previousSibling?.type === "=" &&
+        /^(?:datafile|outfile|file|in|out)$/i.test(parent.children[0]?.text ?? "") &&
+        symbolIndex.lookup(node.text).some(e => e.kind === SYMBOL_KINDS.FILENAME)
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.FILENAME,
+          range: nodeToRange(node, docText),
+        };
+      }
+
+      if (
+        (parent?.type === NODE_TYPES.gtl_define_block ||
+          parent?.type === NODE_TYPES.template_define_block) &&
+        parent.childForFieldName("name")?.startIndex === node.startIndex
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.TEMPLATE,
+          range: nodeToRange(node, docText),
+        };
+      }
+      if (
+        parent?.type === "dotted_identifier" &&
+        (parent.parent?.type === NODE_TYPES.gtl_define_block ||
+          parent.parent?.type === NODE_TYPES.template_define_block) &&
+        parent.childForFieldName("member")?.startIndex === node.startIndex
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.TEMPLATE,
+          range: nodeToRange(node, docText),
+        };
+      }
+      if (
+        (parent?.type === NODE_TYPES.proc_option || parent?.type === NODE_TYPES.ods_option) &&
+        /^(?:template|style)$/i.test(parent.children[0]?.text ?? "") &&
+        symbolIndex.lookup(node.text).some(e => e.kind === SYMBOL_KINDS.TEMPLATE)
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.TEMPLATE,
+          range: nodeToRange(node, docText),
+        };
+      }
+      if (
+        parent?.type === "dotted_identifier" &&
+        (parent.parent?.type === NODE_TYPES.proc_option || parent.parent?.type === NODE_TYPES.ods_option) &&
+        /^(?:template|style)$/i.test(parent.parent.children[0]?.text ?? "") &&
+        parent.childForFieldName("member")?.startIndex === node.startIndex &&
+        symbolIndex.lookup(node.text).some(e => e.kind === SYMBOL_KINDS.TEMPLATE)
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.TEMPLATE,
+          range: nodeToRange(node, docText),
+        };
+      }
+
+      if (
+        parent?.type === NODE_TYPES.iml_module_block &&
+        (parent.children.find(c => c.type === NODE_TYPES.identifier)?.startIndex === node.startIndex ||
+          node.previousSibling?.type.toLowerCase() === "finish")
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.IML_MODULE,
+          range: nodeToRange(node, docText),
+          contextProc: "IML",
+        };
+      }
+      if (parent?.type === "format_value_statement") {
+        let isChar = false;
+        for (let i = 1; i < parent.children.length; i++) {
+          const ch = parent.children[i];
+          if (ch.type === "$") {
+            isChar = true;
+            continue;
+          }
+          if (ch.type === NODE_TYPES.identifier) {
+            if (ch.startIndex === node.startIndex) {
+              return {
+                name: isChar ? `$${node.text}` : node.text,
+                kind: SYMBOL_KINDS.FORMAT,
+                range: nodeToRange(node, docText),
+              };
+            }
+            break;
+          }
+        }
+      }
+      if (
+        procCtx?.toUpperCase() === "IML" &&
+        symbolIndex.lookup(node.text).some(e => e.kind === SYMBOL_KINDS.IML_MODULE)
+      ) {
+        return {
+          name: node.text,
+          kind: SYMBOL_KINDS.IML_MODULE,
+          range: nodeToRange(node, docText),
+          contextProc: "IML",
         };
       }
 
@@ -762,6 +910,18 @@ export function identifyCursorSymbol(
           kind: SYMBOL_KINDS.DATA_VARIABLE,
           range: nodeToRange(node, docText),
         };
+      }
+
+      if (procCtx && datasetSchemaIndex && !isInDataSetRef(node)) {
+        const activeDs = datasetSchemaIndex.resolveActiveDatasetForNode(rootNode, node);
+        if (activeDs && datasetSchemaIndex.getColumn(activeDs.dataset, node.text, activeDs.library)) {
+          return {
+            name: node.text,
+            kind: SYMBOL_KINDS.DATA_VARIABLE,
+            range: nodeToRange(node, docText),
+            contextProc: procCtx,
+          };
+        }
       }
 
       const macroEntry = symbolIndex
@@ -954,6 +1114,7 @@ const NAVIGABLE_KINDS: ReadonlySet<SymbolKind> = new Set<SymbolKind>([
   SYMBOL_KINDS.DATA_VARIABLE,
   SYMBOL_KINDS.TEMPLATE,
   SYMBOL_KINDS.FILENAME,
+  SYMBOL_KINDS.FORMAT,
   SYMBOL_KINDS.IML_MODULE,
 ]);
 
@@ -962,14 +1123,22 @@ export function identifyNavigationSymbol(
   document: TextDocument,
   rootNode: SyntaxNode,
   symbolIndex: SymbolIndex,
+  datasetSchemaIndex?: DatasetSchemaIndex,
 ): CursorSymbol | null {
-  const symbol = identifyCursorSymbol(position, document, rootNode, symbolIndex);
+  const symbol = identifyCursorSymbol(position, document, rootNode, symbolIndex, datasetSchemaIndex);
   if (!symbol) return null;
   if (
     symbol.kind === SYMBOL_KINDS.FUNCTION &&
     symbolIndex.lookup(symbol.name).some(e => e.kind === SYMBOL_KINDS.FCMP_FUNCTION)
   ) {
     return { ...symbol, kind: SYMBOL_KINDS.FCMP_FUNCTION };
+  }
+  if (symbol.kind === SYMBOL_KINDS.FORMAT) {
+    const stem = symbol.name.trim().toLowerCase().replace(/\d*(?:\.\d*)?\.?$/, "");
+    const hasUserFmt = symbolIndex
+      .lookup(stem)
+      .some(e => e.kind === SYMBOL_KINDS.FORMAT);
+    return hasUserFmt ? { ...symbol, name: stem } : null;
   }
   return NAVIGABLE_KINDS.has(symbol.kind) ? symbol : null;
 }

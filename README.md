@@ -20,25 +20,27 @@ Hover works across both catalog symbols and local program definitions:
 - **Workspace and local symbols:** global `%LET`/`%GLOBAL` declarations, macro parameters and macro-local variables (`%LOCAL`, nested `%LET`, `%DO` loop indices, `PROC SQL INTO :var`, `CALL SYMPUT`/`SYMPUTX`, `&var` inside double-quoted strings), user `%MACRO` signatures, configured custom macros (`sas/setCustomMacros` / `initializationOptions.customMacros`), user `PROC FCMP` functions/subroutines, library references, and `DATA` step / FCMP variables (`LENGTH`, `FORMAT`, `INFORMAT`, `LABEL`, `ATTRIB`, `RETAIN`, `ARRAY`, `DO`, assignments).
 
 ### Diagnostics and Quick Fixes
-Diagnostics run on open and after edits (500 ms debounce):
+Diagnostics support both **pull diagnostics** (`textDocument/diagnostic` and `workspace/diagnostic` with `resultId` caching) and push fallback (`publishDiagnostics`) on open, after edits, and automatically when workspace scans or cross-file global symbols change:
 - **Syntax diagnostics (Error):** `ERROR` and `MISSING` nodes from the parse tree with cascading-error suppression (`sas.syntax.error`, `missing-semicolon`, `missing-run`, `missing-quit`, `missing-end`, `missing-mend`, `unclosed-construct`).
-- **Semantic diagnostics (Warning, 9 rules):** undeclared macro variable references (respecting nested macro scopes, `%GLOBAL`, `SQL INTO :var`, `CALL SYMPUT`/`SYMPUTX`, `%DO` loop variables, `%nrstr`, and indirect `&&` references), `%MEND` label mismatches, unused macro parameters, unmatched `DO`/`%DO`/`SELECT`/GTL/DS2/`RSUBMIT`/`SUBMIT`/`IML` blocks, unbalanced `PROC`/`RUN`/`QUIT`, invalid per-PROC options (excluding dataset and `STYLE=[...]`/`(...)` overrides), deprecated syntax, naming checks, and unreachable statements after step termination.
-- **Code actions:** 9 quick fixes covering `;`, `END;`, `RUN;`, `QUIT;`, `%END;`/`%MEND;`, `%MEND` labels, unbalanced `PROC`/`RUN`, and `%LOCAL`/`%LET` declarations.
+- **Semantic diagnostics (15 configurable rules):** undeclared macro variable references (respecting nested macro scopes, `%GLOBAL`, `SQL INTO :var`, `CALL SYMPUT`/`SYMPUTX`, `%DO` loop variables, `%nrstr`, and indirect `&&` references), `%MEND` label mismatches (with `relatedInformation` pointing to `%MACRO`), unused macro parameters (`DiagnosticTag.Unnecessary`), unmatched `DO`/`%DO`/`SELECT`/GTL/DS2/`RSUBMIT`/`SUBMIT`/`IML` blocks, unbalanced `PROC`/`RUN`/`QUIT`, invalid per-PROC options, deprecated syntax (`DiagnosticTag.Deprecated`), naming checks, unreachable statements after step termination, macro refs inside single quotes (`single-quoted-macro-ref`), `PROC SQL` terminated with `RUN;` (`interactive-proc-run`), `DATA` steps missing `RUN;` (`missing-data-run`), `MERGE` without `BY` (`merge-without-by`), duplicate `%MACRO` definitions (`duplicate-macro`, with `relatedInformation`), and opt-in `%LET` implicit-global warnings (`implicit-global-let`, default `"off"`). Every rule can be configured via `diagnostics.rules` (`"off" | "hint" | "info" | "warning" | "error"`).
+- **Code actions:** QuickFixes covering `;`, `END;`, `RUN;`, `QUIT;`, `%END;`/`%MEND;`, `%MEND` labels, unbalanced `PROC`/`RUN`, `RUN;` → `QUIT;`, single-quote → double-quote conversion, unused parameter removal, and `%LOCAL` declarations inserted cleanly right below the enclosing `%MACRO` header — plus **`source.fixAll.sas`** and **"Extract selection into `%MACRO`"** (`refactor.extract`).
 
-### Navigation, Highlights, Folding, and Symbols
-- **Go to Definition:** resolves `%macro`, `&var`, parameter usages, `PROC FCMP` functions/subroutines, datasets, libraries, and step-scoped `DATA` step / FCMP variables to their definitions across indexed workspace files.
-- **Find References:** finds usages of macros (`%macro`, `%mend`, calls), macro variables, datasets (including SQL table/view refs and `OUT=`/`OUT2=`/`DUPOUT=` options), libraries, `PROC FCMP` functions/subroutines, and step-scoped `DATA` step variables across all indexed workspace `.sas` files, including unopened files on disk.
-- **Rename (`prepareRename` + `rename`):** workspace-wide, sigil-preserving renames (`%`, `&`, trailing `.`, `%MEND` labels) for macros, macro variables, datasets, user libraries, `PROC FCMP` functions, and step-scoped `DATA` step variables, with `&SYS*` automatic macro variables and built-in libraries (`WORK`, `SASHELP`, `SASUSER`, `MAPS*`) protected from rename.
-- **Document Highlights & Folding:** `textDocument/documentHighlight` highlights in-file `Read` vs `Write` occurrences; `textDocument/foldingRange` provides AST block folding, multi-line comment folding, and `#region`/`#endregion` markers.
-- **Document Links & Semantic Tokens:** clickable `%INCLUDE` file links (`textDocument/documentLink`) and full semantic highlighting (`textDocument/semanticTokens/full`) for `&var`/`&&var.` inside double-quoted strings, user `%macro` calls, `PROC FCMP` calls, custom formats, libraries, and datasets.
-- **Document and Workspace Symbols:** file outline (`textDocument/documentSymbol`, including multi-output `DATA`, `PROC TEMPLATE`, `PROC FORMAT`, `PROC IML` `START` modules, `PROC DS2`, and `RSUBMIT` blocks) and project symbol search (`workspace/symbol`), kept in sync by `workspace/didChangeWatchedFiles`.
+### Navigation, Highlights, Folding, Call Hierarchy, and Symbols
+- **Scope-safe Go to Definition & References:** resolves `%macro`, `%local`/parameter/global `&var` (strictly isolating local macro variables to their owning `%MACRO` while skipping shadowing nested macros for globals), `PROC FCMP` functions/subroutines, datasets, libraries, `FILENAME` filerefs, custom `PROC FORMAT` formats, `PROC TEMPLATE` definitions, `PROC IML` `START` modules, and dataset columns across indexed workspace `.sas` files and `sasautos` macro libraries.
+- **Rename (`prepareRename` + `rename`) & Linked Editing:** workspace-wide, sigil-preserving renames (`%`, `&`, trailing `.`, `%MEND` labels) with scope-safe macro variable isolation, protection for `&SYS*` and built-in libraries, plus live synchronized **Linked Editing Ranges** for `%macro`/`%mend` and `PROC IML` `START`/`FINISH`.
+- **Call Hierarchy & Selection Ranges:** `callHierarchy/incomingCalls` & `outgoingCalls` for `%MACRO` and `PROC FCMP` callables, plus AST-backed smart selection expansion (`textDocument/selectionRange`).
+- **Dataset Schema & Lineage Index:** tracks column metadata (type, length, format, informat, label, definition range) across `DATA` steps (`SET`/`MERGE`/`UPDATE`, `KEEP`/`DROP`/`RENAME`), `PROC SQL CREATE TABLE/VIEW`, `PROC MEANS`/`SUMMARY`, and `PROC FREQ` outputs — powering column hover, go-to-definition, completion, and `_LAST_` fallback inside `PROC` steps.
+- **Inlay Hints & Document Colors:** optional parameter name hints for positional `%MACRO`, `PROC FCMP`, and multi-arg built-in function calls, trailing block-closing labels on long blocks (≥ 25 lines), opt-in inferred variable type/format and constant macro value hints, and inline color previews/presentations for `CXrrggbb` and 408 named SAS colors.
+- **Document Highlights, Folding, Links & Semantic Tokens v2:** `Read` vs `Write` highlights; AST block, comment, and `#region`/`#endregion` folding; `%INCLUDE` links (static paths and `FILENAME` filerefs across multi-root workspaces and `sasautos`); and **Semantic Tokens v2** (`full: { delta: true }`, `range: true`, `parameter` type, and `declaration`/`readonly`/`defaultLibrary`/`static`/`deprecated` modifiers).
+- **Document and Workspace Symbols:** file outline (`textDocument/documentSymbol`) and project symbol search (`workspace/symbol`) with accurate kinds and Zed `CodeLabel` syntax highlighting.
 
 ### Completion and Signature Help
-- **Completion:** triggered on typing and on `&`, `%`, `(`, and `.`, with lazy documentation loading (`completionItem/resolve`) and tiered `sortText` ranking (contextual options/values first, global keywords last). Covers `PROC <prefix>` names, local DATA step variables, `LIBNAME` + built-in (`WORK`, `SASHELP`, `SASUSER`) libraries, user `PROC FCMP` functions, custom `PROC FORMAT` formats, keywords, functions, `DATA`/`MACRO` JSON statements & options, dataset options (`SASDataSetOptions` inside `(...)`), automatic/user macro variables (`&`), user/custom macros and macro directives/functions (`%`), datasets (`.`), `CALL` routines, hash/hiter (`DECLARE`/`DCL`/`_NEW_`) and `JAVAOBJ` methods, `PROC IML` statements/functions/CALLs, DS2 keywords/functions, ODS destinations + `OPTIONS(...)` sub-options, SAS/GRAPH numbered statements and in-file `AXISn`/`LEGENDn` refs, GTL (`STATGRAPH`), named colors, formats/informats, and zone-aware suggestions.
+- **Completion v2:** returns `CompletionList` with `labelDetails`, optional snippet `insertTextFormat`, context suppression inside comments/single-quoted strings, relative `.sas` path completion inside `%INCLUDE "..."` / `FILENAME ... "..."`, narrowed specialized contexts (formats, style attrs, dataset options, option values), scope-aware `&` completion (no cross-macro parameter leaks), dataset column completion at Tier 0, and full Markdown `completionItem/resolve`. Covers `PROC <prefix>` names, local DATA step variables, `LIBNAME` + built-in libraries, user `PROC FCMP` functions, custom `PROC FORMAT` formats, keywords, functions, `DATA`/`MACRO` JSON statements & options, dataset options, automatic/user macro variables (`&`), user/custom macros and macro directives/functions (`%`), datasets (`.`), `CALL` routines, hash/hiter and `JAVAOBJ` methods, `PROC IML`, DS2, ODS + `OPTIONS(...)` sub-options, SAS/GRAPH numbered statements and in-file `AXISn`/`LEGENDn` refs, GTL (`STATGRAPH`), named colors, and formats/informats.
 - **Signature Help:** triggered on `(` and `,` with string-literal-aware comma tracking, `%sysfunc(fn(...), <format>)` 2nd-arg support, nested call tracking, `SASContextPrompt`/`DS2ContextPrompt` overload resolution, built-in SAS/DS2/IML/macro functions, `CALL` routines, hash/`JAVAOBJ` methods, user `PROC FCMP` functions/subroutines, user `%MACRO` definitions, and configured custom macros.
 
-### Formatting
-- Full-document (`textDocument/formatting`), selection range (`textDocument/rangeFormatting`), and on-type (`\n` and `;`) formatting.
+### Formatting v2
+- Full-document (`textDocument/formatting`), selection range (`textDocument/rangeFormatting`), and on-type (`\n` and `;` block-closing dedent) formatting.
+- Honors `insertSpaces` (spaces vs tabs), `trimTrailingWhitespace`, `insertFinalNewline`, configurable `alignEquals`, and optional `keywordCase` (`"preserve" | "upper" | "lower"`).
 - Cumulative block indentation, CRLF-safe `=` alignment across contiguous assignments, and verbatim preservation of `CARDS`/`DATALINES` and `PROC PYTHON`/`LUA`/`R` `SUBMIT; ... ENDSUBMIT;` blocks.
 
 ## SAS Language Coverage
@@ -82,7 +84,7 @@ When running locally before a release exists (or offline without a cached releas
 cd lsp-server
 bun install --frozen-lockfile
 bun run check          # tsc --noEmit
-bun run test           # 23 test suites, 454 tests (including 26/26 s-test conformance corpus)
+bun run test           # 30 test suites, 475 tests (incl. stdio E2E & 26/26 s-test corpus)
 bun run build          # esbuild -> dist/server.js
 bun run package        # builds ../sas-lsp-server.tar.gz
 
@@ -101,7 +103,59 @@ Language editor defaults live in [`languages/sas/config.toml`](languages/sas/con
 - Auto-close before: `;, )`
 - Brackets: `( )`, `[ ]`, `{ }`
 
-The LSP server negotiates `utf-8` or `utf-16` position encoding during initialization (supporting Zed's UTF-8 offsets as well as standard UTF-16 clients).
+The LSP server explicitly negotiates **`utf-16` position encoding** (matching `web-tree-sitter`, JS strings, `vscode-languageserver-textdocument`, and Zed's native UTF-8 ↔ UTF-16 translation) and supports multi-root `workspaceFolders` with live `WorkDoneProgress` indexing.
+
+### Configuring via Zed `settings.json`
+
+`src/lib.rs` forwards Zed's `LspSettings` (`binary`, `initialization_options`, and `settings`) to `sas-language-server` with live reload via `workspace/didChangeConfiguration`:
+
+```jsonc
+{
+  "lsp": {
+    "sas-language-server": {
+      // Optional binary override
+      // "binary": { "path": "/path/to/node", "arguments": ["/path/to/dist/server.js", "--stdio"] },
+      "settings": {
+        "sas": {
+          "sasautos": ["/path/to/shared-macros"],
+          "customMacros": [
+            {
+              "name": "my_corp_macro",
+              "description": "Corporate reporting helper",
+              "parameters": [{ "name": "indata" }, { "name": "outdata", "defaultValue": "work.out" }]
+            }
+          ],
+          "workspace": {
+            "maxIndexedFiles": 1000,
+            "maxFileSizeBytes": 2097152,
+            "excludeGlobs": []
+          },
+          "diagnostics": {
+            "enabled": true,
+            "debounceMs": 300,
+            "rules": {
+              "implicit-global-let": "hint",
+              "merge-without-by": "warning",
+              "unused-param": "warning"
+            }
+          },
+          "inlayHints": {
+            "parameterNames": true,
+            "blockClosingLabels": true,
+            "blockClosingMinLines": 25,
+            "dataVariableTypes": false,
+            "macroValues": false
+          },
+          "formatting": {
+            "alignEquals": true,
+            "keywordCase": "preserve"
+          }
+        }
+      }
+    }
+  }
+}
+```
 
 ## Known Limitations
 

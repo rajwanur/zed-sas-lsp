@@ -724,6 +724,14 @@ run;
             w => w.code !== "sas.semantic.naming-convention" || !w.message.includes("'OR'"),
           );
           expect(unexpected, `${base} had unexpected warnings: ${JSON.stringify(unexpected.map(w => w.message))}`).toEqual([]);
+        } else if (base === "17_comprehensive_sales_analytics.sas") {
+          // Real bug caught by v0.4.0 single-quoted-macro-ref rule:
+          // `values ('&g_program', "&run_stamp", ...)` at line 1317.
+          const unexpected = ws.filter(
+            w => w.code !== "sas.semantic.single-quoted-macro-ref" || w.range.start.line !== 1317,
+          );
+          expect(unexpected, `${base} had unexpected warnings: ${JSON.stringify(unexpected.map(w => w.message))}`).toEqual([]);
+          expect(ws.some(w => w.code === "sas.semantic.single-quoted-macro-ref")).toBe(true);
         } else {
           expect(ws, `${base} had unexpected warnings: ${JSON.stringify(ws.map(w => w.message))}`).toEqual([]);
         }
