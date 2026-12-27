@@ -9714,7 +9714,10 @@ var SYMBOL_KINDS = {
   OPTION: "option",
   COLOR: "color",
   DATA_VARIABLE: "data-variable",
-  FCMP_FUNCTION: "fcmp-function"
+  FCMP_FUNCTION: "fcmp-function",
+  TEMPLATE: "template",
+  FILENAME: "filename",
+  IML_MODULE: "iml-module"
 };
 
 // src/diagnostics.ts
@@ -21556,6 +21559,38 @@ Syntax: ${cr.syntax}`);
       imlStatements.set(s.name.toUpperCase(), s.description);
     }
   }
+  const odsOptionsSuboptions = /* @__PURE__ */ new Map();
+  const odsOverlayPath = path.join(root, "ods-suboptions-overlay.json");
+  if (fs.existsSync(odsOverlayPath)) {
+    const odsOv = readJSON(odsOverlayPath);
+    const sdOds = serverDataProcedures.get("ODS") ?? /* @__PURE__ */ new Map();
+    for (const dest of odsOv.destinations ?? []) {
+      const key = `ODS ${dest.name.toUpperCase()}`;
+      const existing = sdOds.get(key);
+      const optMap = existing?.options ?? /* @__PURE__ */ new Map();
+      for (const opt of dest.options ?? []) {
+        const oKey = opt.name.replace(/=+$/, "").toUpperCase();
+        if (oKey && !optMap.has(oKey)) {
+          optMap.set(oKey, {
+            name: opt.name,
+            aliases: [],
+            help: opt.description,
+            values: [],
+            subOptions: []
+          });
+        }
+      }
+      sdOds.set(key, {
+        name: existing?.name ?? key,
+        help: existing?.help || dest.description,
+        options: optMap
+      });
+    }
+    serverDataProcedures.set("ODS", sdOds);
+    for (const [dest, opts] of Object.entries(odsOv.optionsSuboptions ?? {})) {
+      odsOptionsSuboptions.set(dest.toUpperCase(), opts);
+    }
+  }
   const loaded = {
     procedures: indexServerData("SASProcedures.json"),
     functions: indexServerData("SASFunctions.json"),
@@ -21581,6 +21616,7 @@ Syntax: ${cr.syntax}`);
     imlFunctions,
     imlCallRoutines,
     imlStatements,
+    odsOptionsSuboptions,
     armMacros: indexServerData("SASARMMacros.json"),
     macroDefOptions,
     odsTagsets: indexServerData("ODS_Tagsets.json"),
@@ -24233,6 +24269,68 @@ function extractSymbols(rootNode, uri, sourceText) {
       });
     }
   }
+  for (const gtl of findNodesByType(rootNode, NODE_TYPES.gtl_define_block)) {
+    const nameNode = gtl.childForFieldName("name");
+    if (nameNode) {
+      const member = nameNode.type === "dotted_identifier" ? nameNode.childForFieldName("member") : nameNode;
+      if (member) {
+        entries.push({
+          name: member.text,
+          kind: SYMBOL_KINDS.TEMPLATE,
+          uri,
+          range: nodeToRange(member, sourceText),
+          scope: "statgraph"
+        });
+      }
+    }
+  }
+  for (const tmpl of findNodesByType(rootNode, NODE_TYPES.template_define_block)) {
+    const kindNode = tmpl.childForFieldName("kind");
+    const nameNode = tmpl.childForFieldName("name");
+    if (kindNode && nameNode) {
+      const member = nameNode.type === "dotted_identifier" ? nameNode.childForFieldName("member") : nameNode;
+      if (member) {
+        entries.push({
+          name: member.text,
+          kind: SYMBOL_KINDS.TEMPLATE,
+          uri,
+          range: nodeToRange(member, sourceText),
+          scope: kindNode.text.toLowerCase()
+        });
+      }
+    }
+  }
+  for (const odsStmt of findNodesByType(rootNode, NODE_TYPES.ods_statement)) {
+    const dest = odsStmt.childForFieldName("destination")?.text?.toUpperCase() ?? "";
+    if (dest !== "OUTPUT") continue;
+    for (const opt of odsStmt.children) {
+      if (opt.type !== NODE_TYPES.ods_option) continue;
+      const eqIdx = opt.children.findIndex((c) => c.type === "=");
+      const val = eqIdx >= 0 ? opt.children[eqIdx + 1] : void 0;
+      if (!val) continue;
+      if (val.type === "dotted_identifier") {
+        const base = val.childForFieldName("base");
+        const member = val.childForFieldName("member");
+        if (base && member) {
+          entries.push({
+            name: member.text,
+            kind: SYMBOL_KINDS.DATASET,
+            uri,
+            range: nodeToRange(member, sourceText),
+            scope: base.text.toLowerCase()
+          });
+        }
+      } else if (val.type === NODE_TYPES.identifier) {
+        entries.push({
+          name: val.text,
+          kind: SYMBOL_KINDS.DATASET,
+          uri,
+          range: nodeToRange(val, sourceText),
+          scope: "work"
+        });
+      }
+    }
+  }
   return entries;
 }
 var DATA_REF_KEY_SET = /* @__PURE__ */ new Set([
@@ -24524,8 +24622,8 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
     }
     if (!rawNode.isNamed) {
       const text = rawNode.text;
-      if (text && /^[a-zA-Z_]+$/.test(text)) {
-        const upper = text.toUpperCase();
+      if (text && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(text)) {
+        const upper = normalizeNumberedStatement(text);
         const procCtx = enclosingProcName(rawNode);
         if (isOptionKeyContext(rawNode)) {
           return {
@@ -24537,7 +24635,8 @@ function identifyCursorSymbol(position, document, rootNode, symbolIndex3) {
         }
         const stmtAncestor = nearestStatementAncestor(rawNode);
         const insideFunctionArgs = rawNode.parent?.type === NODE_TYPES.function_call;
-        if (stmtAncestor && !insideFunctionArgs && (stmtAncestor.startIndex === rawNode.startIndex || Boolean(procCtx)) && (procCtx || loadCatalogDataStmt(upper))) {
+        const catalogData = loadCatalogData();
+        if (stmtAncestor && !insideFunctionArgs && (stmtAncestor.startIndex === rawNode.startIndex || Boolean(procCtx)) && (procCtx || loadCatalogDataStmt(upper) || catalogData.globalStatements.has(upper) || catalogData.statementOptions.has(upper))) {
           return {
             name: text,
             kind: SYMBOL_KINDS.STATEMENT,
@@ -25023,7 +25122,10 @@ var NAVIGABLE_KINDS = /* @__PURE__ */ new Set([
   SYMBOL_KINDS.DATASET,
   SYMBOL_KINDS.LIBRARY,
   SYMBOL_KINDS.FCMP_FUNCTION,
-  SYMBOL_KINDS.DATA_VARIABLE
+  SYMBOL_KINDS.DATA_VARIABLE,
+  SYMBOL_KINDS.TEMPLATE,
+  SYMBOL_KINDS.FILENAME,
+  SYMBOL_KINDS.IML_MODULE
 ]);
 function identifyNavigationSymbol(position, document, rootNode, symbolIndex3) {
   const symbol = identifyCursorSymbol(position, document, rootNode, symbolIndex3);
@@ -25064,7 +25166,7 @@ function enclosingStatementInfo(ancestors, docText, position) {
   let stmtName;
   const kwNode = stmtNode.childForFieldName("keyword");
   if (kwNode) {
-    stmtName = kwNode.text.toUpperCase();
+    stmtName = normalizeNumberedStatement(kwNode.text);
   } else {
     const first = stmtNode.children[0];
     if (first && /^[a-zA-Z_%][a-zA-Z0-9_]*$/.test(first.text)) {
@@ -26013,7 +26115,9 @@ function handleCompletion(params, symbolIndex3, documents2, parser3) {
     formatContext,
     odsDest,
     styleContext,
-    isDataSetOptionContext
+    isDataSetOptionContext,
+    doc,
+    params.position
   );
 }
 function computeZoneAndProc(documents2, params, parser3) {
@@ -26576,7 +26680,7 @@ function getDatasetCompletions(doc, position, symbolIndex3) {
   }
   return items;
 }
-function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext) {
+function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext, doc, position) {
   const items = [];
   if (zone === "global" || zone === "data" || zone === "proc") {
     for (const kw of SAS_KEYWORDS) {
@@ -26614,11 +26718,13 @@ function getDefaultCompletions(zone, procName, stmtInfo, isMacroDefOptions, form
     formatContext,
     odsDest,
     styleContext,
-    isDataSetOptionContext
+    isDataSetOptionContext,
+    doc,
+    position
   );
   return items;
 }
-function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext) {
+function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions, formatContext, odsDest, styleContext, isDataSetOptionContext, doc, position) {
   const data = loadCatalogData();
   const byKey = /* @__PURE__ */ new Map();
   for (const item of items) {
@@ -26814,6 +26920,20 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
     }
   }
   if (odsDest) {
+    const linePrefix = doc && position ? getLineText(doc, position).slice(0, position.character) : "";
+    if (/\boptions\s*\([^)]*$/i.test(linePrefix)) {
+      const subOpts = data.odsOptionsSuboptions.get(odsDest.toUpperCase());
+      if (subOpts) {
+        for (const sub of subOpts) {
+          addItem({
+            label: sub.name,
+            kind: import_node5.CompletionItemKind.Property,
+            detail: sub.description,
+            data: { type: "ods_suboption", name: sub.name, stmtName: `ODS ${odsDest}` }
+          }, 0);
+        }
+      }
+    }
     const normalizedDest = odsDest.startsWith("TAGSETS.") && odsDest !== "TAGSETS.RTF" ? "ODS MARKUP" : `ODS ${odsDest}`;
     const pubOds = data.pubsdataStatements.get(normalizedDest);
     if (pubOds?.arguments) {
@@ -26828,7 +26948,7 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
         }
       }
     }
-    const sdOdsStmt = data.serverDataProcedures.get("ODS")?.get(normalizedDest);
+    const sdOdsStmt = data.serverDataProcedures.get("ODS")?.get(`ODS ${odsDest}`) ?? data.serverDataProcedures.get("ODS")?.get(normalizedDest);
     if (sdOdsStmt) {
       for (const opt of sdOdsStmt.options.values()) {
         addItem({
@@ -26837,6 +26957,26 @@ function appendZoneStatements(items, zone, procName, stmtInfo, isMacroDefOptions
           detail: opt.help ? cleanDocText(opt.help).split(/\r?\n/)[0] : void 0,
           data: { type: "option", name: opt.name, stmtName: "ODS" }
         });
+      }
+    }
+  }
+  if (doc && position) {
+    const lp = getLineText(doc, position).slice(0, position.character);
+    const lpMatch = lp.match(/\b(haxis|vaxis|maxis|raxis|gaxis|legend)\s*=\s*[a-zA-Z0-9_]*$/i);
+    const optUp = (stmtInfo?.afterEquals && stmtInfo.currentOption ? stmtInfo.currentOption.toUpperCase() : null) ?? (lpMatch ? lpMatch[1].toUpperCase() : null);
+    const graphRefKind = optUp ? /^(?:HAXIS|VAXIS|MAXIS|RAXIS|GAXIS)$/.test(optUp) ? "axis" : optUp === "LEGEND" ? "legend" : null : null;
+    if (graphRefKind) {
+      const defRe = new RegExp(`(?:^|;|\\r?\\n)\\s*(${graphRefKind}\\d+)\\b`, "gi");
+      const fullText = doc.getText();
+      let dm;
+      while ((dm = defRe.exec(fullText)) !== null) {
+        const refName = dm[1];
+        addItem({
+          label: refName,
+          kind: import_node5.CompletionItemKind.Reference,
+          detail: `Defined ${graphRefKind.toUpperCase()} statement in this file`,
+          data: { type: "graph_ref", name: refName }
+        }, 0);
       }
     }
   }
@@ -29038,6 +29178,15 @@ Syntax: ${imlCall.syntax}` },
       }
       if (cursor.contextStmt?.startsWith("ODS")) {
         const odsKey = cursor.contextStmt.toUpperCase();
+        const destShort = odsKey.replace(/^ODS\s+/i, "");
+        const subOpts = data.odsOptionsSuboptions.get(destShort);
+        const subHit = subOpts?.find((o) => o.name.replace(/=+$/, "").toUpperCase() === upper);
+        if (subHit) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(subHit.name, subHit.description, `${odsKey} OPTIONS() sub-option`)
+          );
+        }
         const normalizedOds = odsKey.startsWith("ODS TAGSETS.") && odsKey !== "ODS TAGSETS.RTF" ? "ODS MARKUP" : odsKey;
         const pubOds = data.pubsdataStatements.get(normalizedOds);
         const pubArg = findPubsdataArg(pubOds?.arguments, upper);
@@ -29202,6 +29351,17 @@ Syntax: ${imlCall.syntax}` },
         );
       }
       return null;
+    }
+    case SYMBOL_KINDS.TEMPLATE: {
+      const tmplEntry = symbolIndex3.lookup(cursor.name).find((e) => e.kind === SYMBOL_KINDS.TEMPLATE);
+      if (!tmplEntry) return null;
+      const fileName = path2.basename(tmplEntry.uri) || tmplEntry.uri;
+      return buildHover(
+        cursor.range,
+        renderUserSymbolHover(`${tmplEntry.scope} ${tmplEntry.name}`, "PROC TEMPLATE definition", [
+          `Defined in \`${fileName}\` at line ${tmplEntry.range.start.line + 1}`
+        ])
+      );
     }
     case SYMBOL_KINDS.MACRO_FUNCTION: {
       const upper = cursor.name.toUpperCase();

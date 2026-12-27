@@ -107,6 +107,59 @@
     ],
     "description": "ODS EXCEL destination block."
   },
+  "ods rtf": {
+    "prefix": "odsrtf",
+    "body": [
+      "ods rtf file=\"${1:report.rtf}\" style=${2:journal} bodytitle;",
+      "${3:/* reporting steps */}",
+      "ods rtf close;"
+    ],
+    "description": "ODS RTF destination block."
+  },
+  "ods word": {
+    "prefix": "odsword",
+    "body": [
+      "ods word file=\"${1:report.docx}\" style=${2:journal};",
+      "${3:/* reporting steps */}",
+      "ods word close;"
+    ],
+    "description": "ODS WORD destination block."
+  },
+  "ods powerpoint": {
+    "prefix": "odspowerpoint",
+    "body": [
+      "ods powerpoint file=\"${1:deck.pptx}\" style=${2:powerpointlight};",
+      "${3:/* slide content */}",
+      "ods powerpoint close;"
+    ],
+    "description": "ODS POWERPOINT destination block."
+  },
+  "ods layout gridded": {
+    "prefix": "odslayout",
+    "body": [
+      "ods layout gridded columns=${1:2} column_gutter=${2:10pt};",
+      "\tods region;",
+      "\t${3:/* region 1 */}",
+      "\tods region;",
+      "\t${4:/* region 2 */}",
+      "ods layout end;"
+    ],
+    "description": "ODS LAYOUT GRIDDED multi-column layout block."
+  },
+  "ods output": {
+    "prefix": "odsoutput",
+    "body": ["ods output ${1:TableName}=${2:work.out_table};"],
+    "description": "ODS OUTPUT statement — captures procedure table output into a SAS dataset."
+  },
+  "ods trace": {
+    "prefix": "odstrace",
+    "body": [
+      "ods trace on / label;",
+      "${1:/* procedure step */}",
+      "ods trace off;"
+    ],
+    "description": "ODS TRACE block — logs output object names."
+  },
   "ods graphics": {
     "prefix": "odsgraphics",
     "body": [
@@ -135,6 +188,23 @@
     ],
     "description": "PROC SGPANEL template — paneled statistical graphics."
   },
+  "proc sgscatter": {
+    "prefix": "procsgscatter",
+    "body": [
+      "proc sgscatter data=${1:sashelp.iris};",
+      "\tmatrix ${2:sepallength sepalwidth petallength} / group=${3:species};",
+      "run;"
+    ],
+    "description": "PROC SGSCATTER template — scatter plot matrix and panels."
+  },
+  "proc sgrender": {
+    "prefix": "procsgrender",
+    "body": [
+      "proc sgrender data=${1:sashelp.class} template=${2:work.mygraph};",
+      "run;"
+    ],
+    "description": "PROC SGRENDER template — renders a compiled GTL STATGRAPH template."
+  },
   "proc gplot": {
     "prefix": "procgplot",
     "body": [
@@ -155,6 +225,53 @@
     ],
     "description": "PROC GCHART template — SAS/GRAPH bar/pie chart."
   },
+  "proc gmap": {
+    "prefix": "procgmap",
+    "body": [
+      "proc gmap map=${1:maps.us} data=${2:work.metrics};",
+      "\tid ${3:state};",
+      "\tchoro ${4:value};",
+      "run;",
+      "quit;"
+    ],
+    "description": "PROC GMAP template — SAS/GRAPH choropleth map."
+  },
+  "proc greplay": {
+    "prefix": "procgreplay",
+    "body": [
+      "proc greplay igout=${1:work.gseg} nofs tc=${2:sashelp.templt} template=${3:l2r2};",
+      "\ttreplay 1:${4:plot1} 2:${5:plot2};",
+      "run;",
+      "quit;"
+    ],
+    "description": "PROC GREPLAY template — replays and combines SAS/GRAPH catalog entries."
+  },
+  "axis statement": {
+    "prefix": "axis",
+    "body": [
+      "axis${1:1} label=(height=${2:1.2} \"${3:Axis Label}\") order=(${4:0 to 100 by 10});"
+    ],
+    "description": "SAS/GRAPH AXISn definition statement."
+  },
+  "symbol statement": {
+    "prefix": "symbol",
+    "body": [
+      "symbol${1:1} value=${2:dot} interpol=${3:join} color=${4:blue} height=${5:1.0};"
+    ],
+    "description": "SAS/GRAPH SYMBOLn plot symbol definition."
+  },
+  "pattern statement": {
+    "prefix": "pattern",
+    "body": ["pattern${1:1} value=${2:solid} color=${3:steelblue};"],
+    "description": "SAS/GRAPH PATTERNn fill pattern definition."
+  },
+  "legend statement": {
+    "prefix": "legend",
+    "body": [
+      "legend${1:1} label=(\"${2:Group}\") position=(${3:bottom center outside}) across=${4:2};"
+    ],
+    "description": "SAS/GRAPH LEGENDn legend definition."
+  },
   "proc template": {
     "prefix": "proctemplate",
     "body": [
@@ -174,5 +291,151 @@
     "prefix": "goptions",
     "body": ["goptions reset=all device=${1:png} hsize=${2:6in} vsize=${3:4in};"],
     "description": "GOPTIONS global SAS/GRAPH statement."
+  },
+  "proc iml": {
+    "prefix": "prociml",
+    "body": [
+      "proc iml;",
+      "\tuse ${1:sashelp.class};",
+      "\tread all var {${2:height weight}} into ${3:X};",
+      "\tclose ${1:sashelp.class};",
+      "\tprint ${3:X};",
+      "quit;"
+    ],
+    "description": "PROC IML template — Interactive Matrix Language."
+  },
+  "proc ds2": {
+    "prefix": "procds2",
+    "body": [
+      "proc ds2;",
+      "\tdata ${1:work.out} (overwrite=yes);",
+      "\t\tdcl double ${2:total};",
+      "\t\tmethod run();",
+      "\t\t\tset ${3:sashelp.class};",
+      "\t\t\t${2:total} = weight;",
+      "\t\tend;",
+      "\tenddata;",
+      "run;",
+      "quit;"
+    ],
+    "description": "PROC DS2 template — modern multi-threaded data program."
+  },
+  "proc fcmp": {
+    "prefix": "procfcmp",
+    "body": [
+      "proc fcmp outlib=${1:work.funcs.pkg};",
+      "\tfunction ${2:my_func}(${3:x});",
+      "\t\treturn (${4:x * 2});",
+      "\tendsub;",
+      "run;"
+    ],
+    "description": "PROC FCMP template — defines custom functions and subroutines."
+  },
+  "proc report": {
+    "prefix": "procreport",
+    "body": [
+      "proc report data=${1:sashelp.class} nowd;",
+      "\tcolumn ${2:sex age height weight};",
+      "\tdefine ${3:sex} / group;",
+      "\tdefine ${4:height} / analysis mean format=6.2;",
+      "run;"
+    ],
+    "description": "PROC REPORT template — structured summary and detail reporting."
+  },
+  "proc tabulate": {
+    "prefix": "proctabulate",
+    "body": [
+      "proc tabulate data=${1:sashelp.class};",
+      "\tclass ${2:sex};",
+      "\tvar ${3:height weight};",
+      "\ttable ${2:sex} all, (${3:height weight})*(n mean std);",
+      "run;"
+    ],
+    "description": "PROC TABULATE template — multi-dimensional cross-tabulation."
+  },
+  "proc format": {
+    "prefix": "procformat",
+    "body": [
+      "proc format;",
+      "\tvalue ${1:grpfmt}",
+      "\t\t1 = \"${2:Low}\"",
+      "\t\t2 = \"${3:High}\"",
+      "\t\tother = \"Other\";",
+      "run;"
+    ],
+    "description": "PROC FORMAT template — defines custom formats and informats."
+  },
+  "proc datasets": {
+    "prefix": "procdatasets",
+    "body": [
+      "proc datasets lib=${1:work} nolist;",
+      "\tmodify ${2:mydata};",
+      "\t\tlabel ${3:x}=\"${4:Description}\";",
+      "\trun;",
+      "quit;"
+    ],
+    "description": "PROC DATASETS template — manages library datasets without rewriting data."
+  },
+  "proc transpose": {
+    "prefix": "proctranspose",
+    "body": [
+      "proc transpose data=${1:work.in} out=${2:work.wide};",
+      "\tby ${3:id};",
+      "\tvar ${4:value};",
+      "run;"
+    ],
+    "description": "PROC TRANSPOSE template — reshapes rows and columns."
+  },
+  "proc univariate": {
+    "prefix": "procunivariate",
+    "body": [
+      "proc univariate data=${1:sashelp.class} normal;",
+      "\tvar ${2:height};",
+      "\thistogram ${2:height} / normal;",
+      "run;"
+    ],
+    "description": "PROC UNIVARIATE template — detailed distribution diagnostics."
+  },
+  "proc glm": {
+    "prefix": "procglm",
+    "body": [
+      "proc glm data=${1:sashelp.class};",
+      "\tclass ${2:sex};",
+      "\tmodel ${3:weight} = ${2:sex} ${4:height};",
+      "run;",
+      "quit;"
+    ],
+    "description": "PROC GLM template — general linear models and ANOVA."
+  },
+  "proc logistic": {
+    "prefix": "proclogistic",
+    "body": [
+      "proc logistic data=${1:work.in};",
+      "\tclass ${2:group} / param=ref;",
+      "\tmodel ${3:outcome}(event='1') = ${2:group} ${4:age};",
+      "run;"
+    ],
+    "description": "PROC LOGISTIC template — binary/ordinal logistic regression."
+  },
+  "proc mixed": {
+    "prefix": "procmixed",
+    "body": [
+      "proc mixed data=${1:work.in};",
+      "\tclass ${2:subject visit treatment};",
+      "\tmodel ${3:response} = ${4:treatment visit treatment*visit};",
+      "\trepeated ${5:visit} / subject=${6:subject} type=un;",
+      "run;"
+    ],
+    "description": "PROC MIXED template — linear mixed-effects and MMRM models."
+  },
+  "proc lifetest": {
+    "prefix": "proclifetest",
+    "body": [
+      "proc lifetest data=${1:work.tte} plots=survival(atrisk);",
+      "\ttime ${2:aval}*${3:cnsr}(1);",
+      "\tstrata ${4:trt01p};",
+      "run;"
+    ],
+    "description": "PROC LIFETEST template — Kaplan-Meier survival analysis."
   }
 }

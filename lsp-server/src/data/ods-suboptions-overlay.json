@@ -1,0 +1,187 @@
+{
+  "destinations": [
+    {
+      "name": "EPUB2",
+      "description": "Opens, configures, or closes the ODS EPUB2 destination for creating e-book formatted output.",
+      "options": [
+        { "name": "FILE=", "description": "Specifies the output EPUB2 file path." },
+        { "name": "STYLE=", "description": "Specifies the ODS style definition." },
+        { "name": "TITLE=", "description": "Specifies the e-book title metadata." },
+        { "name": "AUTHOR=", "description": "Specifies the e-book author metadata." },
+        { "name": "CLOSE", "description": "Closes the ODS EPUB2 destination." }
+      ]
+    },
+    {
+      "name": "PREFERENCES",
+      "description": "Controls default ODS settings stored in the user preferences catalog or saves/displays current preferences.",
+      "options": [
+        { "name": "SHOW", "description": "Displays current ODS preferences in the log." },
+        { "name": "CLOSE", "description": "Closes open preference overrides." },
+        { "name": "SAVE", "description": "Saves current ODS settings as user defaults." }
+      ]
+    },
+    {
+      "name": "LAYOUT",
+      "description": "Arranges ODS output objects (tables, text, graphs) in gridded, absolute, or overlaid multi-column/page regions.",
+      "options": [
+        { "name": "GRIDDED", "description": "Starts a flexible grid layout arranging regions into rows and columns." },
+        { "name": "ABSOLUTE", "description": "Starts an exact-coordinate layout placing regions at explicit x/y offsets." },
+        { "name": "OVERLAY", "description": "Starts an overlaid layout stacking regions in the same space." },
+        { "name": "START", "description": "Begins an ODS layout container." },
+        { "name": "END", "description": "Ends the current ODS layout container." },
+        { "name": "COLUMNS=", "description": "Specifies the number of columns in a gridded layout." },
+        { "name": "ROWS=", "description": "Specifies the number of rows in a gridded layout." },
+        { "name": "COLUMN_GUTTER=", "description": "Specifies spacing between columns." },
+        { "name": "ROW_GUTTER=", "description": "Specifies spacing between rows." },
+        { "name": "ADVANCE=", "description": "Controls automatic advancement through grid cells (OUTPUT, PROC, BYGROUP)." }
+      ]
+    },
+    {
+      "name": "REGION",
+      "description": "Defines a content region within an active ODS LAYOUT container.",
+      "options": [
+        { "name": "X=", "description": "Horizontal offset for absolute layout placement." },
+        { "name": "Y=", "description": "Vertical offset for absolute layout placement." },
+        { "name": "WIDTH=", "description": "Width of the layout region." },
+        { "name": "HEIGHT=", "description": "Height of the layout region." },
+        { "name": "ROW=", "description": "Starting grid row index." },
+        { "name": "COLUMN=", "description": "Starting grid column index." },
+        { "name": "COLUMN_SPAN=", "description": "Number of grid columns spanned by this region." },
+        { "name": "ROW_SPAN=", "description": "Number of grid rows spanned by this region." }
+      ]
+    },
+    {
+      "name": "TEXT=",
+      "description": "Writes a custom styled text string directly into open ODS destinations.",
+      "options": []
+    },
+    {
+      "name": "ESCAPECHAR=",
+      "description": "Defines the ODS escape character (commonly '^' or '~') for inline style/unicode formatting functions.",
+      "options": []
+    },
+    {
+      "name": "_ALL_",
+      "description": "Targets all currently open ODS destinations (commonly used with CLOSE: ODS _ALL_ CLOSE;).",
+      "options": [
+        { "name": "CLOSE", "description": "Closes every open ODS destination." }
+      ]
+    },
+    {
+      "name": "GRAPHICS",
+      "description": "Enables, disables, and configures ODS Graphics rendering options.",
+      "options": [
+        { "name": "ON", "description": "Enables ODS Graphics output." },
+        { "name": "OFF", "description": "Disables ODS Graphics output." },
+        { "name": "RESET", "description": "Resets ODS Graphics options to defaults (ALL, INDEX, SCALE, etc.)." },
+        { "name": "IMAGEFMT=", "description": "Specifies output image format (PNG, SVG, PDF, EPS, TIFF, JPEG, EMF, etc.)." },
+        { "name": "IMAGENAME=", "description": "Specifies the base file name for generated image files." },
+        { "name": "WIDTH=", "description": "Specifies default graph width (e.g. 6in, 800px)." },
+        { "name": "HEIGHT=", "description": "Specifies default graph height (e.g. 4in, 600px)." },
+        { "name": "ANTIALIAS=", "description": "Enables or disables anti-aliasing (ON | OFF)." },
+        { "name": "ANTIALIASMAX=", "description": "Specifies the maximum number of observations before disabling anti-aliasing." },
+        { "name": "ATTRPRIORITY=", "description": "Controls cycling priority (COLOR | NONE)." },
+        { "name": "BORDER=", "description": "Shows or hides the outer graph border (ON | OFF)." },
+        { "name": "NOBORDER", "description": "Suppresses the outer border around generated graphs." },
+        { "name": "IMAGEMAP=", "description": "Generates HTML image maps for drill-down/tooltips (ON | OFF)." },
+        { "name": "MAXLEGENDAREA=", "description": "Maximum percentage of graph area allocated to legends." },
+        { "name": "NOSCALE", "description": "Disables automatic proportional font/marker scaling." },
+        { "name": "OUTPUTFMT=", "description": "Specifies output graphics format (STATIC | PNG | SVG | etc.)." },
+        { "name": "SCALE=", "description": "Controls proportional font/marker scaling (ON | OFF)." },
+        { "name": "SUBPIXEL=", "description": "Enables subpixel rendering for sharper thin lines (ON | OFF)." },
+        { "name": "TIPMAX=", "description": "Maximum number of data tips generated in an image map." }
+      ]
+    }
+  ],
+  "optionsSuboptions": {
+    "EXCEL": [
+      { "name": "SHEET_NAME=", "description": "Sets the worksheet tab name." },
+      { "name": "SHEET_INTERVAL=", "description": "Controls when a new worksheet begins (TABLE, PROC, BYGROUP, PAGE, NONE, NOW)." },
+      { "name": "SHEET_LABEL=", "description": "Sets the prefix label for generated worksheet names." },
+      { "name": "EMBEDDED_TITLES=", "description": "Includes SAS TITLE text inside the worksheet ('yes' | 'no')." },
+      { "name": "EMBEDDED_FOOTNOTES=", "description": "Includes SAS FOOTNOTE text inside the worksheet ('yes' | 'no')." },
+      { "name": "AUTOFILTER=", "description": "Enables Excel AutoFilter dropdowns ('all' | 'none' | column-range)." },
+      { "name": "FROZEN_HEADERS=", "description": "Freezes header rows ('yes' | 'no' | row-count)." },
+      { "name": "FROZEN_ROWHEADERS=", "description": "Freezes row header columns ('yes' | 'no' | col-count)." },
+      { "name": "ABSOLUTE_COLUMN_WIDTH=", "description": "Specifies explicit column widths in character units." },
+      { "name": "ROW_HEIGHTS=", "description": "Specifies explicit row heights in points." },
+      { "name": "FLOW=", "description": "Enables text wrapping in specified areas ('tables' | 'headers' | 'data' | 'all')." },
+      { "name": "GRIDLINES=", "description": "Displays or hides worksheet gridlines ('on' | 'off')." },
+      { "name": "ORIENTATION=", "description": "Page print orientation ('portrait' | 'landscape')." },
+      { "name": "FITTOPAGE=", "description": "Scales worksheet to fit print pages ('yes' | 'no')." },
+      { "name": "PAGES_FITWIDTH=", "description": "Number of pages wide when FITTOPAGE is enabled." },
+      { "name": "PAGES_FITHEIGHT=", "description": "Number of pages tall when FITTOPAGE is enabled." },
+      { "name": "ZOOM=", "description": "Sets worksheet zoom percentage." },
+      { "name": "TAB_COLOR=", "description": "Sets the worksheet tab color." },
+      { "name": "HIDDEN_COLUMNS=", "description": "Hides specified column numbers or ranges." },
+      { "name": "HIDDEN_ROWS=", "description": "Hides specified row numbers or ranges." },
+      { "name": "PRINT_HEADER=", "description": "Sets the Excel page print header text." },
+      { "name": "PRINT_FOOTER=", "description": "Sets the Excel page print footer text." },
+      { "name": "MISSING=", "description": "Displays missing numeric values using the specified string." },
+      { "name": "MERGE_TITLES_FOOTNOTES=", "description": "Merges cells spanning title and footnote rows ('yes' | 'no')." }
+    ],
+    "TAGSETS.EXCELXP": [
+      { "name": "SHEET_NAME=", "description": "Sets the ExcelXP worksheet tab name." },
+      { "name": "SHEET_INTERVAL=", "description": "Controls worksheet breaks ('table' | 'proc' | 'bygroup' | 'page' | 'none')." },
+      { "name": "EMBEDDED_TITLES=", "description": "Places SAS titles inside worksheet cells ('yes' | 'no')." },
+      { "name": "EMBEDDED_FOOTNOTES=", "description": "Places SAS footnotes inside worksheet cells ('yes' | 'no')." },
+      { "name": "AUTOFILTER=", "description": "Turns Excel AutoFilter on/off." },
+      { "name": "FROZEN_HEADERS=", "description": "Freezes header rows in Excel." },
+      { "name": "FROZEN_ROWHEADERS=", "description": "Freezes row header columns in Excel." },
+      { "name": "ABSOLUTE_COLUMN_WIDTH=", "description": "Sets explicit column widths." },
+      { "name": "AUTOFIT_HEIGHT=", "description": "Auto-fits wrapped row heights ('yes' | 'no')." },
+      { "name": "ORIENTATION=", "description": "Print orientation ('portrait' | 'landscape')." },
+      { "name": "FITTOPAGE=", "description": "Fits worksheet contents to printed pages ('yes' | 'no')." },
+      { "name": "WRAPTEXT=", "description": "Enables wrapping inside cells ('yes' | 'no')." },
+      { "name": "SUPPRESS_BYLINES=", "description": "Suppresses BY lines on output sheets ('yes' | 'no')." },
+      { "name": "MISSING_ALIGN=", "description": "Alignment for missing cells ('left' | 'right' | 'center')." }
+    ],
+    "HTML5": [
+      { "name": "SVG_MODE=", "description": "Controls SVG embedding ('inline' | 'embed' | 'img')." },
+      { "name": "EMBEDDED_TITLES=", "description": "Renders SAS titles inside HTML5 output ('yes' | 'no')." },
+      { "name": "EMBEDDED_FOOTNOTES=", "description": "Renders SAS footnotes inside HTML5 output ('yes' | 'no')." },
+      { "name": "PAGEBREAK=", "description": "Controls horizontal rule page breaks ('yes' | 'no')." },
+      { "name": "OUTLINE=", "description": "Shows or hides the interactive contents outline ('yes' | 'no')." },
+      { "name": "RESPONSIVE=", "description": "Enables responsive layout scaling ('yes' | 'no')." },
+      { "name": "IMAGE_DPI=", "description": "Specifies resolution DPI for embedded raster images." },
+      { "name": "STATIC_IMG=", "description": "Generates static image references ('yes' | 'no')." }
+    ],
+    "PDF": [
+      { "name": "BOOKMARKLIST=", "description": "Shows or hides the PDF bookmark panel ('yes' | 'no' | 'show' | 'hide')." },
+      { "name": "BOOKMARKGEN=", "description": "Generates PDF bookmarks automatically ('yes' | 'no')." },
+      { "name": "CONTENTS=", "description": "Includes a table of contents ('yes' | 'no')." },
+      { "name": "PDFA", "description": "Produces archival PDF/A-compliant output." },
+      { "name": "COMPRESS=", "description": "Controls PDF stream compression level (0-9)." },
+      { "name": "COLUMNS=", "description": "Number of newspaper columns per page." },
+      { "name": "STARTPAGE=", "description": "Controls page breaks ('yes' | 'no' | 'never' | 'now')." },
+      { "name": "IMAGE_DPI=", "description": "Resolution DPI for raster graphics embedded in PDF." },
+      { "name": "UNIFORM", "description": "Uses consistent column widths across all pages of a table." }
+    ],
+    "RTF": [
+      { "name": "BODYTITLE", "description": "Places SAS TITLE/FOOTNOTE text in the document body rather than header/footer." },
+      { "name": "STARTPAGE=", "description": "Controls page breaks ('yes' | 'no' | 'never' | 'now')." },
+      { "name": "COLUMNS=", "description": "Number of columns per page." },
+      { "name": "KEEPN", "description": "Keeps table rows together on the same page." },
+      { "name": "IMAGE_DPI=", "description": "Resolution DPI for embedded graphics." },
+      { "name": "TOC_DATA", "description": "Marks entries for Microsoft Word table-of-contents generation." },
+      { "name": "WATERMARK=", "description": "Adds watermark text to pages." }
+    ],
+    "WORD": [
+      { "name": "TOC_LEVEL=", "description": "Sets heading outline depth for table of contents." },
+      { "name": "KEEP_NEXT=", "description": "Keeps titles attached to following tables ('on' | 'off')." },
+      { "name": "TABLE_LAYOUT=", "description": "Controls Word table sizing ('autofit' | 'fixed')." },
+      { "name": "EMBEDDED_TITLES=", "description": "Places titles inside document body ('on' | 'off')." },
+      { "name": "EMBEDDED_FOOTNOTES=", "description": "Places footnotes inside document body ('on' | 'off')." },
+      { "name": "CANT_SPLIT=", "description": "Prevents table rows from splitting across page breaks ('on' | 'off')." },
+      { "name": "STARTPAGE=", "description": "Controls page breaks ('yes' | 'no' | 'now')." }
+    ],
+    "POWERPOINT": [
+      { "name": "LAYOUT=", "description": "Selects slide layout template." },
+      { "name": "SLIDE_NUMBER=", "description": "Displays slide numbers ('on' | 'off')." },
+      { "name": "BACKGROUNDIMAGE=", "description": "Sets a slide background image path." },
+      { "name": "TRANSITION=", "description": "Specifies slide transition effect." },
+      { "name": "EFFECT=", "description": "Specifies slide animation effect." },
+      { "name": "TITLE=", "description": "Sets presentation title metadata." }
+    ]
+  }
+}

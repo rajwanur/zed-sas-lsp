@@ -319,8 +319,8 @@ export function identifyCursorSymbol(
     // Anonymous keyword tokens (proc, data, run, set, if, do, end, ...)
     if (!rawNode.isNamed) {
       const text = rawNode.text;
-      if (text && /^[a-zA-Z_]+$/.test(text)) {
-        const upper = text.toUpperCase();
+      if (text && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(text)) {
+        const upper = normalizeNumberedStatement(text);
         const procCtx = enclosingProcName(rawNode);
 
         if (isOptionKeyContext(rawNode)) {
@@ -334,11 +334,15 @@ export function identifyCursorSymbol(
 
         const stmtAncestor = nearestStatementAncestor(rawNode);
         const insideFunctionArgs = rawNode.parent?.type === NODE_TYPES.function_call;
+        const catalogData = loadCatalogData();
         if (
           stmtAncestor &&
           !insideFunctionArgs &&
           (stmtAncestor.startIndex === rawNode.startIndex || Boolean(procCtx)) &&
-          (procCtx || loadCatalogDataStmt(upper))
+          (procCtx ||
+            loadCatalogDataStmt(upper) ||
+            catalogData.globalStatements.has(upper) ||
+            catalogData.statementOptions.has(upper))
         ) {
           return {
             name: text,
@@ -948,6 +952,9 @@ const NAVIGABLE_KINDS: ReadonlySet<SymbolKind> = new Set<SymbolKind>([
   SYMBOL_KINDS.LIBRARY,
   SYMBOL_KINDS.FCMP_FUNCTION,
   SYMBOL_KINDS.DATA_VARIABLE,
+  SYMBOL_KINDS.TEMPLATE,
+  SYMBOL_KINDS.FILENAME,
+  SYMBOL_KINDS.IML_MODULE,
 ]);
 
 export function identifyNavigationSymbol(
@@ -1023,7 +1030,7 @@ export function enclosingStatementInfo(
   let stmtName: string | undefined;
   const kwNode = stmtNode.childForFieldName("keyword");
   if (kwNode) {
-    stmtName = kwNode.text.toUpperCase();
+    stmtName = normalizeNumberedStatement(kwNode.text);
   } else {
     const first = stmtNode.children[0];
     if (first && /^[a-zA-Z_%][a-zA-Z0-9_]*$/.test(first.text)) {

@@ -212,6 +212,9 @@ export const SYMBOL_KINDS = {
   COLOR: "color",
   DATA_VARIABLE: "data-variable",
   FCMP_FUNCTION: "fcmp-function",
+  TEMPLATE: "template",
+  FILENAME: "filename",
+  IML_MODULE: "iml-module",
 } as const;
 
 export type SymbolKind = (typeof SYMBOL_KINDS)[keyof typeof SYMBOL_KINDS];

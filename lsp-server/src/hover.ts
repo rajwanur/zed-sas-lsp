@@ -414,6 +414,15 @@ export function handleHover(
 
       if (cursor.contextStmt?.startsWith("ODS")) {
         const odsKey = cursor.contextStmt.toUpperCase();
+        const destShort = odsKey.replace(/^ODS\s+/i, "");
+        const subOpts = data.odsOptionsSuboptions.get(destShort);
+        const subHit = subOpts?.find(o => o.name.replace(/=+$/, "").toUpperCase() === upper);
+        if (subHit) {
+          return buildHover(
+            cursor.range,
+            renderOptionHover(subHit.name, subHit.description, `${odsKey} OPTIONS() sub-option`),
+          );
+        }
         const normalizedOds =
           odsKey.startsWith("ODS TAGSETS.") && odsKey !== "ODS TAGSETS.RTF"
             ? "ODS MARKUP"
@@ -600,6 +609,20 @@ export function handleHover(
         );
       }
       return null;
+    }
+
+    case SYMBOL_KINDS.TEMPLATE: {
+      const tmplEntry = symbolIndex
+        .lookup(cursor.name)
+        .find(e => e.kind === SYMBOL_KINDS.TEMPLATE);
+      if (!tmplEntry) return null;
+      const fileName = path.basename(tmplEntry.uri) || tmplEntry.uri;
+      return buildHover(
+        cursor.range,
+        renderUserSymbolHover(`${tmplEntry.scope} ${tmplEntry.name}`, "PROC TEMPLATE definition", [
+          `Defined in \`${fileName}\` at line ${tmplEntry.range.start.line + 1}`,
+        ]),
+      );
     }
 
     case SYMBOL_KINDS.MACRO_FUNCTION: {

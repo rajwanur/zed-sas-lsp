@@ -146,6 +146,7 @@ function main() {
   assertFile(path.join(dataDir, "procedures-overlay.json"));
   assertFile(path.join(dataDir, "extensions-overlay.json"));
   assertFile(path.join(dataDir, "iml-catalog.json"));
+  assertFile(path.join(dataDir, "ods-suboptions-overlay.json"));
   assertFile(path.join(dataDir, "LICENSE.apache"));
   assertFile(path.join(dataDir, "README.md"));
   assertDir(webTreeSitterDir);
@@ -199,6 +200,10 @@ function main() {
     {
       archivePath: "src/data/iml-catalog.json",
       data: fs.readFileSync(path.join(dataDir, "iml-catalog.json")),
+    },
+    {
+      archivePath: "src/data/ods-suboptions-overlay.json",
+      data: fs.readFileSync(path.join(dataDir, "ods-suboptions-overlay.json")),
     },
     {
       archivePath: "src/data/LICENSE.apache",
